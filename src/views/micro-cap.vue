@@ -495,6 +495,7 @@
   const canViewPremiumContent = computed(() => userStore.isVip || userStore.userInfo?.admin === true)
   // 引入云开发 SDK (请确保路径与您项目一致，通常是 @/lib/cloudbase 或类似的)
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
   import axios from 'axios'
   import {
       calculateDrawdownAnalysis,
@@ -966,7 +967,7 @@
       })
 
   const rebaseSeries = (data: number[], startIndex: number) => {
-      const startValue = data[startIndex]
+      const startValue = data.slice(startIndex).find(value => value > 0) ?? NaN
       if (!Number.isFinite(startValue) || startValue <= 0) {
           return data.map(value => (Number.isFinite(value) ? value : null))
       }
@@ -1183,7 +1184,7 @@
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis', formatter: formatChartTooltip },
           grid: getChartGridOption(),
-          legend: { data: ['微盘股策略', '沪深300全收益'], textStyle: { color: '#b0c4de' }, top: 0 },
+          legend: { data: ['微盘股策略', '沪深300'], textStyle: { color: '#b0c4de' }, top: 0 },
           xAxis: {
               type: 'category',
               data: dates,
@@ -1202,7 +1203,7 @@
                   lineStyle: { width: 2 }
               },
               {
-                  name: '沪深300全收益',
+                  name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
                   itemStyle: { color: '#5470c6' },
@@ -1624,9 +1625,9 @@
       }
   ])
 
-  const applyStrategyData = (data: any) => {
+  const applyStrategyData = (data: any, benchmark: Hs300Daily) => {
           const series = prepareStrategySeries(data.dateList, data.strategyData)
-          const benchmarkData = Array.isArray(data.hs300) ? data.hs300.slice(0, series.dates.length) : []
+          const benchmarkData = alignHs300Closes(series.dates, benchmark)
           const drawdownAnalysis = calculateDrawdownAnalysis(series.values, series.dates)
 
           backtestPeriodText.value = formatBacktestPeriod(series.dates)
@@ -1687,18 +1688,18 @@
   }
 
   onMounted(async () => {
-      const chartDataPromise = getlocalData()
-      const loadingTasks: Promise<any>[] = [chartDataPromise, fetchRealtimeStatus()]
+      const chartDataPromise = Promise.all([getlocalData(), loadHs300Daily()])
+      const loadingTasks: Promise<any>[] = [fetchRealtimeStatus()]
       if (canViewPremiumContent.value) {
           loadingTasks.push(fetchStrategyData(), fetchStockMap())
       }
 
-      const [chartData] = await Promise.all(loadingTasks)
+      const [[chartData, benchmark]] = await Promise.all([chartDataPromise, ...loadingTasks])
       isLoading.value = false
       if (chartData) {
           try {
               await nextTick()
-              applyStrategyData(chartData)
+              applyStrategyData(chartData, benchmark)
           } catch (error) {
               console.error('微盘股策略数据处理失败:', error)
               showMessage?.(error instanceof Error ? error.message : '微盘股策略数据处理失败', 'error')

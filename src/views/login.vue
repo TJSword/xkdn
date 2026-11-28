@@ -42,7 +42,7 @@
           <label for="confirmPassword" class="input-label">再次输入密码</label>
         </div>
 
-        <button type="submit" class="submit-btn">{{ submitButtonText }}</button>
+        <button type="submit" class="submit-btn" :disabled="isSubmitting" :aria-busy="isSubmitting">{{ submitButtonText }}</button>
       </form>
 
       <!-- 模式切换链接 -->
@@ -101,6 +101,7 @@
   // ======== 1. 状态管理 ========
   const mode = ref<'login' | 'register' | 'forgot'>('login')
   const isExpiryModalVisible = ref(false)
+  const isSubmitting = ref(false)
 
   const formData = reactive({
       phoneNumber: '',
@@ -128,6 +129,7 @@
   })
 
   const submitButtonText = computed(() => {
+      if (isSubmitting.value) return mode.value === 'login' ? '正在登录...' : '正在验证...'
       if (mode.value === 'register') return '注 册'
       if (mode.value === 'forgot') return '确认重置'
       return '登 录'
@@ -148,23 +150,33 @@
 
   const getErrorMessage = (error: any, fallback: string) => {
       const message = error?.message || error?.error_description || error?.msg || fallback
-      if (/验证码.*(无效|失效|不匹配)|verification code.*(does not match|invalid|expired)/i.test(message)) {
-          return '验证码无效或已失效，请重新获取验证码。'
+      const details = `${error?.code || ''} ${message}`
+      if (/验证码.*(过期|失效)|verification[ _]code.*expired/i.test(details)) {
+          return '验证码已过期，请重新获取验证码。'
+      }
+      if (/验证码.*(错误|不正确|无效|不匹配)|invalid_verification_code|verification[ _]code.*(does not match|mismatch|invalid|incorrect)/i.test(details)) {
+          return '验证码不正确，请核对后重新输入；如仍不通过，请重新获取验证码。'
       }
       return message
   }
 
-  const handleSubmit = () => {
-      switch (mode.value) {
+  const handleSubmit = async () => {
+      if (isSubmitting.value) return
+      isSubmitting.value = true
+      try {
+          switch (mode.value) {
           case 'login':
-              handleLogin()
+              await handleLogin()
               break
           case 'register':
-              handleRegister()
+              await handleRegister()
               break
           case 'forgot':
-              handleForgotPassword()
+              await handleForgotPassword()
               break
+          }
+      } finally {
+          isSubmitting.value = false
       }
   }
 
@@ -228,8 +240,12 @@
           return
       }
 
+      if (!verification || !verification.verification_id) {
+          showMessage('请先获取验证码', 'error')
+          return
+      }
+
       try {
-          showMessage('正在注册...', 'info')
           if (verification.is_user) {
               showMessage('该手机号已被注册，请直接登录或找回密码。', 'warning', 5000)
               switchMode('login')
@@ -275,8 +291,11 @@
           showMessage('新密码长度不能少于6位！', 'error')
           return
       }
+      if (!verification || !verification.verification_id) {
+          showMessage('请先获取验证码', 'error')
+          return
+      }
       try {
-          showMessage('正在重置密码...', 'info')
           await userStore.resetPassword({
               phoneNumber: formData.phoneNumber,
               newPassword: formData.password,

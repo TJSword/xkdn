@@ -265,6 +265,7 @@
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { alignHs300Closes, loadHs300Daily } from '@/services/hs300Benchmark'
   import { useUserStore } from '@/store/user'
   import {
       calculateDrawdownAnalysis,
@@ -280,7 +281,6 @@
   interface HighDividendStrategyData {
       dateList: string[]
       strategyData: number[]
-      hs300?: Array<number | null>
       holdings?: HighDividendHolding[]
       rankings?: HighDividendHolding[]
       portfolio?: HighDividendHolding[]
@@ -384,13 +384,13 @@
       animationDuration: 650,
       color: ['#d4af37', '#64748b'],
       tooltip: { trigger: 'axis', valueFormatter: (value: number) => Number(value).toFixed(3) },
-      legend: { top: 0, data: ['高股息策略', '沪深300全收益'], textStyle: { color: '#d8e4f2' } },
+      legend: { top: 0, data: ['高股息策略', '沪深300'], textStyle: { color: '#d8e4f2' } },
       grid: { top: 52, left: 24, right: 30, bottom: 42, containLabel: true },
       xAxis: { type: 'category', data: selectedRange.value.dates, boundaryGap: false, axisLine: { lineStyle: { color: '#52677d' } }, axisLabel: { color: '#b0c4de', hideOverlap: true } },
       yAxis: { type: chartScaleMode.value, axisLabel: { color: '#b0c4de' }, splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)' } } },
       series: [
           { name: '高股息策略', type: 'line', data: rebase(selectedRange.value.strategy), markLine: createStrategyLiveMarker(series.value.dates, '2026-07-21', selectedRange.value.dates), symbol: 'none', lineStyle: { width: 3 }, areaStyle: { color: 'rgba(22, 101, 52, 0.18)' } },
-          { name: '沪深300全收益', type: 'line', data: rebase(selectedRange.value.benchmark), symbol: 'none', lineStyle: { width: 1.8, type: 'dashed' } }
+          { name: '沪深300', type: 'line', data: rebase(selectedRange.value.benchmark), symbol: 'none', lineStyle: { width: 1.8, type: 'dashed' } }
       ]
   }))
 
@@ -413,21 +413,20 @@
 
   const loadStrategyData = async () => {
       try {
-          const response: any = await callCloudFunction({
-              name: 'getHighDividendStrategyData',
-              data: { action: 'get' }
-          })
+          const [response, benchmark] = await Promise.all([
+              callCloudFunction({ name: 'getHighDividendStrategyData', data: { action: 'get' } }),
+              loadHs300Daily()
+          ])
           const data = response.result?.data as HighDividendStrategyData | undefined
           if (!response.result?.success || !data?.dateList?.length || !data?.strategyData?.length) {
               throw new Error(response.result?.message || '高股息策略数据为空')
           }
 
           const prepared = prepareStrategySeries(data.dateList, data.strategyData)
-          const benchmarkByDate = new Map(data.dateList.map((date, index) => [date, data.hs300?.[index] ?? null]))
           series.value = {
               dates: prepared.dates,
               strategy: prepared.values,
-              benchmark: prepared.dates.map(date => benchmarkByDate.get(date) ?? null)
+              benchmark: alignHs300Closes(prepared.dates, benchmark)
           }
           rankings.value = Array.isArray(data.rankings) ? data.rankings : Array.isArray(data.holdings) ? data.holdings : []
           portfolio.value = Array.isArray(data.portfolio) ? data.portfolio : rankings.value.slice(0, 5)

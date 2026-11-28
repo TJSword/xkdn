@@ -216,7 +216,7 @@
                 <span class="empty-kicker">暂无账本数据</span>
                 <h2>先导入或录入第一批投资记录</h2>
                 <p>
-                    导入或录入后，投资账本将持续呈现总资产与累计收益、策略占比与收益归因、净值和回撤轨迹、沪深 300 对比，以及资金流记录。
+                    导入或录入后，投资账本将持续呈现总资产与累计收益、策略占比与收益归因、净值和回撤轨迹、沪深300对比，以及资金流记录。
                 </p>
                 <div v-if="ledgerError" class="empty-error">{{ ledgerError }}</div>
                 <div class="empty-actions">
@@ -581,14 +581,14 @@
                     </article>
                     <article>
                         <span>沪深300同期</span>
-                        <strong :class="returnClass(benchmarkComparison.benchmarkReturn)">
-                            {{ formatPercent(benchmarkComparison.benchmarkReturn) }}
+                        <strong :class="returnClass(benchmarkComparison.benchmarkReturn ?? 0)">
+                            {{ benchmarkComparison.benchmarkReturn === null ? '—' : formatPercent(benchmarkComparison.benchmarkReturn) }}
                         </strong>
                     </article>
                     <article>
                         <span>区间超额收益</span>
-                        <strong :class="returnClass(benchmarkComparison.excessReturn)">
-                            {{ formatPercent(benchmarkComparison.excessReturn) }}
+                        <strong :class="returnClass(benchmarkComparison.excessReturn ?? 0)">
+                            {{ benchmarkComparison.excessReturn === null ? '—' : formatPercent(benchmarkComparison.excessReturn) }}
                         </strong>
                     </article>
                     <article
@@ -2226,7 +2226,7 @@ import { GraphicComponent, GridComponent, LegendComponent, MarkPointComponent, T
 import VChart from 'vue-echarts'
 import FeaturePageIcon from '@/components/FeaturePageIcon.vue'
 import StrategyLoading from '@/components/StrategyLoading.vue'
-import { callCloudFunction } from '@/services/cloudFunction'
+import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
 import { getStrategyNameOnDate } from '@/utils/ledgerStrategyHistory'
 import type { StrategyNameChange } from '@/utils/ledgerStrategyHistory'
 import {
@@ -3728,8 +3728,13 @@ const selectHeatmapMonth = (month: string) => {
     heatmapView.value = 'month'
 }
 const performanceDates = computed(() => aggregateRecordsByDate.value.map(item => item.date))
-const benchmarkSeries = ref<number[]>([])
-const benchmarkSourceDate = ref('—')
+const benchmarkDaily = ref<Hs300Daily>({ dateList: [], valueData: [] })
+const benchmarkSeries = computed(() => alignHs300Closes(
+    performanceDates.value,
+    benchmarkDaily.value,
+    date => marketDayByDate.value.get(date) === false
+))
+const benchmarkBase = computed(() => benchmarkSeries.value.find(value => value > 0) ?? 1)
 const performanceMinDate = computed(() => performanceDates.value[0] || firstLedgerDate.value)
 const performanceMaxDate = computed(() => performanceDates.value.at(-1) || latestLedgerDate.value)
 const dateRange = reactive({
@@ -3893,13 +3898,12 @@ const performancePoints = computed(() =>
         const nav = index === 0 ? 1 : previousNav * (1 + dailyReturn)
         const high = Math.max(nav, ...points.map(point => point.nav))
         const benchmarkRaw = benchmarkSeries.value[index] || 0
-        const benchmarkBase = benchmarkSeries.value[0] || benchmarkRaw || 1
 
         points.push({
             date: item.date,
             label: item.date.slice(5),
             nav,
-            benchmark: benchmarkRaw ? (benchmarkRaw / benchmarkBase) * 1 : 0,
+            benchmark: benchmarkRaw ? benchmarkRaw / benchmarkBase.value : 0,
             benchmarkRaw,
             drawdown: high ? ((nav / high) - 1) * 100 : 0
         })
@@ -3946,12 +3950,12 @@ const benchmarkComparison = computed(() => {
     const accountReturn = baseline?.nav && last?.nav ? ((last.nav / baseline.nav) - 1) * 100 : 0
     const benchmarkReturn = baseline?.benchmarkRaw && last?.benchmarkRaw
         ? ((last.benchmarkRaw / baseline.benchmarkRaw) - 1) * 100
-        : 0
+        : null
 
     return {
         accountReturn,
         benchmarkReturn,
-        excessReturn: accountReturn - benchmarkReturn
+        excessReturn: benchmarkReturn === null ? null : accountReturn - benchmarkReturn
     }
 })
 const latestPerformancePoint = computed(() => performancePoints.value.at(-1))
@@ -4239,41 +4243,6 @@ const requiredReturnToDrawdown = (targetDrawdown: number) => {
     const targetNav = highNav * (1 + targetDrawdown / 100)
 
     return currentNav && targetNav > currentNav ? ((targetNav / currentNav) - 1) * 100 : 0
-}
-
-const loadBenchmarkData = async () => {
-    try {
-        if (!performanceDates.value.length) return
-        const response: any = await callCloudFunction({
-            name: 'getAllWeatherData',
-            data: { action: 'get' }
-        })
-        const data = response?.result?.data
-        if (!response?.result?.success) {
-            throw new Error(response?.result?.message || '沪深300云端数据读取失败')
-        }
-        if (!Array.isArray(data.dateList) || !Array.isArray(data.hs300)) return
-
-        const alignedValues: number[] = []
-        let sourceIndex = 0
-        performanceDates.value.forEach(date => {
-            while (
-                sourceIndex + 1 < data.dateList.length &&
-                data.dateList[sourceIndex + 1] <= date
-            ) {
-                sourceIndex += 1
-            }
-            alignedValues.push(Number(data.hs300[sourceIndex]))
-        })
-        if (alignedValues.every(Number.isFinite)) {
-            benchmarkSeries.value = alignedValues
-            benchmarkSourceDate.value = data.dateList[sourceIndex]
-        }
-    } catch (error) {
-        benchmarkSeries.value = []
-        benchmarkSourceDate.value = '—'
-        console.warn('沪深300云端基准数据读取失败。', error)
-    }
 }
 
 const colorPalette = [
@@ -4864,7 +4833,7 @@ const loadLedgerBundle = async () => {
             bundle.tradingCalendar
         )
         ledgerLoaded.value = true
-        await loadBenchmarkData()
+        if (performanceDates.value.length) benchmarkDaily.value = await loadHs300Daily()
     } catch (error) {
         ledgerLoaded.value = true
         ledgerError.value =
@@ -5090,7 +5059,7 @@ const performanceSeriesColorMap = computed(() => {
         整体账户净值: performanceFixedSeriesColors.portfolio,
         总金额: performanceFixedSeriesColors.portfolio,
         累计盈亏: '#f4c95d',
-        沪深300全收益: performanceFixedSeriesColors.benchmark,
+        沪深300: performanceFixedSeriesColors.benchmark,
         回撤: performanceFixedSeriesColors.drawdown
     }
 
@@ -5277,7 +5246,7 @@ const performanceOption = computed(() => {
             },
             ...strategyPerformanceSeries.value,
             {
-                name: '沪深300全收益',
+                name: '沪深300',
                 type: 'line',
                 smooth: 0.2,
                 symbol: 'none',

@@ -4,6 +4,22 @@
   "functionRoot": "functions",
   "functions": [
     {
+      "name": "SendVerificationCode",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 15,
+      "memorySize": 128,
+      "description": "CloudBase身份认证内部短信通道：阿里云短信认证"
+    },
+    {
+      "name": "getEtfPremiumIntraday",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 20,
+      "memorySize": 256,
+      "description": "按需查询纳指ETF当日分钟参考溢价差，无定时任务"
+    },
+    {
       "name": "getRecentPayments",
       "runtime": "Nodejs20.19",
       "handler": "index.main",
@@ -477,27 +493,27 @@
         {
           "name": "refreshBondMarketIntradayWeekday0930To1050",
           "type": "timer",
-          "config": "0 30,40,50 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshBondMarketIntradayWeekday1000To1050",
           "type": "timer",
-          "config": "0 0,10,20,30,40,50 10 * * MON-FRI *"
+          "config": "0 * 10 * * MON-FRI *"
         },
         {
           "name": "refreshBondMarketIntradayWeekday1100To1130",
           "type": "timer",
-          "config": "0 0,10,20,30 11 * * MON-FRI *"
+          "config": "0 0-30 11 * * MON-FRI *"
         },
         {
           "name": "refreshBondMarketIntradayWeekday1300To1350",
           "type": "timer",
-          "config": "0 0,10,20,30,40,50 13 * * MON-FRI *"
+          "config": "0 * 13 * * MON-FRI *"
         },
         {
           "name": "refreshBondMarketIntradayWeekday1400To1450",
           "type": "timer",
-          "config": "0 0,10,20,30,40,50 14 * * MON-FRI *"
+          "config": "0 * 14 * * MON-FRI *"
         },
         {
           "name": "refreshBondMarketIntradayWeekday1500",
@@ -810,6 +826,21 @@
       "timeout": 30,
       "memorySize": 256,
       "description": "首页市场概览、策略实时数据与观察指标查询（无定时刷新）"
+    },
+    {
+      "name": "getHs300Benchmark",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 120,
+      "memorySize": 256,
+      "description": "盘后同步腾讯沪深300价格指数日线并提供基准查询",
+      "triggers": [
+        {
+          "name": "syncHs300AfterClose",
+          "type": "timer",
+          "config": "0 2 15 * * MON-FRI *"
+        }
+      ]
     },
     {
       "name": "syncTradingCalendar",

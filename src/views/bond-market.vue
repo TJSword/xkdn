@@ -18,7 +18,7 @@
         <button
           class="market-info-button"
           type="button"
-          aria-label="交易时段每10分钟自动更新"
+          aria-label="交易时段每1分钟自动更新"
           @mouseenter="showRefreshInfoTooltip"
           @mouseleave="hideRefreshInfoTooltip"
           @focus="showRefreshInfoTooltip"
@@ -47,7 +47,7 @@
         :class="['refresh-info-tooltip', `refresh-info-tooltip--${refreshInfoTooltip.placement}`]"
         :style="{ left: refreshInfoTooltip.x + 'px', top: refreshInfoTooltip.y + 'px' }"
       >
-        交易时段每10分钟自动更新
+        交易时段每1分钟自动更新
       </div>
 
       <StrategyLoading
@@ -60,7 +60,7 @@
       />
 
       <section v-else class="full-metric-band" aria-label="完整市场指标">
-        <article v-for="item in fullMetricCards" :key="item.label" class="full-metric-item">
+        <article v-for="item in fullMetricCards" :key="item.label" class="full-metric-item" :class="{ 'percentile-trigger': item.metric }" :role="item.metric ? 'button' : undefined" :tabindex="item.metric ? 0 : undefined" :aria-label="item.metric ? `${item.label}，点击选择统计日期` : undefined" @click="openPercentileModal(item)" @keydown.enter="openPercentileModal(item)" @keydown.space="onPercentileSpace($event, item)">
           <el-tooltip
             v-if="item.description"
             :content="item.description"
@@ -73,6 +73,7 @@
           <span v-else>{{ item.label }}</span>
           <strong :class="item.tone">{{ item.value }}</strong>
           <em>{{ item.note }}</em>
+          <svg v-if="item.metric" class="percentile-action" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 15V5m0 10h14M6 12l3-4 3 2 4-5m-4 0h4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </article>
       </section>
 
@@ -284,6 +285,34 @@
       </div>
     </Transition>
 
+    <el-dialog v-model="showPercentileModal" :title="`${selectedPercentile?.label || ''} · 区间计算`" width="min(94vw, 1080px)" align-center append-to-body class="bond-percentile-dialog">
+      <div class="percentile-layout">
+      <div class="percentile-summary">
+      <div class="range-date-fields">
+        <label><span>开始日期</span><input v-model="percentileRange.start" type="date" :min="historyMinDate" :max="percentileRange.end || historyMaxDate" /></label>
+        <label><span>结束日期</span><input v-model="percentileRange.end" type="date" :min="percentileRange.start || historyMinDate" :max="historyMaxDate" /></label>
+      </div>
+      <div class="percentile-result" role="status" aria-live="polite">
+        <template v-if="customPercentile">
+          <strong>{{ customPercentile.percentile.toFixed(2) }}<small>%</small></strong>
+          <p>当前值 {{ currentPercentileValue }} · {{ latestMarketIndex?.date }}</p>
+          <p>{{ customPercentile.startDate }} 至 {{ customPercentile.endDate }} · {{ customPercentile.count }} 个有效收盘样本</p>
+        </template>
+        <p v-else>{{ percentileRangeError || '所选区间内没有可用于计算的历史样本，或当前值尚未更新。' }}</p>
+      </div>
+      <p class="percentile-explanation">百分位 = 所选区间内不高于当前值的有效历史样本数 ÷ 有效样本总数。包含开始和结束日期，排除当前交易日；修改日期后自动重算。首页卡片仍按全部可用历史计算。</p>
+      </div>
+      <div class="percentile-distribution">
+      <template v-if="customPercentile">
+        <h4 class="percentile-chart-title">所选区间的历史分布</h4>
+        <v-chart class="percentile-chart" :option="percentileDistributionOption" autoresize />
+        <p class="percentile-explanation">{{ percentileDistributionNote }}</p>
+      </template>
+      <p v-else class="percentile-explanation">选择有效日期区间后显示历史分布图。</p>
+      </div>
+      </div>
+    </el-dialog>
+
     <Transition name="modal-fade">
       <div v-if="showHistoryRangeModal" class="modal-backdrop range-modal-backdrop">
         <form class="modal-panel range-modal" @submit.prevent="confirmHistoryRangeModal">
@@ -374,6 +403,7 @@
       note: string
       tone: string
       description?: string
+      metric?: BondMarketMetric
   }
 
   type PriceSegment = {
@@ -461,6 +491,77 @@
   const historyMinDate = computed(() => history.value[0]?.date || defaultHistoryStart)
   const historyMaxDate = computed(() => history.value.at(-1)?.date || defaultHistoryEnd)
   const canForceRefresh = computed(() => userStore.userInfo?.admin === true)
+  const showPercentileModal = ref(false)
+  const selectedPercentile = ref<MetricCard | null>(null)
+  const currentPercentileValue = computed(() => {
+      const metric = selectedPercentile.value?.metric
+      const value = metric ? latestMarketIndex.value?.[metric] : null
+      return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(2)}${metric === 'midPremium' || metric === 'avgPremium' ? '%' : ''}` : '--'
+  })
+  const percentileRange = reactive({ start: '', end: '' })
+  const percentileRangeError = computed(() => {
+      if (!percentileRange.start || !percentileRange.end) return '请选择开始日期和结束日期。'
+      if (percentileRange.start > percentileRange.end) return '开始日期不能晚于结束日期。'
+      if (percentileRange.start < historyMinDate.value || percentileRange.end > historyMaxDate.value) return '请选择可用历史数据范围内的日期。'
+      return ''
+  })
+  const customPercentile = computed(() => {
+      const metric = selectedPercentile.value?.metric
+      if (!metric || percentileRangeError.value) return null
+      const samples = history.value.filter(row => row.date >= percentileRange.start && row.date <= percentileRange.end)
+      return calculateBondMarketPercentile(samples, latestMarketIndex.value, metric)
+  })
+  const percentileDistribution = computed(() => {
+      const metric = selectedPercentile.value?.metric
+      const current = latestMarketIndex.value
+      if (!metric || !current || !customPercentile.value) return []
+      const isPrice = metric === 'midPrice' || metric === 'avgPrice'
+      const values = history.value
+          .filter(row => row.date >= percentileRange.start && row.date <= percentileRange.end && row.date < current.date)
+          .map(row => row[metric])
+          .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && (!isPrice || value > 0))
+      const min = Math.min(...values)
+      const max = Math.max(...values)
+      const count = min === max ? 1 : Math.min(12, values.length)
+      const width = (max - min) / count
+      const currentValue = current[metric]
+      const currentBin = typeof currentValue === 'number' && currentValue >= min && currentValue <= max
+          ? width ? Math.min(count - 1, Math.floor((currentValue - min) / width)) : 0 : -1
+      const unit = isPrice ? '' : '%'
+      const bins = Array.from({ length: count }, (_, index) => ({
+          label: width ? `${(min + index * width).toFixed(2)}–${(min + (index + 1) * width).toFixed(2)}${unit}` : `${min.toFixed(2)}${unit}`,
+          count: 0,
+          current: index === currentBin
+      }))
+      for (const value of values) bins[width ? Math.min(count - 1, Math.floor((value - min) / width)) : 0].count++
+      return bins
+  })
+  const percentileDistributionNote = computed(() => percentileDistribution.value.some(bin => bin.current)
+      ? '金色柱表示当前值所在的区间；柱高表示该区间占有效历史交易日的比例。百分位按原始样本精确计算。'
+      : '当前值位于所选历史样本范围之外。柱高表示各区间占有效历史交易日的比例，百分位按原始样本精确计算。')
+  const percentileDistributionOption = computed(() => ({
+      animation: false,
+      grid: { left: 50, right: 12, top: 30, bottom: 85 },
+      tooltip: { trigger: 'axis', formatter: (params: Array<{ axisValue: string; data: { value: number; count: number } }>) => {
+          const point = params[0]
+          return point ? `${point.axisValue}<br/>交易日占比：${point.data.value.toFixed(2)}%<br/>历史样本：${point.data.count} 个交易日` : ''
+      } },
+      xAxis: { type: 'category', data: percentileDistribution.value.map(bin => bin.label), axisLabel: { color: '#8fa3bb', rotate: 40, fontSize: 10 } },
+      yAxis: { type: 'value', name: '交易日占比（%）', max: (extent: { max: number }) => Math.min(100, Math.ceil(extent.max / 5) * 5), nameTextStyle: { color: '#8fa3bb' }, axisLabel: { color: '#8fa3bb', formatter: '{value}%' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } } },
+      series: [{ name: '交易日占比', type: 'bar', barMaxWidth: 36, data: percentileDistribution.value.map(bin => ({ value: bin.count / (customPercentile.value?.count || 1) * 100, count: bin.count, itemStyle: { color: bin.current ? '#f59e0b' : '#64748b' } })) }]
+  }))
+  function openPercentileModal(item: MetricCard) {
+      if (!item.metric) return
+      selectedPercentile.value = item
+      percentileRange.start = historyMinDate.value
+      percentileRange.end = historyMaxDate.value
+      showPercentileModal.value = true
+  }
+  function onPercentileSpace(event: KeyboardEvent, item: MetricCard) {
+      if (!item.metric) return
+      event.preventDefault()
+      openPercentileModal(item)
+  }
 
   function showRefreshInfoTooltip(event: MouseEvent | FocusEvent) {
       const target = event.currentTarget as HTMLElement
@@ -669,6 +770,7 @@
           const currentValue = latestIndex?.[metric.key]
           return {
               label: `${metric.label}百分位`,
+              metric: metric.key,
               value: result ? `${result.percentile.toFixed(2)}%` : '--',
               note: typeof currentValue === 'number' && Number.isFinite(currentValue)
                   ? `当前 ${currentValue.toFixed(2)}${metric.unit}` : '等待日截面更新',
@@ -1044,7 +1146,6 @@
       }).formatToParts(date).map(part => [part.type, part.value]))
       const hour = Number(parts.hour)
       const minute = Number(parts.minute)
-      if (minute % 10 !== 0) return false
       return (hour === 9 && minute >= 30) || hour === 10 ||
           (hour === 11 && minute <= 30) || hour === 13 || hour === 14 ||
           (hour === 15 && (minute === 0 || minute === 10))
@@ -1064,7 +1165,7 @@
       const now = new Date()
       const next = new Date(now)
       next.setSeconds(30, 0)
-      next.setMinutes(Math.floor(now.getMinutes() / 10 + 1) * 10)
+      next.setMinutes(now.getMinutes() + 1)
       realtimeRefreshTimer = window.setTimeout(async () => {
           if (isScheduledRealtimeRefresh()) await loadBondMarketData(false, shouldLoadHistory())
           scheduleRealtimeRefresh()
@@ -1104,6 +1205,41 @@
 </script>
 
 <style scoped lang="scss">
+  :global(.bond-percentile-dialog) {
+      --el-dialog-bg-color: #181818;
+      --el-text-color-primary: #fff;
+      --el-text-color-regular: #b0c4de;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      border: 1px solid rgb(255 255 255 / 12%);
+      border-radius: 12px;
+      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+  }
+  :global(.bond-percentile-dialog .el-dialog__title) {
+      padding-left: 0.75rem;
+      border-left: 4px solid #f59e0b;
+      font-weight: 700;
+  }
+  .percentile-trigger { position: relative; cursor: pointer; }
+  .percentile-trigger:focus-visible { outline: 2px solid #f59e0b; outline-offset: 3px; }
+  .full-metric-item .percentile-action { position: absolute; top: 0.85rem; right: 0.85rem; width: 16px; height: 16px; color: #f5d59a; }
+  .percentile-trigger .full-metric-label { max-width: calc(100% - 22px); }
+  .percentile-result { margin-top: 1.5rem; padding: 1.25rem; background: rgb(245 158 11 / 6%); border: 1px solid rgb(245 158 11 / 20%); border-radius: 8px; }
+  .percentile-result strong { color: #f5d59a; font-size: 2.5rem; font-variant-numeric: tabular-nums; }
+  .percentile-result small { margin-left: 0.25rem; font-size: 1rem; }
+  .percentile-result p, .percentile-explanation { color: #b0c4de; font-size: 0.85rem; line-height: 1.7; }
+  .percentile-explanation { margin-bottom: 0; }
+  .percentile-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1.75rem; }
+  .percentile-summary, .percentile-distribution { min-width: 0; }
+  .percentile-summary .range-date-fields { margin-top: 0; }
+  .percentile-distribution { padding: 1.25rem; background: rgb(255 255 255 / 3%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 10px; }
+  .percentile-chart-title { margin: 0; color: #fff; font-size: 0.95rem; }
+  .percentile-chart { width: 100%; height: 340px; margin-top: 1rem; }
+  @media (max-width: 760px) {
+      .percentile-layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+      .percentile-distribution { padding: 0.75rem; }
+      .percentile-chart { height: 280px; }
+  }
   @keyframes fadeInUp {
       from {
           opacity: 0;

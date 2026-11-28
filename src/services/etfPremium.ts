@@ -18,6 +18,7 @@ export interface EtfPremiumQuote {
     code: string
     name: string
     price: number | null
+    changePercent: number | null
     nav: number | null
     iopv: number | null
     premium: number | null
@@ -50,6 +51,7 @@ export function parseEtfQuote(raw: unknown, code: string): EtfPremiumQuote {
         code, name: String(raw[1]), price, nav: positive(raw[81]), iopv,
         premium: price !== null && iopv !== null ? (price / iopv - 1) * 100 : null,
         gap: price !== null && iopv !== null ? price - iopv : null,
+        changePercent: numeric(raw[32]),
         turnover: numeric(raw[57]),
         quoteTime: `${time.slice(0, 4)}-${time.slice(4, 6)}-${time.slice(6, 8)} ${time.slice(8, 10)}:${time.slice(10, 12)}:${time.slice(12, 14)}`
     }

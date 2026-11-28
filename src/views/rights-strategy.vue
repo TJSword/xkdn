@@ -370,6 +370,7 @@
   import { useRouter } from 'vue-router'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { alignHs300Closes, loadHs300Daily } from '@/services/hs300Benchmark'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
   import RightsIntradayComparison from '@/components/RightsIntradayComparison.vue'
   import { suggestComparisonPairs } from '@/services/rightsIntraday'
@@ -406,7 +407,6 @@
       dateList: string[]
       strategyData: number[]
       dailyReturn?: number[]
-      hs300?: number[]
   }
 
   interface RealtimeRow {
@@ -449,7 +449,8 @@
   const showMessage: any = inject('showMessage')
 
   const isLoading = ref(true)
-  const strategyData = ref<RightsStrategyData>({ dateList: [], strategyData: [], hs300: [] })
+  const strategyData = ref<RightsStrategyData>({ dateList: [], strategyData: [] })
+  const benchmarkCloses = ref<number[]>([])
   const strategySeries = ref({ dates: [] as string[], values: [] as number[] })
   const strategyStats = ref<StrategyStats>({
       totalReturn: '0.00',
@@ -573,7 +574,7 @@
           rebaseSeries(strategySeries.value.values, startIndex, initialStrategyValue.value).slice(startIndex, endIndex + 1)
       )
       const benchmarkDisplayData = getChartDisplayData(
-          rebaseSeries(strategyData.value.hs300 || [], startIndex).slice(startIndex, endIndex + 1)
+          rebaseSeries(benchmarkCloses.value, startIndex).slice(startIndex, endIndex + 1)
       )
       return {
           color: ['#ef4444', '#64748b'],
@@ -602,7 +603,7 @@
                   ...lineSeries('含权策略', strategyData.value.strategyData || []),
                   markLine: createStrategyLiveMarker(dates, '2026-06-06', selectedDates)
               },
-              lineSeries('沪深300全收益', strategyData.value.hs300 || [])
+              lineSeries('沪深300', benchmarkCloses.value)
           ]
       }
   })
@@ -703,7 +704,9 @@
   })
 
   const rebaseSeries = (data: number[], startIndex: number, initialValue?: number) => {
-      const startValue = startIndex === 0 && initialValue !== undefined ? initialValue : data[startIndex]
+      const startValue = startIndex === 0 && initialValue !== undefined
+          ? initialValue
+          : data.slice(startIndex).find(value => value > 0) ?? NaN
       if (!Number.isFinite(startValue) || startValue <= 0) {
           return data.map(value => (Number.isFinite(value) ? value : null))
       }
@@ -882,10 +885,10 @@
 
   async function loadStrategyData() {
       try {
-          const res: any = await callCloudFunction({
-              name: 'getRightsStrategySeries',
-              data: { action: 'get' }
-          })
+          const [res, benchmark] = await Promise.all([
+              callCloudFunction({ name: 'getRightsStrategySeries', data: { action: 'get' } }),
+              loadHs300Daily()
+          ])
           const backendData = res.result?.data as RightsStrategyData | undefined
           if (!res.result?.success || !backendData?.dateList?.length || !backendData?.strategyData?.length) {
               throw new Error(res.result?.message || '含权策略数据为空')
@@ -893,6 +896,7 @@
           const series = prepareStrategySeries(backendData.dateList, backendData.strategyData)
           strategyData.value = backendData
           strategySeries.value = series
+          benchmarkCloses.value = alignHs300Closes(series.dates, benchmark)
           chartMinDate.value = series.dates[0] || ''
           chartMaxDate.value = series.dates[series.dates.length - 1] || ''
           updateSelectedRangeMetrics(0, series.dates.length - 1)

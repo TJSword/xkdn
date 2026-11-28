@@ -29,5 +29,6 @@ Thumbs.db
 package-lock.json
 
 # CloudBase functions are deployed separately and may contain credentials.
-/functions/
+/functions/*
+!/functions/getHs300Benchmark/
 /.codex-cloud-functions/

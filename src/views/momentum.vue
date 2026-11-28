@@ -310,6 +310,7 @@
   import { auth } from '@/lib/cloudbase'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   import { useUserStore } from '@/store/user'
@@ -392,9 +393,9 @@
       getEtfData()
   }
 
-  const applyStrategyData = (data: any) => {
+  const applyStrategyData = (data: any, benchmark: Hs300Daily) => {
           const series = prepareStrategySeries(data.dateList, data.strategyData)
-          const benchmarkData = Array.isArray(data.hs300) ? data.hs300.slice(0, series.dates.length) : []
+          const benchmarkData = alignHs300Closes(series.dates, benchmark)
           const drawdownAnalysis = calculateDrawdownAnalysis(series.values, series.dates)
 
           backtestPeriodText.value = formatBacktestPeriod(series.dates)
@@ -410,10 +411,10 @@
       isLoading.value = true
 
       try {
-          const response: any = await callCloudFunction({
-              name: 'getMomentumStrategyData',
-              data: { action: 'get' }
-          })
+          const [response, benchmark] = await Promise.all([
+              callCloudFunction({ name: 'getMomentumStrategyData', data: { action: 'get' } }),
+              loadHs300Daily()
+          ])
           const payload = response.result?.data
           if (!response.result?.success || !payload?.dateList?.length || !payload?.strategyData?.length) {
               throw new Error(response.result?.message || '动量策略数据为空')
@@ -421,7 +422,7 @@
 
           isLoading.value = false
           await nextTick()
-          applyStrategyData(payload)
+          applyStrategyData(payload, benchmark)
       } catch (error) {
           throwIfAuthExpired(error)
           console.error('动量策略数据加载失败:', error)
@@ -863,7 +864,7 @@
       })
 
   const rebaseSeries = (data: number[], startIndex: number) => {
-      const startValue = data[startIndex]
+      const startValue = data.slice(startIndex).find(value => value > 0) ?? NaN
       if (!Number.isFinite(startValue) || startValue <= 0) {
           return data.map(value => (Number.isFinite(value) ? value : null))
       }
@@ -1087,7 +1088,7 @@
           tooltip: { trigger: 'axis', formatter: formatChartTooltip },
           grid: getChartGridOption(),
           legend: {
-              data: ['动量策略', '沪深300全收益'],
+              data: ['动量策略', '沪深300'],
               textStyle: { color: '#b0c4de' },
               top: 0
           },
@@ -1104,7 +1105,7 @@
                   lineStyle: { width: 2 }
               },
               {
-                  name: '沪深300全收益',
+                  name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
                   itemStyle: { color: '#00bcd4' },

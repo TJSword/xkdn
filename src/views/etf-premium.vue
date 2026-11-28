@@ -6,10 +6,14 @@
         <h1 class="main-title"><FeaturePageIcon type="nasdaq-premium" />纳指溢价监控</h1>
         <p class="subtitle">观察纳斯达克100 ETF 场内价格、净值与折溢价。</p>
       </div>
+      <el-dialog v-model="spreadVisible" title="ETF 溢价差走势" width="min(960px, 94vw)" align-center append-to-body destroy-on-close class="etf-spread-dialog">
+        <EtfPremiumSpread v-if="spreadVisible" />
+      </el-dialog>
       <div class="content-card">
         <div class="toolbar">
           <label class="field-group">搜索 ETF<input v-model.trim="query" type="search" placeholder="代码 / 名称" /></label>
           <div class="table-meta">
+            <button class="refresh-button" @click="spreadVisible = true">溢价差走势</button>
             <span>{{ refreshStatus }}</span>
             <span title="最近一次全部行情读取成功的时间（北京时间），不代表 IOPV 的更新时间">更新时间 {{ updatedAt || '—' }}</span>
             <button v-if="canForceRefresh" class="refresh-button" :disabled="loading" @click="loadData()">{{ loading ? '更新中' : '刷新' }}</button>
@@ -21,7 +25,7 @@
         <div class="table-container">
           <table>
             <thead><tr>
-              <th>代码 / 名称</th><th>现价</th><th>单位净值</th><th>IOPV</th>
+              <th>代码 / 名称</th><th>现价</th><th>当日涨跌幅</th><th>单位净值</th><th>IOPV</th>
               <th :aria-sort="descending ? 'descending' : 'ascending'"><button class="sort-button" @click="descending = !descending">溢价率 {{ descending ? '↓' : '↑' }}</button></th>
               <th>成交额</th>
             </tr></thead>
@@ -29,12 +33,13 @@
               <tr v-for="row in filteredRows" :key="row.code" :class="{ 'holding-row': rotation.holding === row.code }">
                 <td class="name-cell"><strong>{{ row.name }}</strong><small>{{ row.code }}</small></td>
                 <td>{{ number(row.quote?.price, 3) }}</td>
+                <td :class="tone(row.quote?.changePercent)">{{ percent(row.quote?.changePercent) }}</td>
                 <td>{{ number(row.quote?.nav, 4) }}</td>
                 <td>{{ number(row.quote?.iopv, 4) }}</td>
                 <td :class="tone(row.quote?.premium)">{{ percent(row.quote?.premium) }}</td>
                 <td>{{ number(row.quote?.turnover, 2) }}<small>万元</small></td>
               </tr>
-              <tr v-if="!filteredRows.length"><td colspan="6" class="empty">没有匹配的 ETF</td></tr>
+              <tr v-if="!filteredRows.length"><td colspan="7" class="empty">没有匹配的 ETF</td></tr>
             </tbody>
           </table>
         </div>
@@ -49,12 +54,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import FeaturePageIcon from '@/components/FeaturePageIcon.vue'
+import EtfPremiumSpread from '@/components/EtfPremiumSpread.vue'
 import { useUserStore } from '@/store/user'
 import { beijingSession, fetchEtfQuote, isEtfTradingDay, nasdaqEtfs } from '@/services/etfPremium'
 import type { EtfPremiumQuote } from '@/services/etfPremium'
 import { useEtfRotation } from '@/composables/useEtfRotation'
 
 const query = ref('')
+const spreadVisible = ref(false)
 const descending = ref(true)
 const loading = ref(false)
 const error = ref('')
@@ -132,6 +139,14 @@ const signed = (value: number | null | undefined, digits: number) => value == nu
 const percent = (value: number | null | undefined) => value == null ? '—' : `${signed(value, 2)}%`
 const tone = (value: number | null | undefined) => value == null || value === 0 ? '' : value > 0 ? 'positive' : 'negative'
 </script>
+
+<style>
+.etf-spread-dialog { --el-dialog-bg-color: #1b2233; --el-text-color-primary: #eef2f8; --el-text-color-regular: #b0c4de; --el-border-color: rgb(255 255 255 / 10%); --el-fill-color-blank: #1b2233; --el-mask-color: rgb(27 34 51 / 85%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 0; background: linear-gradient(125deg, #20252c, #20233c); border: 1px solid rgb(176 196 222 / 30%); border-radius: 12px; box-shadow: 0 24px 64px rgb(0 0 0 / 45%); }
+.etf-spread-dialog .el-dialog__header { padding: 1.5rem 2rem 0; }
+.etf-spread-dialog .el-dialog__title { display: block; padding-left: 1rem; border-left: 4px solid #fb923c; font-size: 1.2rem; font-weight: 700; }
+.etf-spread-dialog .el-dialog__body { padding: 1.5rem 2rem; color: #d6e0ef; }
+@media (max-width: 640px) { .etf-spread-dialog .el-dialog__header { padding: 1.25rem 1rem 0; } .etf-spread-dialog .el-dialog__body { padding: 1.25rem 1rem; } }
+</style>
 
 <style scoped>
 .holding-row { background: rgb(251 146 60 / 12%); }

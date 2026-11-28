@@ -16,6 +16,7 @@ declare module '@vue/runtime-core' {
     ElDialog: typeof import('element-plus/es')['ElDialog']
     ElPagination: typeof import('element-plus/es')['ElPagination']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
+    EtfPremiumSpread: typeof import('./../src/components/EtfPremiumSpread.vue')['default']
     FeaturePageIcon: typeof import('./../src/components/FeaturePageIcon.vue')['default']
     Main: typeof import('./../src/components/loading/main.vue')['default']
     Message: typeof import('./../src/components/Message.vue')['default']

@@ -589,6 +589,7 @@
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
   import {
       calculateDrawdownAnalysis,
       calculateMonthlyReturns,
@@ -1174,7 +1175,7 @@
       })
 
   const rebaseSeries = (data: number[], startIndex: number) => {
-      const startValue = data[startIndex]
+      const startValue = data.slice(startIndex).find(value => value > 0) ?? NaN
       if (!Number.isFinite(startValue) || startValue <= 0) {
           return data.map(value => (Number.isFinite(value) ? value : null))
       }
@@ -1449,7 +1450,7 @@
           tooltip: { trigger: 'axis', formatter: formatChartTooltip },
           grid: getChartGridOption(),
           legend: {
-              data: ['全天候策略', '沪深300全收益'],
+              data: ['全天候策略', '沪深300'],
               textStyle: { color: '#b0c4de' },
               top: 0
           },
@@ -1478,7 +1479,7 @@
                   smooth: true
               },
               {
-                  name: '沪深300全收益',
+                  name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
                   itemStyle: { color: '#00bcd4' },
@@ -1516,9 +1517,9 @@
 
   // ==================== 修改后：ECharts 图表逻辑 ====================
 
-  const applyAllWeatherData = (data: any) => {
+  const applyAllWeatherData = (data: any, benchmark: Hs300Daily) => {
       const series = prepareStrategySeries(data.dateList, data.strategyData)
-      const benchmarkData = Array.isArray(data.hs300) ? data.hs300.slice(0, series.dates.length) : []
+      const benchmarkData = alignHs300Closes(series.dates, benchmark)
       const drawdownAnalysis = calculateDrawdownAnalysis(series.values, series.dates)
 
       backtestPeriodText.value = formatBacktestPeriod(series.dates)
@@ -1536,10 +1537,10 @@
       loadError.value = ''
 
       try {
-          const response: any = await callCloudFunction({
-              name: 'getAllWeatherData',
-              data: { action: 'get' }
-          })
+          const [response, benchmark] = await Promise.all([
+              callCloudFunction({ name: 'getAllWeatherData', data: { action: 'get' } }),
+              loadHs300Daily()
+          ])
           const remoteData = response.result?.data
           if (!response.result?.success || !remoteData?.dateList?.length || !remoteData?.strategyData?.length) {
               throw new Error(response.result?.message || '全天候策略数据为空')
@@ -1547,7 +1548,7 @@
 
           isLoading.value = false
           await nextTick()
-          applyAllWeatherData(remoteData)
+          applyAllWeatherData(remoteData, benchmark)
       } catch (error) {
           throwIfAuthExpired(error)
           console.error('全天候策略数据加载失败:', error)
