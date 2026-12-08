@@ -191,7 +191,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#ef4444"
+              accent="#8f97d8"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -345,7 +345,13 @@
             <tbody><tr v-for="row in rankingRows" :key="row.stockCode + row.bondName" :class="{ 'ranking-held': row.isHolding }"><td>{{ row.currentRank }}</td><td>{{ row.stockCode }}</td><td>{{ row.stockName }}</td><td>{{ formatNumber(row.latestPrice, 2) }}<small v-if="row.source === 'jisilu'" title="未取得完整实时行情，使用集思录可用字段"> *</small></td><td><span :class="{ 'text-red': (row.changePct ?? 0) > 0, 'text-green': (row.changePct ?? 0) < 0 }">{{ formatChangePct(row.changePct) }}</span></td><td>{{ formatNumber(row.dynamicRights, 2) }}</td><td><span class="ranking-status-badge" :class="{ 'ranking-holding-badge': row.isHolding }">{{ row.isHolding ? '持仓中' : '候选' }}</span></td></tr></tbody>
           </table>
         </div>
-        <p v-else-if="rankingLoading" role="status">正在加载排名…</p>
+        <StrategyLoading
+          v-else-if="rankingLoading"
+          mode="panel"
+          icon-type="rights"
+          title="正在加载实时含权排名"
+          description="计算动态含权量与前 10 名排序"
+        />
         <p v-else-if="!rankingError">暂无可用排名。</p>
         <p v-if="rankingOutsideHoldings.length">未进入当前前10名的持仓：{{ rankingOutsideHoldings.map(row => row.stockName + ' ' + row.stockCode).join('、') }}。正式持仓保持不变。</p>
       </el-dialog>
@@ -356,7 +362,7 @@
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
         :has-next="!!nextCalendarMonth"
-        accent="#d4af37"
+        accent="#8f97d8"
         @close="closeMonthlyCalendar"
         @navigate="goToAdjacentCalendarMonth"
       />
@@ -577,7 +583,7 @@
           rebaseSeries(benchmarkCloses.value, startIndex).slice(startIndex, endIndex + 1)
       )
       return {
-          color: ['#ef4444', '#64748b'],
+          color: ['#8f97d8', '#64748b'],
           tooltip: {
               trigger: 'axis',
               valueFormatter: (value: number) => formatNumber(chartScaleMode.value === 'log' ? 10 ** value : value, 2)
@@ -1018,17 +1024,17 @@
 
 <style scoped lang="scss">
   .page-wrapper {
-      --rights-theme: #ef4444;
-      --rights-theme-soft: rgb(239 68 68 / 12%);
-      --rights-theme-border: rgb(239 68 68 / 35%);
-      --rights-theme-hover: rgb(239 68 68 / 50%);
+      --rights-theme: #8f97d8;
+      --rights-theme-soft: rgb(143 151 216 / 12%);
+      --rights-theme-border: rgb(143 151 216 / 35%);
+      --rights-theme-hover: rgb(143 151 216 / 50%);
       --rights-accent: #f59e0b;
 
       padding: 3rem 1rem 4rem;
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
-      background: radial-gradient(circle at 15% 20%, rgb(239 68 68 / 14%), transparent 32%),
+      background: radial-gradient(circle at 15% 20%, rgb(143 151 216 / 14%), transparent 32%),
           radial-gradient(circle at 82% 18%, rgb(245 158 11 / 10%), transparent 30%), #121212;
       box-sizing: border-box;
   }
@@ -1074,7 +1080,7 @@
   .title-icon {
       font-size: 2.8rem;
       color: var(--rights-theme);
-      text-shadow: 0 0 15px rgb(239 68 68 / 80%);
+      text-shadow: 0 0 15px rgb(143 151 216 / 80%);
   }
 
   .subtitle {
@@ -1409,7 +1415,7 @@
   .ranking-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1.25rem; flex-wrap: wrap; color: #b0c4de; font-size: 0.85rem; }
   :global(.rights-ranking-dialog) { --el-dialog-bg-color: #1b2233; --el-text-color-primary: #eef2f8; --el-text-color-regular: #b0c4de; --el-border-color: rgb(255 255 255 / 10%); --el-fill-color-blank: #1b2233; --el-mask-color: rgb(27 34 51 / 85%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 0; background: linear-gradient(125deg, #20252c, #20233c); border: 1px solid rgb(176 196 222 / 30%); border-radius: 12px; box-shadow: 0 24px 64px rgb(0 0 0 / 45%); }
   :global(.rights-ranking-dialog .el-dialog__header) { padding: 1.5rem 2rem 0; }
-  :global(.rights-ranking-dialog .el-dialog__title) { display: block; padding-left: 1rem; border-left: 4px solid #f87171; font-size: 1.2rem; font-weight: 700; }
+  :global(.rights-ranking-dialog .el-dialog__title) { display: block; padding-left: 1rem; border-left: 4px solid #8f97d8; font-size: 1.2rem; font-weight: 700; }
   :global(.rights-ranking-dialog .el-dialog__body) { padding: 1.5rem 2rem; }
   .ranking-table-wrapper { border: 1px solid rgb(176 196 222 / 18%); border-radius: 8px; }
   .ranking-table { width: 100%; min-width: 720px; margin-top: 0; font-variant-numeric: tabular-nums; }
@@ -1419,7 +1425,7 @@
   .ranking-table td { color: #b0c4de; }
   .ranking-held { background: rgb(248 113 113 / 10%); }
   .ranking-status-badge { display: inline-block; box-sizing: content-box; width: 3em; padding: 2px 8px; border: 1px solid rgb(176 196 222 / 24%); border-radius: 12px; color: #b0c4de; background: rgb(176 196 222 / 8%); font-size: 0.75rem; text-align: center; }
-  .ranking-holding-badge { border-color: rgb(248 113 113 / 25%); color: #fca5a5; background: rgb(248 113 113 / 10%); }
+  .ranking-holding-badge { border-color: rgb(143 151 216 / 28%); color: #c4c9ee; background: rgb(143 151 216 / 12%); }
   @media (max-width: 640px) { :global(.rights-ranking-dialog .el-dialog__header) { padding: 1.25rem 1rem 0; } :global(.rights-ranking-dialog .el-dialog__body) { padding: 1.25rem 1rem; } }
 
   .rights-sort-button {
@@ -1470,8 +1476,8 @@
   .rotation-watch {
       padding: 1.15rem;
       margin-top: 1.75rem;
-      background: linear-gradient(135deg, rgb(239 68 68 / 8%), rgb(15 23 42 / 18%));
-      border: 1px solid rgb(239 68 68 / 22%);
+      background: linear-gradient(135deg, rgb(143 151 216 / 8%), rgb(15 23 42 / 18%));
+      border: 1px solid rgb(143 151 216 / 22%);
       border-radius: 10px;
   }
 
@@ -1509,9 +1515,9 @@
   .rotation-watch-badge {
       padding: 0.25rem 0.55rem;
       font-size: 0.74rem;
-      color: #ffb4b4;
-      background: rgb(239 68 68 / 13%);
-      border: 1px solid rgb(239 68 68 / 24%);
+      color: #d9ddfa;
+      background: rgb(143 151 216 / 13%);
+      border: 1px solid rgb(143 151 216 / 24%);
   }
 
   .rotation-candidate-grid {

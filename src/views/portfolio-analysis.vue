@@ -974,7 +974,7 @@
           name: '全天候策略',
           weight: 15,
           selected: true,
-          color: '#00aaff',
+          color: '#5ca8d8',
           conservativeFactor: 0.95,
           functionName: 'getAllWeatherData'
       },
@@ -983,7 +983,7 @@
           name: '可转债策略',
           weight: 50,
           selected: true,
-          color: '#add8e6',
+          color: '#a6b6c6',
           conservativeFactor: 0.6,
           functionName: 'getBondStrategyData'
       },
@@ -992,7 +992,7 @@
           name: '高股息策略',
           weight: 5,
           selected: true,
-          color: '#2dd4bf',
+          color: '#5bb8ad',
           conservativeFactor: 0.9,
           functionName: 'getHighDividendStrategyData'
       },
@@ -1002,7 +1002,7 @@
           name: '含权策略',
           weight: 5,
           selected: true,
-          color: '#ef4444',
+          color: '#8f97d8',
           conservativeFactor: 0.8,
           functionName: 'getRightsStrategySeries'
       }  ,
@@ -1011,7 +1011,7 @@
           name: '动量策略',
           weight: 5,
           selected: true,
-          color: '#ff5722',
+          color: '#d99262',
           conservativeFactor: 0.7,
           functionName: 'getMomentumStrategyData'
       },
@@ -1020,7 +1020,7 @@
           name: '微盘股策略',
           weight: 20,
           selected: true,
-          color: '#f0e68c',
+          color: '#d9c06c',
           conservativeFactor: 0.8,
           functionName: 'getMicroCapStrategyData'
       },

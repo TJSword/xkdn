@@ -2,7 +2,7 @@
   <div class="bond-market-page">
     <main class="main-container">
       <header class="page-header">
-        <router-link to="/home" class="back-button">← 返回首页</router-link>
+        <router-link to="/home" class="back-button">← 返回主页</router-link>
         <h1 class="main-title">
           <FeaturePageIcon class="title-icon" type="bond-market" />
           转债全景
@@ -12,7 +12,7 @@
         </p>
       </header>
 
-      <div v-if="hasMarketData && !isLoadingRealtime" class="market-update-strip">
+      <div v-if="hasMarketData" class="market-update-strip">
         <span>数据更新</span>
         <strong>{{ marketUpdatedAt }}</strong>
         <button
@@ -51,13 +51,21 @@
       </div>
 
       <StrategyLoading
-        v-if="isLoadingRealtime || !hasMarketData"
+        v-if="isInitialLoading && !hasMarketData"
         title="正在同步转债全景"
         description="读取当前交易日实时列表与指数历史"
         monogram="CB"
         icon-type="bond-market"
         :steps="['实时列表', '日截面指标', '历史趋势']"
       />
+
+      <section v-else-if="!hasMarketData" class="market-error-card" role="alert">
+        <h2>转债全景数据暂不可用</h2>
+        <p>{{ loadError || '请稍后重试，或检查实时数据与历史指数初始化状态。' }}</p>
+        <button class="button featured-action" type="button" :disabled="isFetching" @click="loadBondMarketData(false, true)">
+          {{ isFetching ? '加载中...' : '重新加载' }}
+        </button>
+      </section>
 
       <section v-else class="full-metric-band" aria-label="完整市场指标">
         <article v-for="item in fullMetricCards" :key="item.label" class="full-metric-item" :class="{ 'percentile-trigger': item.metric }" :role="item.metric ? 'button' : undefined" :tabindex="item.metric ? 0 : undefined" :aria-label="item.metric ? `${item.label}，点击选择统计日期` : undefined" @click="openPercentileModal(item)" @keydown.enter="openPercentileModal(item)" @keydown.space="onPercentileSpace($event, item)">
@@ -103,7 +111,7 @@
           <div class="panel-head compact">
             <div>
               <h2>价格分层</h2>
-              <p>每个价格段的数量、涨跌表现和上涨占比。</p>
+              <p>每个价格段的数量、涨跌表现和上涨占比 · 点击任意行查看个券明细。</p>
             </div>
           </div>
           <div class="price-segment-matrix">
@@ -113,7 +121,17 @@
               <span>平均涨跌幅</span>
               <span>上涨占比</span>
             </div>
-            <div v-for="row in priceSegmentRows" :key="row.name" class="price-segment-row">
+            <div
+              v-for="(row, index) in priceSegmentRows"
+              :key="row.name"
+              :class="['price-segment-row', { 'is-clickable': row.count > 0 }]"
+              :role="row.count > 0 ? 'button' : undefined"
+              :tabindex="row.count > 0 ? 0 : undefined"
+              :aria-label="row.count > 0 ? `查看 ${row.name} 价格段 ${row.count} 只转债明细` : undefined"
+              @click="row.count > 0 && openPriceSegmentDetail(index)"
+              @keydown.enter="row.count > 0 && openPriceSegmentDetail(index)"
+              @keydown.space.prevent="row.count > 0 && openPriceSegmentDetail(index)"
+            >
               <strong class="price-band">{{ row.name }}</strong>
               <div class="segment-cell">
                 <div class="segment-value">
@@ -146,7 +164,7 @@
           <div class="panel-head compact">
             <div>
               <h2>溢价率分层</h2>
-              <p>细分溢价区间的数量、涨跌表现和上涨占比。</p>
+              <p>细分溢价区间的数量、涨跌表现和上涨占比 · 点击任意行查看个券明细。</p>
             </div>
           </div>
           <div class="price-segment-matrix">
@@ -156,7 +174,17 @@
               <span>平均涨跌幅</span>
               <span>上涨占比</span>
             </div>
-            <div v-for="row in premiumSegmentRows" :key="row.name" class="price-segment-row">
+            <div
+              v-for="(row, index) in premiumSegmentRows"
+              :key="row.name"
+              :class="['price-segment-row', { 'is-clickable': row.count > 0 }]"
+              :role="row.count > 0 ? 'button' : undefined"
+              :tabindex="row.count > 0 ? 0 : undefined"
+              :aria-label="row.count > 0 ? `查看溢价率 ${row.name} 区间 ${row.count} 只转债明细` : undefined"
+              @click="row.count > 0 && openPremiumSegmentDetail(index)"
+              @keydown.enter="row.count > 0 && openPremiumSegmentDetail(index)"
+              @keydown.space.prevent="row.count > 0 && openPremiumSegmentDetail(index)"
+            >
               <strong class="price-band">{{ row.name }}</strong>
               <div class="segment-cell">
                 <div class="segment-value">
@@ -189,9 +217,15 @@
           <div class="panel-head">
             <div>
               <h2>价格与溢价率分布</h2>
-              <p>点大小代表成交额，颜色代表当日涨跌幅</p>
+              <p>点大小代表成交额，颜色代表当日涨跌幅，虚线为市场价格/溢价率中位数</p>
             </div>
-            <div class="signal-pill neutral">实时样本 {{ realtimeBonds.length }} 只</div>
+            <div class="panel-actions">
+              <div class="scope-switch" role="group" aria-label="散点图显示范围">
+                <button type="button" :aria-pressed="scatterScope === 'focused'" @click="scatterScope = 'focused'">主流区间</button>
+                <button type="button" :aria-pressed="scatterScope === 'all'" @click="scatterScope = 'all'">全市场</button>
+              </div>
+              <div class="signal-pill neutral">{{ scatterScope === 'focused' ? `主流 ${scatterBonds.length} / ${realtimeBonds.length} 只` : `实时样本 ${realtimeBonds.length} 只` }}</div>
+            </div>
           </div>
           <v-chart class="chart chart-large" :option="scatterOption" autoresize />
         </article>
@@ -200,10 +234,10 @@
           <div class="panel-head">
             <div>
               <h2>价格 × 溢价率热力</h2>
-              <p>横向看价格段，纵向看溢价率区间，颜色代表平均涨跌</p>
+              <p>横向看价格段，纵向看溢价率区间，颜色代表平均涨跌 · 点击格子查看个券明细</p>
             </div>
           </div>
-          <v-chart class="chart chart-large" :option="heatmapOption" autoresize />
+          <v-chart class="chart chart-large heatmap-chart" :option="heatmapOption" autoresize @click="handleHeatmapClick" />
         </article>
 
         <article class="panel panel-wide">
@@ -217,22 +251,41 @@
             <div class="watch-block">
               <h3>涨幅靠前</h3>
               <div v-for="item in strongestBonds" :key="`strong-${item.code}`" class="watch-row">
-                <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                <div class="watch-main">
+                  <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                  <div class="watch-meta">现价 {{ item.price.toFixed(2) }} · 溢价 {{ item.premium.toFixed(1) }}% · 正股 <i :class="item.stockChangePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.stockChangePct) }}</i></div>
+                </div>
                 <strong class="positive">{{ formatPercent(item.changePct) }}</strong>
               </div>
             </div>
             <div class="watch-block">
               <h3>跌幅靠前</h3>
               <div v-for="item in weakestBonds" :key="`weak-${item.code}`" class="watch-row">
-                <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                <div class="watch-main">
+                  <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                  <div class="watch-meta">现价 {{ item.price.toFixed(2) }} · 溢价 {{ item.premium.toFixed(1) }}% · 正股 <i :class="item.stockChangePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.stockChangePct) }}</i></div>
+                </div>
                 <strong class="negative">{{ formatPercent(item.changePct) }}</strong>
               </div>
             </div>
             <div class="watch-block">
               <h3>成交活跃</h3>
               <div v-for="item in activeBonds" :key="`active-${item.code}`" class="watch-row">
-                <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                <div class="watch-main">
+                  <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                  <div class="watch-meta">现价 {{ item.price.toFixed(2) }} · 溢价 {{ item.premium.toFixed(1) }}% · <i :class="item.changePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.changePct) }}</i></div>
+                </div>
                 <strong>{{ item.amount.toFixed(2) }} 亿</strong>
+              </div>
+            </div>
+            <div class="watch-block">
+              <h3>双低靠前</h3>
+              <div v-for="item in doubleLowBonds" :key="`dl-${item.code}`" class="watch-row">
+                <div class="watch-main">
+                  <span><b v-if="item.name && item.name !== item.code">{{ item.name }}</b><em>{{ item.code }}</em></span>
+                  <div class="watch-meta">现价 {{ item.price.toFixed(2) }} · 溢价 {{ item.premium.toFixed(1) }}% · <i :class="item.changePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.changePct) }}</i></div>
+                </div>
+                <strong class="double-low-val">{{ item.doubleLow.toFixed(2) }}</strong>
               </div>
             </div>
           </div>
@@ -285,9 +338,70 @@
       </div>
     </Transition>
 
+    <el-dialog v-model="showSegmentDialog" :title="segmentFilter?.title || '转债明细'" width="min(95vw, 1040px)" align-center append-to-body class="bond-segment-dialog">
+      <div class="segment-dialog-toolbar">
+        <span class="segment-dialog-count">共 <strong>{{ segmentBonds.length }}</strong> 只实时转债</span>
+        <div class="segment-sort-pills" role="group" aria-label="排序方式">
+          <button
+            v-for="opt in segmentSortOptions"
+            :key="opt.key"
+            type="button"
+            :class="{ active: segmentSortKey === opt.key }"
+            @click="toggleSegmentSort(opt.key)"
+          >
+            {{ opt.label }}<span v-if="segmentSortKey === opt.key" class="sort-arrow">{{ segmentSortOrder === 'desc' ? ' ↓' : ' ↑' }}</span>
+          </button>
+        </div>
+      </div>
+      <div class="segment-dialog-table-wrap">
+        <table v-if="segmentBonds.length" class="segment-dialog-table">
+          <thead>
+            <tr>
+              <th>转债</th>
+              <th>现价</th>
+              <th>涨跌幅</th>
+              <th>正股涨跌</th>
+              <th>溢价率</th>
+              <th>双低</th>
+              <th>到期收益</th>
+              <th>成交额</th>
+              <th>余额</th>
+              <th>评级</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in segmentBonds" :key="item.code">
+              <td class="bond-name-cell"><strong>{{ item.name || item.code }}</strong><span>{{ item.code }}</span></td>
+              <td>{{ item.price.toFixed(2) }}</td>
+              <td :class="item.changePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.changePct) }}</td>
+              <td :class="item.stockChangePct >= 0 ? 'positive' : 'negative'">{{ formatPercent(item.stockChangePct) }}</td>
+              <td>{{ item.premium.toFixed(2) }}%</td>
+              <td>{{ Number.isFinite(item.doubleLow) && item.doubleLow > 0 ? item.doubleLow.toFixed(2) : '--' }}</td>
+              <td :class="item.ytm >= 0 ? 'positive' : 'negative'">{{ Number.isFinite(item.ytm) ? item.ytm.toFixed(2) + '%' : '--' }}</td>
+              <td>{{ item.amount.toFixed(2) }} 亿</td>
+              <td>{{ Number.isFinite(item.balance) && item.balance > 0 ? item.balance.toFixed(2) + ' 亿' : '--' }}</td>
+              <td>{{ item.rating || '--' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="percentile-explanation">当前筛选区间暂无满足条件的转债。</p>
+      </div>
+    </el-dialog>
+
     <el-dialog v-model="showPercentileModal" :title="`${selectedPercentile?.label || ''} · 区间计算`" width="min(94vw, 1080px)" align-center append-to-body class="bond-percentile-dialog">
       <div class="percentile-layout">
       <div class="percentile-summary">
+      <div class="percentile-preset-bar" role="group" aria-label="快捷时间区间">
+        <button
+          v-for="preset in percentilePresets"
+          :key="preset"
+          type="button"
+          :class="{ active: isPercentilePresetActive(preset) }"
+          @click="applyPercentilePreset(preset)"
+        >
+          {{ preset }}
+        </button>
+      </div>
       <div class="range-date-fields">
         <label><span>开始日期</span><input v-model="percentileRange.start" type="date" :min="historyMinDate" :max="percentileRange.end || historyMaxDate" /></label>
         <label><span>结束日期</span><input v-model="percentileRange.end" type="date" :min="percentileRange.start || historyMinDate" :max="historyMaxDate" /></label>
@@ -375,10 +489,10 @@
   import { use } from 'echarts/core'
   import { CanvasRenderer } from 'echarts/renderers'
   import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
-  import { GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
+  import { GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, MarkLineComponent } from 'echarts/components'
   import VChart from 'vue-echarts'
 
-  use([CanvasRenderer, BarChart, HeatmapChart, LineChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent])
+  use([CanvasRenderer, BarChart, HeatmapChart, LineChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, MarkLineComponent])
 
   type HistoryPoint = {
       date: string
@@ -456,7 +570,11 @@
       placement: 'top'
   })
   let realtimeRefreshTimer: number | undefined
-  const isLoadingRealtime = ref(false)
+  const isInitialLoading = ref(true)
+  const isFetching = ref(false)
+  const loadError = ref('')
+  const lastLoadedAt = ref(0)
+  const scatterScope = ref<'focused' | 'all'>('focused')
   const history = computed<HistoryPoint[]>(() => backendHistoryRows.value.slice().sort((left, right) => left.date.localeCompare(right.date)))
   const defaultHistoryEnd = ''
   const defaultHistoryStart = ''
@@ -550,6 +668,32 @@
       yAxis: { type: 'value', name: '交易日占比（%）', max: (extent: { max: number }) => Math.min(100, Math.ceil(extent.max / 5) * 5), nameTextStyle: { color: '#8fa3bb' }, axisLabel: { color: '#8fa3bb', formatter: '{value}%' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } } },
       series: [{ name: '交易日占比', type: 'bar', barMaxWidth: 36, data: percentileDistribution.value.map(bin => ({ value: bin.count / (customPercentile.value?.count || 1) * 100, count: bin.count, itemStyle: { color: bin.current ? '#f59e0b' : '#64748b' } })) }]
   }))
+  const percentilePresets = ['近1年', '近3年', '近5年', '全部'] as const
+  type PercentilePreset = typeof percentilePresets[number]
+
+  function getPercentilePresetRange(preset: PercentilePreset) {
+      const end = historyMaxDate.value
+      if (!end || preset === '全部') return { start: historyMinDate.value, end }
+      const years = preset === '近1年' ? 1 : preset === '近3年' ? 3 : 5
+      const [y, m, d] = end.split('-').map(Number)
+      const target = y && m && d
+          ? `${String(y - years).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+          : historyMinDate.value
+      const start = history.value.find(row => row.date >= target)?.date || historyMinDate.value
+      return { start, end }
+  }
+
+  function applyPercentilePreset(preset: PercentilePreset) {
+      const next = getPercentilePresetRange(preset)
+      percentileRange.start = next.start
+      percentileRange.end = next.end
+  }
+
+  function isPercentilePresetActive(preset: PercentilePreset) {
+      const next = getPercentilePresetRange(preset)
+      return percentileRange.start === next.start && percentileRange.end === next.end
+  }
+
   function openPercentileModal(item: MetricCard) {
       if (!item.metric) return
       selectedPercentile.value = item
@@ -690,6 +834,80 @@
   const strongestBonds = computed(() => realtimeBonds.value.slice().sort((a, b) => b.changePct - a.changePct).slice(0, bondWatchLimit))
   const weakestBonds = computed(() => realtimeBonds.value.slice().sort((a, b) => a.changePct - b.changePct).slice(0, bondWatchLimit))
   const activeBonds = computed(() => realtimeBonds.value.slice().sort((a, b) => b.amount - a.amount).slice(0, bondWatchLimit))
+  const doubleLowBonds = computed(() => realtimeBonds.value
+      .filter(item => Number.isFinite(item.doubleLow) && item.doubleLow > 0)
+      .slice()
+      .sort((a, b) => a.doubleLow - b.doubleLow)
+      .slice(0, bondWatchLimit))
+
+  type SegmentSortKey = 'changePct' | 'doubleLow' | 'price' | 'premium' | 'amount'
+  const segmentSortOptions: Array<{ key: SegmentSortKey; label: string }> = [
+      { key: 'changePct', label: '涨跌幅' },
+      { key: 'doubleLow', label: '双低' },
+      { key: 'price', label: '现价' },
+      { key: 'premium', label: '溢价率' },
+      { key: 'amount', label: '成交额' }
+  ]
+  const showSegmentDialog = ref(false)
+  const segmentFilter = ref<{ type: 'price' | 'premium' | 'cell'; title: string; priceIndex?: number; premiumIndex?: number } | null>(null)
+  const segmentSortKey = ref<SegmentSortKey>('changePct')
+  const segmentSortOrder = ref<'desc' | 'asc'>('desc')
+
+  const segmentBonds = computed(() => {
+      const filter = segmentFilter.value
+      if (!filter) return []
+      const filtered = realtimeBonds.value.filter(item => {
+          if (filter.type === 'price') return getPriceBandIndex(item.price) === filter.priceIndex
+          if (filter.type === 'premium') return getPremiumSegmentIndex(item.premium) === filter.premiumIndex
+          return getPriceBandIndex(item.price) === filter.priceIndex && getPremiumSegmentIndex(item.premium) === filter.premiumIndex
+      })
+      const key = segmentSortKey.value
+      const dir = segmentSortOrder.value === 'desc' ? -1 : 1
+      return filtered.slice().sort((a, b) => {
+          const av = Number.isFinite(a[key]) ? a[key] : (segmentSortOrder.value === 'asc' ? Infinity : -Infinity)
+          const bv = Number.isFinite(b[key]) ? b[key] : (segmentSortOrder.value === 'asc' ? Infinity : -Infinity)
+          return (av - bv) * dir
+      })
+  })
+
+  function openPriceSegmentDetail(index: number) {
+      segmentFilter.value = { type: 'price', title: `价格分层 · ${segmentNames[index]} 元`, priceIndex: index }
+      segmentSortKey.value = 'changePct'
+      segmentSortOrder.value = 'desc'
+      showSegmentDialog.value = true
+  }
+
+  function openPremiumSegmentDetail(index: number) {
+      segmentFilter.value = { type: 'premium', title: `溢价率分层 · ${premiumSegmentNames[index]}`, premiumIndex: index }
+      segmentSortKey.value = 'changePct'
+      segmentSortOrder.value = 'desc'
+      showSegmentDialog.value = true
+  }
+
+  function handleHeatmapClick(params: any) {
+      const data = Array.isArray(params?.data) ? params.data : null
+      if (!data || Number(data[3]) <= 0) return
+      const priceIndex = Number(data[0])
+      const premiumIndex = Number(data[1])
+      segmentFilter.value = {
+          type: 'cell',
+          title: `${segmentNames[priceIndex]} 元 × 溢价率 ${premiumSegmentNames[premiumIndex]}`,
+          priceIndex,
+          premiumIndex
+      }
+      segmentSortKey.value = 'changePct'
+      segmentSortOrder.value = 'desc'
+      showSegmentDialog.value = true
+  }
+
+  function toggleSegmentSort(key: SegmentSortKey) {
+      if (segmentSortKey.value === key) {
+          segmentSortOrder.value = segmentSortOrder.value === 'desc' ? 'asc' : 'desc'
+          return
+      }
+      segmentSortKey.value = key
+      segmentSortOrder.value = key === 'changePct' || key === 'amount' ? 'desc' : 'asc'
+  }
 
   const currentPriceSegments = computed<PriceSegment[]>(() => segmentNames.map((name, segmentIndex) => {
       const rows = realtimeBonds.value.filter(item => getPriceBandIndex(item.price) === segmentIndex)
@@ -835,6 +1053,15 @@
   const trendOption = computed(() => {
       const rows = rangedHistory.value
       const dates = rows.map(item => item.date)
+      const showPriceAxis = isTrendAxisVisible(['价格平均数', '价格中位数'])
+      const showPctAxis = isTrendAxisVisible(['溢价率平均数', '溢价率中位数', '换手率'])
+      const showAmountAxis = isTrendAxisVisible(['成交额'])
+      let rightOffset = 0
+      const priceOffset = showPriceAxis ? (rightOffset += 54, rightOffset - 54) : 0
+      const pctOffset = showPctAxis ? (rightOffset += 54, rightOffset - 54) : 0
+      const amountOffset = showAmountAxis ? (rightOffset += 54, rightOffset - 54) : 0
+      const gridRight = rightOffset > 0 ? rightOffset + 12 : 22
+
       return baseOption({
           tooltip: { trigger: 'axis' },
           legend: {
@@ -844,13 +1071,13 @@
               textStyle: { color: '#b7c6d8', fontSize: 14 },
               selected: trendLegendSelected.value
           },
-          grid: { left: 46, right: 128, top: 48, bottom: 38 },
+          grid: { left: 46, right: gridRight, top: 48, bottom: 38 },
           xAxis: axis('category', dates),
           yAxis: [
               { ...valueAxis('指数'), show: isTrendAxisVisible(['等权指数']) },
-              { ...valueAxis('价格'), show: isTrendAxisVisible(['价格平均数', '价格中位数']), position: 'right', axisLabel: { color: '#8aa0b8', fontSize: 14 } },
-              { ...valueAxis('百分比'), show: isTrendAxisVisible(['溢价率平均数', '溢价率中位数', '换手率']), position: 'right', offset: 48, axisLabel: { color: '#8aa0b8', fontSize: 14, formatter: '{value}%' } },
-              { ...valueAxis('成交额'), show: isTrendAxisVisible(['成交额']), position: 'right', offset: 96, axisLabel: { color: '#8aa0b8', fontSize: 14, formatter: '{value}亿' } }
+              { ...valueAxis('价格'), show: showPriceAxis, position: 'right', offset: priceOffset, axisLabel: { color: '#8aa0b8', fontSize: 14 } },
+              { ...valueAxis('百分比'), show: showPctAxis, position: 'right', offset: pctOffset, axisLabel: { color: '#8aa0b8', fontSize: 14, formatter: '{value}%' } },
+              { ...valueAxis('成交额'), show: showAmountAxis, position: 'right', offset: amountOffset, axisLabel: { color: '#8aa0b8', fontSize: 14, formatter: '{value}亿' } }
           ],
           series: [
               lineSeries('等权指数', rows.map(item => item.index), '#f59e0b'),
@@ -888,8 +1115,10 @@
           series: [
               {
                   type: 'bar',
-                  data: bins.map(bin => realtimeBonds.value.filter(item => item.changePct >= bin.min && item.changePct < bin.max).length),
-                  itemStyle: { borderRadius: [5, 5, 0, 0], color: '#f59e0b' }
+                  data: bins.map(bin => ({
+                      value: realtimeBonds.value.filter(item => item.changePct >= bin.min && item.changePct < bin.max).length,
+                      itemStyle: { borderRadius: [5, 5, 0, 0], color: bin.max <= 0 ? '#5cc99a' : '#f87171' }
+                  }))
               }
           ],
           media: [
@@ -905,51 +1134,86 @@
       })
   })
 
-  const scatterOption = computed(() => baseOption({
-      tooltip: {
-          trigger: 'item',
-          formatter: (params: any) => {
-              const item = params.data.raw as RealtimeBond
-              return `${item.name} ${item.code}<br/>价格: ${item.price.toFixed(2)}<br/>涨跌: ${formatPercent(item.changePct)}<br/>溢价率: ${item.premium.toFixed(2)}%<br/>成交额: ${item.amount.toFixed(2)} 亿`
-          }
-      },
-      visualMap: {
-          show: false,
-          min: -8,
-          max: 12,
-          dimension: 2,
-          orient: 'horizontal',
-          left: 'center',
-          bottom: 0,
-          textStyle: { color: '#a8b6c9' },
-          inRange: { color: ['#5cc99a', '#d1d5db', '#f87171'] }
-      },
-      grid: { left: 58, right: 14, top: 12, bottom: 42, containLabel: false },
-      xAxis: { ...valueAxis('价格（元）'), nameLocation: 'middle', nameGap: 26 },
-      yAxis: { ...valueAxis('溢价率'), nameLocation: 'middle', nameGap: 40 },
-      series: [
-          {
-              name: '可转债',
-              type: 'scatter',
-              symbolSize: (value: number[]) => Math.max(8, Math.min(32, value[3] * 1.4)),
-              data: realtimeBonds.value.map(item => ({
-                  value: [item.price, item.premium, item.changePct, item.amount],
-                  raw: item
-              })),
-              itemStyle: { opacity: 0.86, borderColor: '#0f172a', borderWidth: 1 }
-          }
-      ],
-      media: [
-          {
-              query: { maxWidth: 520 },
-              option: {
-                  grid: { left: 50, right: 8, top: 12, bottom: 40, containLabel: false },
-                  xAxis: { name: '价格（元）', nameLocation: 'middle', nameGap: 24, axisLabel: { fontSize: 10 } },
-                  yAxis: { name: '溢价率', nameLocation: 'middle', nameGap: 32, axisLabel: { fontSize: 10 } }
+  const scatterBonds = computed(() => {
+      if (scatterScope.value === 'all') return realtimeBonds.value
+      const focused = realtimeBonds.value.filter(item => item.price <= 200 && item.premium >= -20 && item.premium <= 120)
+      return focused.length ? focused : realtimeBonds.value
+  })
+
+  const scatterOption = computed(() => {
+      const midPrice = latestMarketIndex.value?.midPrice
+      const midPremium = latestMarketIndex.value?.midPremium
+      const isFocused = scatterScope.value === 'focused'
+      const markLines: Array<Record<string, any>> = []
+      if (typeof midPrice === 'number' && Number.isFinite(midPrice) && (!isFocused || midPrice <= 200)) {
+          markLines.push({
+              xAxis: midPrice,
+              label: { formatter: `价格中位数 ${midPrice.toFixed(1)}`, position: 'insideEndTop' }
+          })
+      }
+      if (typeof midPremium === 'number' && Number.isFinite(midPremium) && (!isFocused || (midPremium >= -20 && midPremium <= 120))) {
+          markLines.push({
+              yAxis: midPremium,
+              label: { formatter: `溢价中位数 ${midPremium.toFixed(1)}%`, position: 'insideEndTop' }
+          })
+      }
+
+      return baseOption({
+          tooltip: {
+              trigger: 'item',
+              formatter: (params: any) => {
+                  const item = params.data.raw as RealtimeBond
+                  const doubleLowText = Number.isFinite(item.doubleLow) && item.doubleLow > 0 ? item.doubleLow.toFixed(2) : '--'
+                  return `${item.name} ${item.code}<br/>价格: ${item.price.toFixed(2)} · 涨跌: ${formatPercent(item.changePct)}<br/>溢价率: ${item.premium.toFixed(2)}% · 正股: ${formatPercent(item.stockChangePct)}<br/>双低: ${doubleLowText} · 成交额: ${item.amount.toFixed(2)} 亿`
               }
-          }
-      ]
-  }))
+          },
+          visualMap: {
+              show: false,
+              min: -8,
+              max: 12,
+              dimension: 2,
+              orient: 'horizontal',
+              left: 'center',
+              bottom: 0,
+              textStyle: { color: '#a8b6c9' },
+              inRange: { color: ['#5cc99a', '#d1d5db', '#f87171'] }
+          },
+          grid: { left: 58, right: 14, top: 18, bottom: 42, containLabel: false },
+          xAxis: { ...valueAxis('价格（元）'), nameLocation: 'middle', nameGap: 26, scale: true },
+          yAxis: { ...valueAxis('溢价率'), nameLocation: 'middle', nameGap: 40, scale: true },
+          series: [
+              {
+                  name: '可转债',
+                  type: 'scatter',
+                  symbolSize: (value: number[]) => Math.max(8, Math.min(32, value[3] * 1.4)),
+                  data: scatterBonds.value.map(item => ({
+                      value: [item.price, item.premium, item.changePct, item.amount],
+                      raw: item
+                  })),
+                  itemStyle: { opacity: 0.86, borderColor: '#0f172a', borderWidth: 1 },
+                  markLine: markLines.length
+                      ? {
+                            silent: true,
+                            symbol: ['none', 'none'],
+                            lineStyle: { color: 'rgba(245, 158, 11, 0.55)', type: 'dashed', width: 1.2 },
+                            label: { color: '#f5d59a', fontSize: 11, backgroundColor: 'rgba(18, 18, 18, 0.78)', padding: [2, 5], borderRadius: 4 },
+                            data: markLines
+                        }
+                      : undefined
+              }
+          ],
+          media: [
+              {
+                  query: { maxWidth: 520 },
+                  option: {
+                      grid: { left: 50, right: 8, top: 16, bottom: 40, containLabel: false },
+                      xAxis: { name: '价格（元）', nameLocation: 'middle', nameGap: 24, axisLabel: { fontSize: 10 }, scale: true },
+                      yAxis: { name: '溢价率', nameLocation: 'middle', nameGap: 32, axisLabel: { fontSize: 10 }, scale: true }
+                  }
+              }
+          ]
+      })
+  })
 
   const heatmapOption = computed(() => {
       const cells = buildHeatmapCells()
@@ -1101,8 +1365,9 @@
   }
 
   async function loadBondMarketData(forceRefresh = false, includeHistory = backendHistoryRows.value.length === 0) {
-      if (isLoadingRealtime.value) return
-      isLoadingRealtime.value = true
+      if (isFetching.value) return
+      isFetching.value = true
+      if (!hasMarketData.value) loadError.value = ''
       try {
           const response: any = await callCloudFunction({
               name: 'strategyTaskGateway',
@@ -1112,18 +1377,30 @@
           const data = result.data || {}
           if (Array.isArray(data.historyRows) && data.historyRows.length > 0) {
               backendHistoryRows.value = data.historyRows
-              applyHistoryPeriod(historyDateRange, '近1年')
+              if (!historyDateRange.start || !historyDateRange.end) {
+                  applyHistoryPeriod(historyDateRange, '近1年')
+              }
           }
           if (Array.isArray(data.realtimeRows)) realtimeBonds.value = data.realtimeRows
-          marketIndex.value = data.marketIndex || null
-          realtimeTradeDate.value = data.realtimeTradeDate || ''
-          realtimeRefreshedAt.value = data.realtimeRefreshedAt || ''
-          realtimeDisplayAt.value = data.realtimeDisplayAt || ''
+          if (data.marketIndex) marketIndex.value = data.marketIndex
+          if (data.realtimeTradeDate) realtimeTradeDate.value = data.realtimeTradeDate
+          if (data.realtimeRefreshedAt) realtimeRefreshedAt.value = data.realtimeRefreshedAt
+          if (data.realtimeDisplayAt) realtimeDisplayAt.value = data.realtimeDisplayAt
+          if (hasMarketData.value) {
+              lastLoadedAt.value = Date.now()
+              loadError.value = ''
+          } else if (result.message) {
+              loadError.value = result.message
+          }
           if (result.success === false) console.warn(result.message || '转债全景实时数据暂不可用')
-      } catch (error) {
+      } catch (error: any) {
           console.warn('转债全景后端数据加载失败，保留本地全量历史:', error)
+          if (!hasMarketData.value) {
+              loadError.value = error?.message || '转债全景数据读取失败，请稍后重试。'
+          }
       } finally {
-          isLoadingRealtime.value = false
+          isFetching.value = false
+          isInitialLoading.value = false
       }
   }
 
@@ -1140,10 +1417,12 @@
   function isScheduledRealtimeRefresh(date = new Date()) {
       const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
           timeZone: 'Asia/Shanghai',
+          weekday: 'short',
           hour: '2-digit',
           minute: '2-digit',
           hour12: false
       }).formatToParts(date).map(part => [part.type, part.value]))
+      if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return false
       const hour = Number(parts.hour)
       const minute = Number(parts.minute)
       return (hour === 9 && minute >= 30) || hour === 10 ||
@@ -1172,7 +1451,9 @@
       realtimeRefreshTimer = window.setTimeout(async () => {
           realtimeRefreshTimer = undefined
           if (isBondMarketUnmounted) return
-          if (isScheduledRealtimeRefresh()) await loadBondMarketData(false, shouldLoadHistory())
+          if (document.visibilityState === 'visible' && isScheduledRealtimeRefresh()) {
+              await loadBondMarketData(false, shouldLoadHistory())
+          }
           if (!isBondMarketUnmounted) scheduleRealtimeRefresh()
       }, Math.max(1000, next.getTime() - now.getTime()))
   }
@@ -1200,12 +1481,23 @@
       }).replaceAll('/', '-')
   }
 
+  function handleVisibilityChange() {
+      if (document.visibilityState !== 'visible') return
+      if (hasMarketData.value && isScheduledRealtimeRefresh() && Date.now() - lastLoadedAt.value >= 60 * 1000) {
+          void loadBondMarketData(false, shouldLoadHistory())
+      } else if (!hasMarketData.value && !isFetching.value) {
+          void loadBondMarketData(false, true)
+      }
+  }
+
   onMounted(() => {
       void loadBondMarketData(false, true)
       scheduleRealtimeRefresh()
+      document.addEventListener('visibilitychange', handleVisibilityChange)
   })
   onBeforeUnmount(() => {
       isBondMarketUnmounted = true
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       if (realtimeRefreshTimer !== undefined) {
           window.clearTimeout(realtimeRefreshTimer)
           realtimeRefreshTimer = undefined
@@ -1229,10 +1521,167 @@
       border-left: 4px solid #f59e0b;
       font-weight: 700;
   }
-  .percentile-trigger { position: relative; cursor: pointer; }
+  .market-error-card {
+      padding: 2.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      text-align: center;
+      background: rgb(255 255 255 / 4%);
+      border: 1px solid rgb(245 158 11 / 28%);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+  }
+  .market-error-card h2 {
+      margin: 0;
+      color: #fff;
+      font-size: 1.2rem;
+  }
+  .market-error-card p {
+      margin: 0.65rem 0 1.25rem;
+      color: #b0c4de;
+      font-size: 0.9rem;
+  }
+  .percentile-trigger {
+      position: relative;
+      cursor: pointer;
+      border-color: rgb(245 158 11 / 24%);
+      transition: border-color 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
+  }
+  .percentile-trigger:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgb(0 0 0 / 28%), 0 0 14px rgb(245 158 11 / 12%);
+  }
   .percentile-trigger:focus-visible { outline: 2px solid #f59e0b; outline-offset: 3px; }
   .full-metric-item .percentile-action { position: absolute; top: 0.85rem; right: 0.85rem; width: 16px; height: 16px; color: #f5d59a; }
   .percentile-trigger .full-metric-label { max-width: calc(100% - 22px); }
+  .percentile-preset-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.45rem;
+      margin-bottom: 0.85rem;
+  }
+  .percentile-preset-bar button {
+      padding: 0.42rem 0.4rem;
+      color: #b0c4de;
+      background: rgb(0 0 0 / 24%);
+      border: 1px solid rgb(176 196 222 / 20%);
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+      transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+  .percentile-preset-bar button:hover {
+      color: #f5d59a;
+      border-color: rgb(245 158 11 / 45%);
+  }
+  .percentile-preset-bar button.active {
+      color: #f5d59a;
+      background: rgb(245 158 11 / 14%);
+      border-color: rgb(245 158 11 / 62%);
+      font-weight: 700;
+  }
+  :global(.bond-segment-dialog) {
+      --el-dialog-bg-color: #16181d;
+      --el-text-color-primary: #fff;
+      --el-text-color-regular: #b0c4de;
+      max-height: calc(100dvh - 32px);
+      border: 1px solid rgb(255 255 255 / 12%);
+      border-radius: 12px;
+      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+  }
+  :global(.bond-segment-dialog .el-dialog__title) {
+      padding-left: 0.75rem;
+      border-left: 4px solid #f59e0b;
+      font-weight: 700;
+  }
+  .segment-dialog-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+  }
+  .segment-dialog-count {
+      color: #8fa3bb;
+      font-size: 0.84rem;
+  }
+  .segment-dialog-count strong {
+      color: #f5d59a;
+  }
+  .segment-sort-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+  }
+  .segment-sort-pills button {
+      padding: 0.32rem 0.68rem;
+      color: #9cb2c9;
+      background: rgb(0 0 0 / 28%);
+      border: 1px solid rgb(176 196 222 / 20%);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+  .segment-sort-pills button:hover {
+      color: #eef4fa;
+      border-color: rgb(245 158 11 / 45%);
+  }
+  .segment-sort-pills button.active {
+      color: #f5d59a;
+      background: rgb(245 158 11 / 15%);
+      border-color: rgb(245 158 11 / 62%);
+      font-weight: 700;
+  }
+  .segment-dialog-table-wrap {
+      max-height: 60vh;
+      overflow: auto;
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 8px;
+      background: rgb(0 0 0 / 22%);
+  }
+  .segment-dialog-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+  }
+  .segment-dialog-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 0.65rem 0.75rem;
+      text-align: right;
+      color: #9fb3c8;
+      background: #1d2129;
+      border-bottom: 1px solid rgb(255 255 255 / 10%);
+      font-weight: 600;
+  }
+  .segment-dialog-table th:first-child,
+  .segment-dialog-table td:first-child {
+      text-align: left;
+  }
+  .segment-dialog-table td {
+      padding: 0.58rem 0.75rem;
+      text-align: right;
+      color: #dbe7f3;
+      border-bottom: 1px solid rgb(255 255 255 / 6%);
+  }
+  .segment-dialog-table tbody tr:hover {
+      background: rgb(245 158 11 / 7%);
+  }
+  .bond-name-cell strong {
+      color: #fff;
+      font-weight: 600;
+      margin-right: 0.4rem;
+  }
+  .bond-name-cell span {
+      color: #8fa3bb;
+      font-size: 0.75rem;
+  }
   .percentile-result { margin-top: 1.5rem; padding: 1.25rem; background: rgb(245 158 11 / 6%); border: 1px solid rgb(245 158 11 / 20%); border-radius: 8px; }
   .percentile-result strong { color: #f5d59a; font-size: 2.5rem; font-variant-numeric: tabular-nums; }
   .percentile-result small { margin-left: 0.25rem; font-size: 1rem; }
@@ -1481,12 +1930,9 @@
       display: block;
       margin-top: 0.48rem;
       color: #fff;
-      font-size: 1.42rem;
+      font-size: 1.32rem;
       line-height: 1.2;
-  }
-
-  .full-metric-item strong {
-      font-size: 1.08rem;
+      font-variant-numeric: tabular-nums;
   }
 
   .full-metric-item em {
@@ -1854,6 +2300,48 @@
       min-height: 54px;
       padding: 0.7rem 1rem;
       border-bottom: 1px solid rgb(255 255 255 / 6%);
+      transition: background 0.18s ease;
+  }
+
+  .price-segment-row.is-clickable {
+      cursor: pointer;
+  }
+
+  .price-segment-row.is-clickable:hover,
+  .price-segment-row.is-clickable:focus-visible {
+      background: rgb(245 158 11 / 8%);
+      outline: none;
+  }
+
+  .scope-switch {
+      display: inline-flex;
+      padding: 2px;
+      background: rgb(0 0 0 / 28%);
+      border: 1px solid rgb(176 196 222 / 22%);
+      border-radius: 7px;
+      gap: 2px;
+  }
+
+  .scope-switch button {
+      padding: 0.3rem 0.65rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: #9cb2c9;
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .scope-switch button[aria-pressed='true'] {
+      color: #f5d59a;
+      background: rgb(245 158 11 / 18%);
+      font-weight: 700;
+  }
+
+  .heatmap-chart {
+      cursor: pointer;
   }
 
   .price-segment-row:last-child {
@@ -1979,7 +2467,7 @@
 
   .bond-watch-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
   }
 
@@ -2003,7 +2491,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.48rem 0;
+      padding: 0.5rem 0;
       color: #d8e8ff;
       border-bottom: 1px solid rgb(255 255 255 / 5%);
       font-size: 0.88rem;
@@ -2011,6 +2499,11 @@
 
   .watch-row:last-child {
       border-bottom: 0;
+  }
+
+  .watch-main {
+      min-width: 0;
+      flex: 1 1 auto;
   }
 
   .watch-row span {
@@ -2035,10 +2528,30 @@
       font-style: normal;
   }
 
+  .watch-meta {
+      margin-top: 0.16rem;
+      color: #7d92ab;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .watch-meta i {
+      font-style: normal;
+      font-weight: 600;
+  }
+
   .watch-row strong {
       flex: 0 0 auto;
       color: #fff;
-      font-size: 0.86rem;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .watch-row strong.double-low-val {
+      color: #f5d59a;
   }
 
   @media (max-width: 1100px) {
@@ -2189,7 +2702,7 @@
       }
 
       .full-metric-item strong {
-          font-size: 1.05rem;
+          font-size: 1.12rem;
       }
 
       .full-metric-item em {

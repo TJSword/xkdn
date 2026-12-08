@@ -7,18 +7,72 @@
         <p class="subtitle">观察纳斯达克100 ETF 场内价格、净值与折溢价。</p>
       </div>
       <el-dialog v-model="spreadVisible" title="ETF 溢价差走势" width="min(960px, 94vw)" align-center append-to-body destroy-on-close class="etf-spread-dialog">
-        <EtfPremiumSpread v-if="spreadVisible" />
+        <EtfPremiumSpread
+          v-if="spreadVisible"
+          :initial-first-code="spreadPair.first"
+          :initial-second-code="spreadPair.second"
+          :threshold="rotation.threshold"
+        />
       </el-dialog>
       <div class="content-card">
         <div class="toolbar">
           <label class="field-group">搜索 ETF<input v-model.trim="query" type="search" placeholder="代码 / 名称" /></label>
           <div class="table-meta">
-            <button class="refresh-button" @click="spreadVisible = true">溢价差走势</button>
+            <button class="refresh-button" @click="openSpread()">溢价差走势</button>
             <span>{{ refreshStatus }}</span>
-            <span title="最近一次全部行情读取成功的时间（北京时间），不代表 IOPV 的更新时间">更新时间 {{ updatedAt || '—' }}</span>
+            <span title="最近一次行情读取成功的时间（北京时间），不代表 IOPV 的更新时间">更新时间 {{ updatedAt || '—' }}</span>
             <button v-if="canForceRefresh" class="refresh-button" :disabled="loading" @click="loadData()">{{ loading ? '更新中' : '刷新' }}</button>
           </div>
         </div>
+
+        <section v-if="holdingRow || lowestRow" class="decision-strip" aria-label="轮动参考摘要">
+          <article class="decision-card">
+            <span class="decision-label">当前参考持仓</span>
+            <div class="decision-main">
+              <strong>{{ holdingRow ? holdingRow.name : (rotation.holding || '—') }}</strong>
+              <small v-if="holdingRow">{{ holdingRow.code }}</small>
+            </div>
+            <div class="decision-sub">
+              <span>实时溢价</span>
+              <strong :class="tone(holdingRow?.quote?.premium)">{{ percent(holdingRow?.quote?.premium) }}</strong>
+            </div>
+          </article>
+          <article class="decision-card">
+            <span class="decision-label">当前最低溢价</span>
+            <div class="decision-main">
+              <strong>{{ lowestRow ? lowestRow.name : '—' }}</strong>
+              <small v-if="lowestRow">{{ lowestRow.code }}</small>
+            </div>
+            <div class="decision-sub">
+              <span>实时溢价</span>
+              <strong :class="tone(lowestRow?.quote?.premium)">{{ percent(lowestRow?.quote?.premium) }}</strong>
+            </div>
+          </article>
+          <article :class="['decision-card', 'decision-spread', { 'is-triggered': isSpreadTriggered }]">
+            <div class="decision-spread-top">
+              <div>
+                <span class="decision-label">溢价差 / 切换阈值</span>
+                <div class="decision-main">
+                  <strong :class="isSpreadTriggered ? 'positive' : ''">
+                    {{ holdingSpread != null ? `${holdingSpread > 0 ? '+' : ''}${holdingSpread.toFixed(2)}%` : '—' }}
+                  </strong>
+                  <small>阈值 {{ rotation.threshold.toFixed(2) }}%</small>
+                </div>
+                <span v-if="isSpreadTriggered" class="trigger-pill">已达参考切换阈值</span>
+                <span v-else class="decision-hint">未达阈值，继续参考当前持仓</span>
+              </div>
+              <button
+                v-if="holdingRow && lowestRow && holdingRow.code !== lowestRow.code"
+                type="button"
+                class="compare-quick-btn"
+                @click="openSpread(holdingRow.code, lowestRow.code)"
+              >
+                看这两只走势
+              </button>
+            </div>
+          </article>
+        </section>
+
         <p v-if="rotation.enabled && rotation.previousHolding" class="notice-text">最近策略参考更新：{{ rotation.previousHolding }} → {{ rotation.holding }}。这是策略记录，非实际成交。</p>
         <p v-if="loading && !updatedAt" class="loading-banner" role="status"><span class="loading-dot" aria-hidden="true"></span>正在加载最新纳指 ETF 实时行情与折溢价…</p>
         <p v-if="error || rotationError" class="notice-text" role="status">{{ error || rotationError }}</p>
@@ -26,21 +80,48 @@
         <div class="table-container">
           <table>
             <thead><tr>
-              <th>代码 / 名称</th><th>现价</th><th>当日涨跌幅</th><th>单位净值</th><th>IOPV</th>
-              <th :aria-sort="descending ? 'descending' : 'ascending'"><button class="sort-button" @click="descending = !descending">溢价率 {{ descending ? '↓' : '↑' }}</button></th>
-              <th>成交额</th>
+              <th>代码 / 名称</th>
+              <th>现价</th>
+              <th :aria-sort="sortKey === 'changePercent' ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'">
+                <button class="sort-button" @click="toggleSort('changePercent')">当日涨跌幅{{ sortIndicator('changePercent') }}</button>
+              </th>
+              <th>单位净值</th>
+              <th>IOPV</th>
+              <th :aria-sort="sortKey === 'premium' ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'">
+                <button class="sort-button" @click="toggleSort('premium')">溢价率{{ sortIndicator('premium') }}</button>
+              </th>
+              <th>距最低</th>
+              <th :aria-sort="sortKey === 'turnover' ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'">
+                <button class="sort-button" @click="toggleSort('turnover')">成交额{{ sortIndicator('turnover') }}</button>
+              </th>
+              <th>对比</th>
             </tr></thead>
             <tbody>
               <tr v-for="row in filteredRows" :key="row.code" :class="{ 'holding-row': rotation.holding === row.code }">
-                <td class="name-cell"><strong>{{ row.name }}</strong><small>{{ row.code }}</small></td>
+                <td class="name-cell">
+                  <div class="name-line">
+                    <strong>{{ row.name }}</strong>
+                    <span v-if="rotation.holding === row.code" class="row-badge holding">参考持仓</span>
+                    <span v-if="lowestRow?.code === row.code" class="row-badge lowest">最低溢价</span>
+                    <span v-if="row.quote?.turnover != null && row.quote.turnover < 5000" class="row-badge illiquid">低成交</span>
+                  </div>
+                  <small>{{ row.code }}</small>
+                </td>
                 <td>{{ number(row.quote?.price, 3) }}</td>
                 <td :class="tone(row.quote?.changePercent)">{{ percent(row.quote?.changePercent) }}</td>
                 <td>{{ number(row.quote?.nav, 4) }}</td>
                 <td>{{ number(row.quote?.iopv, 4) }}</td>
                 <td :class="tone(row.quote?.premium)">{{ percent(row.quote?.premium) }}</td>
+                <td class="gap-cell">
+                  <span v-if="lowestRow?.code === row.code" class="lowest-tag">最低</span>
+                  <span v-else>{{ formatGapFromLowest(row.quote?.premium) }}</span>
+                </td>
                 <td>{{ number(row.quote?.turnover, 2) }}<small>万元</small></td>
+                <td class="action-cell">
+                  <button type="button" class="row-compare-btn" @click="openSpreadForRow(row.code)">走势</button>
+                </td>
               </tr>
-              <tr v-if="!filteredRows.length"><td colspan="7" class="empty">没有匹配的 ETF</td></tr>
+              <tr v-if="!filteredRows.length"><td colspan="9" class="empty">没有匹配的 ETF</td></tr>
             </tbody>
           </table>
         </div>
@@ -61,9 +142,13 @@ import { beijingSession, fetchEtfQuote, isEtfTradingDay, nasdaqEtfs } from '@/se
 import type { EtfPremiumQuote } from '@/services/etfPremium'
 import { useEtfRotation } from '@/composables/useEtfRotation'
 
+type SortKey = 'premium' | 'changePercent' | 'turnover'
+
 const query = ref('')
 const spreadVisible = ref(false)
-const descending = ref(true)
+const spreadPair = ref({ first: '', second: '' })
+const sortKey = ref<SortKey>('premium')
+const sortDir = ref<'asc' | 'desc'>('asc')
 const loading = ref(false)
 const error = ref('')
 const refreshStatus = ref('交易时段每分钟更新 · 北京时间')
@@ -77,15 +162,78 @@ let controller: AbortController | undefined
 let disposed = false
 let lastRequestAt = 0
 
+const lowestRow = computed(() => {
+    let best: (typeof rows.value)[number] | null = null
+    for (const row of rows.value) {
+        const premium = row.quote?.premium
+        if (typeof premium !== 'number' || !Number.isFinite(premium)) continue
+        if (!best || premium < (best.quote?.premium ?? Infinity)) {
+            best = row
+        }
+    }
+    return best
+})
+
+const holdingRow = computed(() => rows.value.find(row => row.code === rotation.value.holding) || null)
+
+const holdingSpread = computed(() => {
+    const heldPremium = holdingRow.value?.quote?.premium
+    const lowPremium = lowestRow.value?.quote?.premium
+    if (typeof heldPremium !== 'number' || typeof lowPremium !== 'number') return null
+    return heldPremium - lowPremium
+})
+
+const isSpreadTriggered = computed(() =>
+    holdingSpread.value !== null && holdingSpread.value > rotation.value.threshold + 1e-10
+)
+
 const filteredRows = computed(() => rows.value
     .filter(row => `${row.code}${row.name}`.includes(query.value))
-    .slice().sort((a, b) => {
-        const left = a.quote?.premium ?? null
-        const right = b.quote?.premium ?? null
+    .slice()
+    .sort((a, b) => {
+        const left = a.quote?.[sortKey.value] ?? null
+        const right = b.quote?.[sortKey.value] ?? null
         if (left === null) return right === null ? 0 : 1
         if (right === null) return -1
-        return (descending.value ? -1 : 1) * (left - right)
+        return (sortDir.value === 'desc' ? -1 : 1) * (left - right)
     }))
+
+function toggleSort(key: SortKey) {
+    if (sortKey.value === key) {
+        sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+        return
+    }
+    sortKey.value = key
+    sortDir.value = key === 'premium' ? 'asc' : 'desc'
+}
+
+function sortIndicator(key: SortKey) {
+    if (sortKey.value !== key) return ''
+    return sortDir.value === 'desc' ? ' ↓' : ' ↑'
+}
+
+function formatGapFromLowest(premium: number | null | undefined) {
+    const low = lowestRow.value?.quote?.premium
+    if (typeof premium !== 'number' || typeof low !== 'number') return '—'
+    return `+${Math.max(0, premium - low).toFixed(2)}%`
+}
+
+function openSpread(first = '', second = '') {
+    spreadPair.value = { first, second }
+    spreadVisible.value = true
+}
+
+function openSpreadForRow(code: string) {
+    const holding = rotation.value.holding
+    if (holding && holding !== code) {
+        openSpread(holding, code)
+        return
+    }
+    const target = lowestRow.value?.code && lowestRow.value.code !== code
+        ? lowestRow.value.code
+        : nasdaqEtfs.find(item => item.code !== code)?.code || ''
+    openSpread(code, target)
+}
 
 async function loadData(automatic = false) {
     if (loading.value || disposed) return
@@ -104,6 +252,7 @@ async function loadData(automatic = false) {
             return
         }
         lastRequestAt = Date.now()
+        if (automatic) void reloadRotation()
         const results = await Promise.allSettled(nasdaqEtfs.map(item => fetchEtfQuote(item.symbol, signal)))
         if (disposed) return
         rows.value = rows.value.map((row, index) => {
@@ -112,7 +261,9 @@ async function loadData(automatic = false) {
         })
         const failed = rows.value.filter(row => row.failed)
         error.value = failed.length ? `${failed.map(row => row.code).join('、')} 行情更新失败，保留已有数据；暂无数据的字段显示 —。` : ''
-        if (!failed.length) updatedAt.value = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+        if (failed.length < rows.value.length) {
+            updatedAt.value = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+        }
         refreshStatus.value = session.inSession ? '交易时段每分钟更新 · 北京时间' : '非交易时段，展示最近行情'
     } catch {
         if (!disposed) error.value = automatic ? '交易日状态无法确认，暂停本次自动更新，稍后自动重试。' : '行情请求失败，请稍后重试。'
@@ -122,16 +273,23 @@ async function loadData(automatic = false) {
     }
 }
 
+function handleVisibilityChange() {
+    if (!document.hidden) {
+        loadData(true)
+    }
+}
+
 onMounted(() => {
     loadData()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     timer = setInterval(() => {
-        if (!document.hidden) reloadRotation()
         loadData(true)
     }, 60000)
 })
 onUnmounted(() => {
     disposed = true
     clearInterval(timer)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
     controller?.abort()
 })
 
@@ -160,23 +318,47 @@ const tone = (value: number | null | undefined) => value == null || value === 0 
 .subtitle { color: #8392a5; line-height: 1.6; }
 .content-card { padding: 1.25rem; background: rgb(255 255 255 / 5%); border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; backdrop-filter: blur(10px); }
 .toolbar, .card-header-row, .table-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.toolbar { margin-bottom: 1.5rem; flex-wrap: wrap; }
+.toolbar { margin-bottom: 1.25rem; flex-wrap: wrap; }
 .field-group { display: flex; flex-direction: column; gap: .45rem; font-size: .85rem; color: #b0c4de; }
 input { padding: .72rem .85rem; color: #fff; background: rgb(0 0 0 / 28%); border: 1px solid rgb(255 255 255 / 12%); border-radius: 6px; font: inherit; }
 .table-meta { font-size: .85rem; color: #8392a5; flex-wrap: wrap; }
 .refresh-button { padding: .38rem .65rem; color: #60a5fa; background: rgb(96 165 250 / 8%); border: 1px solid rgb(96 165 250 / 45%); border-radius: 6px; cursor: pointer; }
 .refresh-button:disabled { cursor: wait; opacity: .55; }
+.decision-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1.25rem; }
+.decision-card { display: flex; flex-direction: column; gap: .4rem; padding: .9rem 1rem; background: rgb(0 0 0 / 24%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 10px; min-width: 0; }
+.decision-card.decision-spread.is-triggered { border-color: rgb(248 113 113 / 45%); background: rgb(248 113 113 / 8%); }
+.decision-spread-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; height: 100%; }
+.decision-label { font-size: .76rem; color: #8fa3bb; }
+.decision-main { display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; }
+.decision-main strong { font-size: 1.05rem; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.decision-main small { display: inline; margin: 0; font-size: .78rem; color: #8fa3bb; }
+.decision-sub { display: flex; align-items: baseline; gap: .45rem; font-size: .8rem; color: #94a3b8; }
+.decision-sub strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.decision-hint { font-size: .75rem; color: #8fa3bb; }
+.trigger-pill { display: inline-block; margin-top: .15rem; padding: .14rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 600; color: #fecaca; background: rgb(248 113 113 / 18%); border: 1px solid rgb(248 113 113 / 36%); }
+.compare-quick-btn { flex-shrink: 0; padding: .42rem .72rem; font: inherit; font-size: .78rem; color: #93c5fd; background: rgb(96 165 250 / 12%); border: 1px solid rgb(96 165 250 / 38%); border-radius: 7px; cursor: pointer; white-space: nowrap; transition: background .2s ease, border-color .2s ease; }
+.compare-quick-btn:hover { background: rgb(96 165 250 / 22%); border-color: #60a5fa; }
 .card-header-row { margin-bottom: 1rem; }
 h2 { margin: 0; font-size: 1.2rem; }
 .table-container { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .85rem; }
-th, td { padding: 1rem .65rem; text-align: right; border-bottom: 1px solid rgb(255 255 255 / 8%); }
+th, td { padding: .95rem .65rem; text-align: right; border-bottom: 1px solid rgb(255 255 255 / 8%); }
 th { font-size: .78rem; color: #b0c4de; background: rgb(96 165 250 / 6%); border-bottom-color: rgb(96 165 250 / 22%); }
 th:first-child, .name-cell { text-align: left; }
+.name-line { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.row-badge { padding: .1rem .4rem; border-radius: 4px; font-size: .68rem; font-weight: 600; line-height: 1.3; }
+.row-badge.holding { color: #bfdbfe; background: rgb(96 165 250 / 20%); border: 1px solid rgb(96 165 250 / 40%); }
+.row-badge.lowest { color: #a7f3d0; background: rgb(52 211 153 / 16%); border: 1px solid rgb(52 211 153 / 35%); }
+.row-badge.illiquid { color: #cbd5e1; background: rgb(148 163 184 / 14%); border: 1px solid rgb(148 163 184 / 25%); }
+.gap-cell { color: #94a3b8; }
+.lowest-tag { color: #4ade80; font-size: .78rem; font-weight: 600; }
+.action-cell { text-align: right; }
+.row-compare-btn { padding: .24rem .55rem; font: inherit; font-size: .75rem; color: #93c5fd; background: rgb(96 165 250 / 10%); border: 1px solid rgb(96 165 250 / 32%); border-radius: 5px; cursor: pointer; }
+.row-compare-btn:hover { background: rgb(96 165 250 / 22%); border-color: #60a5fa; }
 .sort-button { padding: 0; font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; }
-small { display: block; margin-top: .4rem; font-size: .72rem; color: #8392a5; }
-.positive { color: #ff6b6b; }
-.negative { color: #4caf50; }
+small { display: block; margin-top: .35rem; font-size: .72rem; color: #8392a5; }
+.positive { color: #f87171; }
+.negative { color: #4ade80; }
 .notice-text { color: #ffb74d; font-size: .85rem; line-height: 1.6; }
 .loading-banner { display: inline-flex; align-items: center; gap: .5rem; margin: 0 0 .9rem; padding: .5rem .8rem; font-size: .84rem; color: #cbd5e1; background: rgb(96 165 250 / 10%); border: 1px solid rgb(96 165 250 / 28%); border-radius: 8px; }
 .loading-dot { width: 10px; height: 10px; border: 2px solid rgb(96 165 250 / 32%); border-top-color: #60a5fa; border-radius: 50%; animation: etf-spin .8s linear infinite; }
@@ -184,5 +366,6 @@ small { display: block; margin-top: .4rem; font-size: .72rem; color: #8392a5; }
 .footnote { margin: 1rem 0 0; color: #8392a5; font-size: .8rem; line-height: 1.7; }
 .empty { padding: 3rem; text-align: center; color: #8392a5; }
 button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+@media (max-width: 820px) { .decision-strip { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .page-wrapper { padding: 2rem .75rem; } .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group { width: 100%; } }
 </style>

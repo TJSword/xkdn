@@ -156,7 +156,7 @@
         <div v-if="canViewPremiumContent" class="content-card">
           <div class="card-header-row holdings-header">
             <h2 class="card-title">最新持仓与调仓建议</h2>
-            <StrategyUpdateBadge accent="#add8e6">更新时间：{{ formattedDate }} 14:40</StrategyUpdateBadge>
+            <StrategyUpdateBadge accent="#a6b6c6">更新时间：{{ formattedDate }} 14:40</StrategyUpdateBadge>
           </div>
           <div class="position-rule-note">
             <strong>持仓执行规则</strong>
@@ -185,10 +185,10 @@
                   <td>{{ parseFloat(item.scale).toFixed(2) }}</td>
                 </tr>
                 <tr v-if="portfolioAverages" class="summary-row">
-                  <td style="color: #add8e6; font-weight: bold;">
+                  <td style="color: #a6b6c6; font-weight: bold;">
                     &ensp; &ensp;--
                   </td>
-                  <td style="color: #add8e6; font-weight: bold;">
+                  <td style="color: #a6b6c6; font-weight: bold;">
                     组合均值
                   </td>
                   <td style="color: #fff; font-weight: bold;">
@@ -254,7 +254,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#add8e6"
+              accent="#a6b6c6"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -408,7 +408,7 @@
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
         :has-next="!!nextCalendarMonth"
-        accent="#f6c34a"
+        accent="#a6b6c6"
         @close="closeMonthlyCalendar"
         @navigate="goToAdjacentCalendarMonth"
       />
@@ -1000,13 +1000,13 @@
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2026-08-17'),
                   // 使用页面主题色 淡蓝色
-                  itemStyle: { color: '#add8e6' },
+                  itemStyle: { color: '#a6b6c6' },
                   showSymbol: false,
                   lineStyle: { width: 2 },
                   areaStyle: {
                       color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                          { offset: 0, color: 'rgba(173, 216, 230, 0.3)' },
-                          { offset: 1, color: 'rgba(173, 216, 230, 0)' }
+                          { offset: 0, color: 'rgba(166, 182, 198, 0.3)' },
+                          { offset: 1, color: 'rgba(166, 182, 198, 0)' }
                       ])
                   }
               },
@@ -1133,7 +1133,7 @@
   }
 
   .back-button:hover {
-      color: #add8e6; /* 主题色 */
+      color: #a6b6c6; /* 主题色 */
   }
 
   .main-title {
@@ -1148,8 +1148,8 @@
 
   .title-icon {
       font-size: 2.8rem;
-      color: #add8e6; /* 主题色 */
-      text-shadow: 0 0 15px #add8e6; /* 主题色 */
+      color: #a6b6c6; /* 主题色 */
+      text-shadow: 0 0 15px #a6b6c6; /* 主题色 */
   }
 
   .subtitle {
@@ -1175,7 +1175,7 @@
   }
 
   .content-card:hover {
-      border-color: rgb(173 216 230 / 50%); /* 主题色 */
+      border-color: rgb(166 182 198 / 50%); /* 主题色 */
   }
 
   .market-overview-link {
@@ -1187,12 +1187,12 @@
 
   .market-overview-link:hover,
   .market-overview-link:focus-visible {
-      border-color: rgb(173 216 230 / 70%);
-      box-shadow: 0 0 18px rgb(173 216 230 / 12%);
+      border-color: rgb(166 182 198 / 70%);
+      box-shadow: 0 0 18px rgb(166 182 198 / 12%);
   }
 
   .market-overview-link:focus-visible {
-      outline: 2px solid #add8e6;
+      outline: 2px solid #a6b6c6;
       outline-offset: 3px;
   }
 
@@ -1212,9 +1212,9 @@
       padding: 0.28rem 0.65rem;
       font-size: 0.78rem;
       white-space: nowrap;
-      color: #add8e6;
-      background: rgb(173 216 230 / 10%);
-      border: 1px solid rgb(173 216 230 / 28%);
+      color: #a6b6c6;
+      background: rgb(166 182 198 / 10%);
+      border: 1px solid rgb(166 182 198 / 28%);
       border-radius: 999px;
   }
 
@@ -1249,7 +1249,7 @@
       margin-bottom: 1rem;
       font-size: 1.4rem;
       font-weight: bold;
-      border-left: 4px solid #add8e6; /* 主题色 */
+      border-left: 4px solid #a6b6c6; /* 主题色 */
   }
 
   /* 图表卡片样式 */
@@ -1285,9 +1285,9 @@
   }
 
   .toggle-button.active {
-      color: #121212; /* 使用深色文字以保证对比度 */
-      background-color: #add8e6; /* 主题色 */
-      box-shadow: 0 0 10px rgb(173 216 230 / 50%); /* 主题色 */
+      color: #0f172a;
+      background-color: #a6b6c6; /* 主题色 */
+      box-shadow: 0 0 10px rgb(166 182 198 / 50%); /* 主题色 */
       font-weight: bold;
   }
 
@@ -1307,8 +1307,8 @@
       display: flex;
       align-items: flex-start;
       padding: 0.75rem 0.9rem;
-      background: rgb(173 216 230 / 8%);
-      border: 1px solid rgb(173 216 230 / 24%);
+      background: rgb(166 182 198 / 8%);
+      border: 1px solid rgb(166 182 198 / 24%);
       border-radius: 8px;
       gap: 0.7rem;
   }
@@ -1316,7 +1316,7 @@
   .position-rule-note strong {
       flex: 0 0 auto;
       font-size: 0.85rem;
-      color: #add8e6;
+      color: #a6b6c6;
       line-height: 1.6;
   }
 
@@ -1347,7 +1347,7 @@
       content: '✔';
       position: absolute;
       left: 0;
-      color: #add8e6; /* 主题色 */
+      color: #a6b6c6; /* 主题色 */
   }
 
   /* --- 新增：市场概览卡片样式 --- */
@@ -1452,8 +1452,8 @@
       width: 54px;
       height: 54px;
       font-size: 1.6rem;
-      background: rgb(173 216 230 / 10%);
-      border: 1px solid rgb(173 216 230 / 25%);
+      background: rgb(166 182 198 / 10%);
+      border: 1px solid rgb(166 182 198 / 25%);
       border-radius: 50%;
       place-items: center;
   }
@@ -1461,8 +1461,8 @@
   .premium-lock-button {
       padding: 0.7rem 1.2rem;
       margin-top: 1rem;
-      color: #0f1824;
-      background: #add8e6;
+      color: #0f172a;
+      background: #a6b6c6;
       border: 0;
       border-radius: 6px;
       font-weight: 700;
@@ -1470,7 +1470,7 @@
   }
 
   .premium-lock-button:hover {
-      background: #c7edf8;
+      background: #bccad8;
   }
 
   .adjustments-grid {
@@ -1624,7 +1624,7 @@
 
   .faq-icon {
       font-size: 1.5rem;
-      color: #add8e6; /* 主题色 */
+      color: #a6b6c6; /* 主题色 */
       transition: transform 0.3s ease;
       font-weight: bold;
   }
@@ -1699,7 +1699,7 @@
   }
 
   .stat-item .stat-value-small.highlight {
-      color: #add8e6; /* 主题色：淡蓝 */
+      color: #a6b6c6; /* 主题色：淡蓝 */
   }
 
   .stat-value-small.negative {
@@ -1725,7 +1725,7 @@
       color: #fff;
 
       /* 使用淡蓝色半透明背景作为表头 */
-      background: rgb(173 216 230 / 10%);
+      background: rgb(166 182 198 / 10%);
       border: 1px solid rgb(255 255 255 / 10%);
   }
 
@@ -1796,7 +1796,7 @@
   .risk-main-val {
       margin-bottom: 0.3rem;
       font-size: 1.4rem;
-      color: #add8e6; /* 主题色：淡蓝 */
+      color: #a6b6c6; /* 主题色：淡蓝 */
       font-weight: bold;
   }
 
@@ -1853,7 +1853,7 @@
       padding: 0.3rem 0;
       margin: 0 4px;
       color: #121212; /* 浅色背景用深色字 */
-      background: linear-gradient(145deg, #5bc0de, #add8e6);
+      background: linear-gradient(145deg, #7c8fa2, #a6b6c6);
       border-radius: 4px;
       box-shadow: 0 2px 5px rgb(0 0 0 / 20%);
       font-weight: bold;
@@ -1989,8 +1989,8 @@
   .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
   .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
   .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #17202a; background: #add8e6; }
-  .chart-scale-button:focus-visible { outline: 2px solid rgb(173 216 230 / 65%); outline-offset: 1px; }
+  .chart-scale-button.active { color: #0f172a; background: #a6b6c6; }
+  .chart-scale-button:focus-visible { outline: 2px solid rgb(166 182 198 / 65%); outline-offset: 1px; }
 
   @media (min-width: 769px) {
       .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; }

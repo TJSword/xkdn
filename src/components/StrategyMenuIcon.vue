@@ -355,7 +355,7 @@
   }
 
   .convertible-glyph {
-      filter: drop-shadow(0 0 7px rgb(173 216 230 / 22%));
+      filter: drop-shadow(0 0 7px rgb(166 182 198 / 22%));
   }
 
   .convertible-flow {
@@ -382,7 +382,7 @@
       stroke-width: 1.45;
       stroke-linecap: round;
       stroke-linejoin: round;
-      fill: rgb(173 216 230 / 7%);
+      fill: rgb(166 182 198 / 7%);
       filter: drop-shadow(0 0 var(--convertible-paper-glow, 2px) currentcolor);
       transition: transform 0.45s ease, filter 0.3s ease;
       transform: translateX(var(--convertible-paper-shift, 0));
@@ -479,7 +479,7 @@
   }
 
   .rights-glyph {
-      filter: drop-shadow(0 0 7px rgb(239 68 68 / 20%));
+      filter: drop-shadow(0 0 7px rgb(143 151 216 / 20%));
   }
 
   .rights-bond-ticket {
@@ -502,7 +502,7 @@
       stroke-width: 1.55;
       stroke-linecap: round;
       stroke-linejoin: round;
-      fill: rgb(239 68 68 / 9%);
+      fill: rgb(143 151 216 / 9%);
       filter: drop-shadow(0 0 var(--rights-stock-glow, 2px) currentcolor);
       transition: transform 0.45s ease, filter 0.3s ease;
       transform: translateX(var(--rights-stock-shift, 0));
@@ -601,7 +601,7 @@
   }
 
   .high-dividend-glyph {
-      filter: drop-shadow(0 0 var(--high-dividend-glow, 3px) var(--high-dividend-glow-color, rgb(212 175 55 / 45%)));
+      filter: drop-shadow(0 0 var(--high-dividend-glow, 3px) var(--high-dividend-glow-color, rgb(91 184 173 / 45%)));
   }
 
   .high-dividend-leaf {
@@ -617,8 +617,8 @@
   }
 
   .high-dividend-coin {
-      fill: var(--high-dividend-coin-fill, rgb(212 175 55 / 18%));
-      stroke: var(--high-dividend-coin-stroke, #d4af37);
+      fill: var(--high-dividend-coin-fill, rgb(91 184 173 / 18%));
+      stroke: var(--high-dividend-coin-stroke, #5bb8ad);
       transition: transform 0.35s ease;
       transform: scale(var(--high-dividend-coin-scale, 1));
       transform-box: fill-box;
@@ -631,7 +631,7 @@
   }
 
   .momentum-glyph {
-      filter: drop-shadow(0 0 6px rgb(255 87 34 / 20%));
+      filter: drop-shadow(0 0 6px rgb(217 146 98 / 20%));
   }
 
   .momentum-base {
@@ -639,7 +639,7 @@
   }
 
   .momentum-bar {
-      fill: rgb(255 87 34 / 13%);
+      fill: rgb(217 146 98 / 13%);
       stroke: currentcolor;
       stroke-width: 1.25;
       transition: transform 0.4s ease, filter 0.3s ease;
@@ -678,12 +678,12 @@
 
   .micro-cap-frame,
   .micro-cap-weight {
-      stroke: #f0e68c;
+      stroke: #d9c06c;
       opacity: 0.55;
   }
 
   .micro-cap-node {
-      fill: rgb(240 230 140 / 24%);
+      fill: rgb(217 192 108 / 24%);
       stroke: currentcolor;
       stroke-width: 1;
       transition: transform 0.35s ease, filter 0.3s ease, opacity 0.25s ease;
@@ -693,9 +693,9 @@
   }
 
   .micro-cap-node.selected {
-      fill: #f0e68c;
+      fill: #d9c06c;
       opacity: var(--micro-cap-selected-opacity, 0.82);
-      filter: drop-shadow(0 0 var(--micro-cap-glow, 2px) #f0e68c);
+      filter: drop-shadow(0 0 var(--micro-cap-glow, 2px) #d9c06c);
   }
 
   .lab-connector {

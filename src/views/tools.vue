@@ -16,13 +16,36 @@
         </p>
       </div>
 
-      <!-- 2. 工具卡片网格 -->
+      <!-- 2. 工具切换导航 -->
+      <nav class="tool-tabs" aria-label="选择投资小工具">
+        <button
+          v-for="tab in toolTabs"
+          :key="tab.key"
+          type="button"
+          :aria-pressed="activeTool === tab.key"
+          @click="activeTool = tab.key"
+        >
+          {{ tab.label }}
+        </button>
+      </nav>
+
+      <!-- 3. 工具卡片容器 -->
       <div class="tools-grid">
 
         <!-- 再平衡计算器 -->
-        <div class="content-card rebalance-calculator">
-          <h2 class="card-title">投资组合再平衡计算器</h2>
-          <p class="card-description">当资产比例偏离目标时，通过此工具计算出最优的买卖操作，让组合重回正轨。</p>
+        <div v-show="activeTool === 'rebalance'" class="content-card rebalance-calculator">
+          <div class="tool-card-top">
+            <div>
+              <h2 class="card-title">投资组合再平衡计算器</h2>
+              <p class="card-description">当资产比例偏离目标时，计算出最优买卖操作或仅买入追加方案（列表将自动保存至本地）。</p>
+            </div>
+            <div class="template-pills" role="group" aria-label="快捷组合模板">
+              <button type="button" @click="applyRebalancePreset('all-weather')">全天候4资产</button>
+              <button type="button" @click="applyRebalancePreset('60-40')">股债 60/40</button>
+              <button type="button" @click="equalizeTargets">等权分配</button>
+              <button type="button" @click="applyRebalancePreset('reset')">重置示例</button>
+            </div>
+          </div>
 
           <!-- 资产列表 -->
           <div class="table-container">
@@ -45,7 +68,19 @@
               </tbody>
             </table>
           </div>
-          <button class="add-asset-btn" @click="addAsset">➕ 添加资产</button>
+          <div class="rebalance-meta-bar">
+            <button class="add-asset-btn" @click="addAsset">➕ 添加资产</button>
+            <div class="rebalance-live-summary">
+              <span>当前总资产 <strong>{{ currentPortfolioTotal.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} 元</strong></span>
+              <span class="meta-divider">·</span>
+              <span>
+                计划比例合计
+                <strong :class="isTargetBalanced ? 'target-ok' : 'target-warn'">{{ targetSum.toFixed(1) }}%</strong>
+                <em v-if="isTargetBalanced" class="target-tag ok">已满 100%</em>
+                <em v-else class="target-tag warn">{{ targetSum < 100 ? `还差 ${(100 - targetSum).toFixed(1)}%` : `超出 ${(targetSum - 100).toFixed(1)}%` }}</em>
+              </span>
+            </div>
+          </div>
 
           <!-- 计算区域 -->
           <div class="calculation-zone">
@@ -67,7 +102,7 @@
           <div v-if="minimumInvestmentResult" class="min-invest-result">
             <span>💡 {{ minimumInvestmentResult.message }}</span>
             <button v-if="minimumInvestmentResult.amount > 0" class="apply-btn" @click="applyMinimumInvestment">
-              应用此金额
+              应用此金额并计算
             </button>
           </div>
 
@@ -98,7 +133,6 @@
                   <tr v-for="item in calculationResult.adjustments" :key="item.name">
                     <td data-label="资产名称">{{ item.name }}</td>
                     <td data-label="当前比例">{{ item.currentProportion.toFixed(2) }}%</td>
-                    <!-- MODIFICATION: Changed to display relative deviation -->
                     <td data-label="相对偏离(调前)"
                       :class="{ 'positive-deviation': item.currentRelativeDeviation > 1, 'negative-deviation': item.currentRelativeDeviation < -1 }">
                       {{ item.currentRelativeDeviation.toFixed(2) }}%
@@ -122,9 +156,9 @@
         </div>
 
         <!-- 复利计算器 -->
-        <div class="content-card compound-calculator">
-          <h2 class="card-title">复利计算器</h2>
-          <p class="card-description">直观感受世界第八大奇迹的力量，预测您在不同的预期年化收益率和定投计划下的未来财富。</p>
+        <div v-show="activeTool === 'compound'" class="content-card compound-calculator">
+          <h2 class="card-title">复利与定投计算器</h2>
+          <p class="card-description">输入本金、年化收益、定投与通胀预期，实时测算名义终值与实际购买力。</p>
 
           <!-- 输入区域 -->
           <div class="calculator-inputs">
@@ -138,18 +172,44 @@
             </div>
             <div class="input-group">
               <label for="years">投资年限 (年):</label>
-              <input type="number" id="years" v-model.number="compoundInputs.years" min="0" placeholder="例如: 20">
+              <input type="number" id="years" v-model.number="compoundInputs.years" min="1" placeholder="例如: 20">
             </div>
             <div class="input-group">
               <label for="monthly-contribution">每月定投 (元):</label>
               <input type="number" id="monthly-contribution" v-model.number="compoundInputs.monthlyContribution" min="0"
                 placeholder="例如: 500">
             </div>
+            <div class="input-group">
+              <label for="compound-inflation">预估年通胀率 (%):</label>
+              <input type="number" id="compound-inflation" v-model.number="compoundInputs.inflationRate" min="0"
+                placeholder="0 为名义值，如 2">
+            </div>
+          </div>
+
+          <div v-if="compoundSummary" class="summary-strip" aria-label="复利测算摘要">
+            <article class="summary-tile">
+              <span>期末总资产</span>
+              <strong class="accent">{{ formatMoney(compoundSummary.finalValue) }} 元</strong>
+              <small v-if="compoundSummary.realValue !== null">按 {{ compoundInputs.inflationRate }}% 通胀折现 ≈ {{ formatMoney(compoundSummary.realValue) }} 元</small>
+            </article>
+            <article class="summary-tile">
+              <span>累计投入本金</span>
+              <strong>{{ formatMoney(compoundSummary.totalPrincipal) }} 元</strong>
+            </article>
+            <article class="summary-tile">
+              <span>复利总收益</span>
+              <strong class="buy-action">+{{ formatMoney(compoundSummary.totalInterest) }} 元</strong>
+              <small>占期末资产 {{ compoundSummary.interestShare.toFixed(1) }}%</small>
+            </article>
+            <article class="summary-tile">
+              <span>本金收益倍数</span>
+              <strong>{{ compoundSummary.multiple.toFixed(2) }}×</strong>
+            </article>
           </div>
 
           <!-- 计算按钮 -->
           <div class="calculation-zone">
-            <button class="calculate-btn" @click="calculateCompoundInterest">开始计算</button>
+            <button class="calculate-btn" @click="calculateCompoundInterest(true)">重新测算</button>
           </div>
 
           <!-- 结果展示 (图表) -->
@@ -158,9 +218,10 @@
           </div>
         </div>
 
-        <div class="content-card fire-calculator">
+        <!-- FIRE计算器 -->
+        <div v-show="activeTool === 'fire'" class="content-card fire-calculator">
           <h2 class="card-title">资产耗尽模拟 (FIRE计算器)</h2>
-          <p class="card-description">计算在考虑通货膨胀和每年支出的情况下，您的现有资产能支撑多久。</p>
+          <p class="card-description">综合收益与通胀增长支出，测算现有资产的续航年数及安全提取率。</p>
 
           <div class="calculator-inputs">
             <div class="input-group">
@@ -181,8 +242,26 @@
             </div>
           </div>
 
+          <div v-if="fireSummary" class="summary-strip summary-strip-3" aria-label="FIRE 关键指标">
+            <article class="summary-tile">
+              <span>首年提取率 (SWR)</span>
+              <strong :class="fireSummary.withdrawalRate <= 4 ? 'sell-action' : 'buy-action'">{{ fireSummary.withdrawalRate.toFixed(2) }}%</strong>
+              <small>常见安全线 ≤ 4.00%</small>
+            </article>
+            <article class="summary-tile">
+              <span>实际年化收益率</span>
+              <strong>{{ fireSummary.realReturnRate >= 0 ? '+' : '' }}{{ fireSummary.realReturnRate.toFixed(2) }}%</strong>
+              <small>扣除通胀后的真实复利</small>
+            </article>
+            <article class="summary-tile">
+              <span>永续 FIRE 目标本金</span>
+              <strong class="accent">{{ fireSummary.perpetualCapital !== null ? formatMoney(fireSummary.perpetualCapital) + ' 元' : '需收益跑赢通胀' }}</strong>
+              <small v-if="fireSummary.perpetualCapital !== null">首年支出 ÷ 实际收益率</small>
+            </article>
+          </div>
+
           <div class="calculation-zone">
-            <button class="calculate-btn" @click="calculateFire">开始模拟</button>
+            <button class="calculate-btn" @click="calculateFire(true)">重新模拟</button>
           </div>
 
           <div v-if="fireResultText" class="min-invest-result" style="margin-top: 1rem;">
@@ -194,11 +273,73 @@
           </div>
         </div>
 
-        <!-- 其他工具卡片 (示例) -->
-        <div class="content-card coming-soon">
-          <h2 class="card-title">定投计算器</h2>
-          <p class="card-description">模拟在不同市场行情下进行定期投资的最终效果，辅助您制定定投计划。</p>
-          <span class="status-tag">敬请期待</span>
+        <!-- 补仓成本 & 回本涨幅计算器 -->
+        <div v-show="activeTool === 'recovery'" class="content-card recovery-calculator">
+          <h2 class="card-title">补仓成本与回本涨幅计算器</h2>
+          <p class="card-description">快速测算补仓摊薄后的新成本价，以及浮亏状态下回本所需的真实涨幅。</p>
+
+          <h3 class="sub-section-title">补仓成本摊薄</h3>
+          <div class="calculator-inputs">
+            <div class="input-group">
+              <label for="rec-avg-cost">原持仓成本价 (元):</label>
+              <input id="rec-avg-cost" type="number" v-model.number="recoveryInputs.avgCost" min="0" step="0.01">
+            </div>
+            <div class="input-group">
+              <label for="rec-shares">原持仓股数 / 份数:</label>
+              <input id="rec-shares" type="number" v-model.number="recoveryInputs.shares" min="0" step="100">
+            </div>
+            <div class="input-group">
+              <label for="rec-add-price">当前补仓价格 (元):</label>
+              <input id="rec-add-price" type="number" v-model.number="recoveryInputs.addPrice" min="0" step="0.01">
+            </div>
+            <div class="input-group">
+              <label for="rec-add-amount">计划补仓金额 (元):</label>
+              <input id="rec-add-amount" type="number" v-model.number="recoveryInputs.addAmount" min="0" step="100">
+            </div>
+          </div>
+
+          <div v-if="dilutionSummary" class="summary-strip" aria-label="补仓成本结果">
+            <article class="summary-tile">
+              <span>补仓后新成本价</span>
+              <strong class="accent">{{ dilutionSummary.newAvgCost.toFixed(4) }} 元</strong>
+              <small>较原成本下降 {{ dilutionSummary.costDropPct.toFixed(2) }}%</small>
+            </article>
+            <article class="summary-tile">
+              <span>补仓数量 / 总数量</span>
+              <strong>{{ dilutionSummary.addShares.toFixed(0) }} / {{ dilutionSummary.totalShares.toFixed(0) }}</strong>
+            </article>
+            <article class="summary-tile">
+              <span>补仓后总投入</span>
+              <strong>{{ formatMoney(dilutionSummary.totalCost) }} 元</strong>
+            </article>
+            <article class="summary-tile">
+              <span>现价回本需涨</span>
+              <strong :class="dilutionSummary.needRisePct > 0 ? 'buy-action' : 'sell-action'">
+                {{ dilutionSummary.needRisePct >= 0 ? '+' : '' }}{{ dilutionSummary.needRisePct.toFixed(2) }}%
+              </strong>
+              <small>未补仓原需 {{ dilutionSummary.oldNeedRisePct >= 0 ? '+' : '' }}{{ dilutionSummary.oldNeedRisePct.toFixed(2) }}%</small>
+            </article>
+          </div>
+
+          <h3 class="sub-section-title" style="margin-top: 2rem;">亏损与回本涨幅对照</h3>
+          <div class="loss-checker">
+            <div class="input-group">
+              <label for="loss-pct-input">输入当前亏损幅度 (%):</label>
+              <input id="loss-pct-input" type="number" v-model.number="lossPctInput" min="1" max="99" step="1">
+            </div>
+            <div class="loss-checker-result">
+              <span>亏损 <strong>-{{ clampedLossPct.toFixed(1) }}%</strong> 时，需上涨</span>
+              <strong class="buy-action">+{{ lossRecoveryRequired.toFixed(2) }}%</strong>
+              <span>才能回到本金</span>
+            </div>
+          </div>
+
+          <div class="loss-table-grid" aria-label="常见亏损回本速查表">
+            <div v-for="row in lossLookupTable" :key="row.loss" class="loss-cell">
+              <span>亏 -{{ row.loss }}%</span>
+              <strong class="buy-action">需涨 +{{ row.need }}%</strong>
+            </div>
+          </div>
         </div>
 
       </div>
@@ -207,10 +348,10 @@
 </template>
 
 <script setup lang="ts">
-  import { ref } from 'vue'
+  import { computed, inject, onMounted, ref, watch } from 'vue'
   import { use } from 'echarts/core'
   import { CanvasRenderer } from 'echarts/renderers'
-  import { BarChart } from 'echarts/charts'
+  import { BarChart, LineChart } from 'echarts/charts'
   import {
       TitleComponent,
       TooltipComponent,
@@ -220,8 +361,17 @@
   import VChart from 'vue-echarts'
   const showMessage: any = inject('showMessage')
 
-  // 注册 ECharts 组件
-  use([CanvasRenderer, BarChart, TitleComponent, TooltipComponent, GridComponent, LegendComponent])
+  // 注册 ECharts 组件（同时包含柱状图与折线图）
+  use([CanvasRenderer, BarChart, LineChart, TitleComponent, TooltipComponent, GridComponent, LegendComponent])
+
+  type ToolKey = 'rebalance' | 'compound' | 'fire' | 'recovery'
+  const toolTabs: Array<{ key: ToolKey; label: string }> = [
+      { key: 'rebalance', label: '再平衡计算器' },
+      { key: 'compound', label: '复利与定投' },
+      { key: 'fire', label: 'FIRE 模拟' },
+      { key: 'recovery', label: '补仓与回本' }
+  ]
+  const activeTool = ref<ToolKey>('rebalance')
 
   // --- 1. 类型定义 ---
 
@@ -259,31 +409,95 @@
       rate: number
       years: number
       monthlyContribution: number
+      inflationRate: number
   }
 
-  // --- 2. 响应式状态 ---
-
-  // 再平衡计算器状态
-  const portfolio = ref<Asset[]>([
+  const REBALANCE_STORAGE_KEY = 'xkdn:tools:rebalance:v1'
+  const DEFAULT_PORTFOLIO: Asset[] = [
       { id: 1, name: '自由现金流', amount: 6000, target: 20 },
       { id: 2, name: '纳指100', amount: 3000, target: 20 },
       { id: 3, name: '超长债', amount: 1000, target: 30 },
       { id: 4, name: '黄金', amount: 1000, target: 30 }
-  ])
-  const additionalInvestment = ref<number>(1000)
+  ]
+
+  function loadSavedRebalanceState() {
+      try {
+          const rawSaved = localStorage.getItem(REBALANCE_STORAGE_KEY)
+          if (!rawSaved) return null
+          const parsed = JSON.parse(rawSaved)
+          if (!Array.isArray(parsed?.portfolio) || !parsed.portfolio.length) return null
+          const cleaned = parsed.portfolio
+              .map((item: any, idx: number) => ({
+                  id: Number(item?.id) || idx + 1,
+                  name: typeof item?.name === 'string' ? item.name : '',
+                  amount: Number.isFinite(Number(item?.amount)) ? Math.max(0, Number(item.amount)) : 0,
+                  target: Number.isFinite(Number(item?.target)) ? Math.max(0, Number(item.target)) : 0
+              }))
+          return {
+              portfolio: cleaned,
+              additionalInvestment: Number.isFinite(Number(parsed?.additionalInvestment)) ? Number(parsed.additionalInvestment) : 1000,
+              buyOnlyMode: parsed?.buyOnlyMode === true
+          }
+      } catch {
+          return null
+      }
+  }
+
+  const savedRebalance = loadSavedRebalanceState()
+
+  // --- 2. 响应式状态 ---
+
+  // 再平衡计算器状态
+  const portfolio = ref<Asset[]>(savedRebalance?.portfolio || DEFAULT_PORTFOLIO.map(item => ({ ...item })))
+  const additionalInvestment = ref<number>(savedRebalance?.additionalInvestment ?? 1000)
   const calculationResult = ref<Result | null>(null)
-  const buyOnlyMode = ref<boolean>(false)
+  const buyOnlyMode = ref<boolean>(savedRebalance?.buyOnlyMode ?? false)
   const minimumInvestmentResult = ref<MinInvestResult | null>(null)
+
+  const currentPortfolioTotal = computed(() => portfolio.value.reduce((sum, item) => sum + (Number(item.amount) || 0), 0))
+  const targetSum = computed(() => portfolio.value.reduce((sum, item) => sum + (Number(item.target) || 0), 0))
+  const isTargetBalanced = computed(() => Math.abs(targetSum.value - 100) <= 0.05)
+
+  watch(
+      [portfolio, additionalInvestment, buyOnlyMode],
+      () => {
+          try {
+              localStorage.setItem(
+                  REBALANCE_STORAGE_KEY,
+                  JSON.stringify({
+                      portfolio: portfolio.value,
+                      additionalInvestment: additionalInvestment.value,
+                      buyOnlyMode: buyOnlyMode.value
+                  })
+              )
+          } catch {
+              // ignore storage quota failures
+          }
+      },
+      { deep: true }
+  )
 
   // 复利计算器状态
   const compoundInputs = ref<CompoundInputs>({
       principal: 10000,
       rate: 8,
       years: 20,
-      monthlyContribution: 500
+      monthlyContribution: 500,
+      inflationRate: 0
   })
+  const compoundSummary = ref<{
+      finalValue: number
+      totalPrincipal: number
+      totalInterest: number
+      interestShare: number
+      multiple: number
+      realValue: number | null
+  } | null>(null)
   // ECharts 配置项
   const chartOption = ref<any | null>(null)
+
+  const formatMoney = (value: number) =>
+      value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   // --- 3. 方法 ---
 
@@ -344,10 +558,41 @@
       }
   }
 
+  const applyRebalancePreset = (preset: 'all-weather' | '60-40' | 'reset') => {
+      minimumInvestmentResult.value = null
+      if (preset === '60-40') {
+          portfolio.value = [
+              { id: Date.now() + 1, name: '沪深300ETF', amount: 6000, target: 60 },
+              { id: Date.now() + 2, name: '国债ETF', amount: 4000, target: 40 }
+          ]
+          additionalInvestment.value = 1000
+      } else {
+          portfolio.value = DEFAULT_PORTFOLIO.map((item, idx) => ({ ...item, id: Date.now() + idx }))
+          additionalInvestment.value = 1000
+      }
+      calculateRebalance()
+  }
+
+  const equalizeTargets = () => {
+      const count = portfolio.value.length
+      if (!count) return
+      const base = Math.floor((1000 / count)) / 10
+      let remaining = 100
+      portfolio.value.forEach((asset, index) => {
+          if (index === count - 1) {
+              asset.target = Number(remaining.toFixed(1))
+          } else {
+              asset.target = base
+              remaining -= base
+          }
+      })
+  }
+
   const applyMinimumInvestment = () => {
       if (minimumInvestmentResult.value && minimumInvestmentResult.value.amount > 0) {
           additionalInvestment.value = parseFloat(minimumInvestmentResult.value.amount.toFixed(2))
           minimumInvestmentResult.value = null
+          calculateRebalance()
       }
   }
 
@@ -383,7 +628,7 @@
 
       if (buyOnlyMode.value) {
           if (additionalInvestment.value <= 0) {
-              showMessage('仅买入模式”下，追加投资金额必须为正数。', 'error')
+              showMessage('“仅买入模式”下，追加投资金额必须为正数。', 'error')
               calculationResult.value = null
               return
           }
@@ -476,12 +721,23 @@
       }
   }
 
-  const calculateCompoundInterest = () => {
-      const { principal, rate, years, monthlyContribution } = compoundInputs.value
+  const calculateCompoundInterest = (manual = false) => {
+      const { principal, rate, years, monthlyContribution, inflationRate } = compoundInputs.value
 
-      if (principal < 0 || rate < 0 || years <= 0 || monthlyContribution < 0) {
-          showMessage('请输入有效的正数，且投资年限必须大于0。', 'error')
+      if (
+          !Number.isFinite(principal) ||
+          !Number.isFinite(rate) ||
+          !Number.isFinite(years) ||
+          !Number.isFinite(monthlyContribution) ||
+          principal < 0 ||
+          rate < 0 ||
+          years <= 0 ||
+          years > 100 ||
+          monthlyContribution < 0
+      ) {
+          if (manual) showMessage('请输入有效的正数，投资年限需在 1～100 年之间。', 'error')
           chartOption.value = null
+          compoundSummary.value = null
           return
       }
 
@@ -489,6 +745,9 @@
       const xAxisData: string[] = []
       const principalData: number[] = []
       const interestData: number[] = []
+      let finalTotal = 0
+      let finalPrincipal = 0
+      let finalInterest = 0
 
       for (let year = 1; year <= years; year++) {
           const totalMonths = year * 12
@@ -506,6 +765,19 @@
           xAxisData.push(`第 ${year} 年`)
           principalData.push(parseFloat(totalPrincipal.toFixed(2)))
           interestData.push(parseFloat(totalInterest.toFixed(2)))
+          finalTotal = finalValue
+          finalPrincipal = totalPrincipal
+          finalInterest = totalInterest
+      }
+
+      const safeInflation = Number.isFinite(inflationRate) && inflationRate > 0 ? inflationRate : 0
+      compoundSummary.value = {
+          finalValue: finalTotal,
+          totalPrincipal: finalPrincipal,
+          totalInterest: finalInterest,
+          interestShare: finalTotal > 0 ? (finalInterest / finalTotal) * 100 : 0,
+          multiple: finalPrincipal > 0 ? finalTotal / finalPrincipal : 0,
+          realValue: safeInflation > 0 ? finalTotal / Math.pow(1 + safeInflation / 100, years) : null
       }
 
       chartOption.value = {
@@ -580,12 +852,26 @@
   })
   const fireChartOption = ref<any | null>(null)
   const fireResultText = ref<string>('')
-  const calculateFire = () => {
+  const fireSummary = ref<{
+      withdrawalRate: number
+      realReturnRate: number
+      perpetualCapital: number | null
+  } | null>(null)
+
+  const calculateFire = (manual = false) => {
       const { totalAssets, returnRate, annualExpense, inflationRate } = fireInputs.value
 
-      if (totalAssets <= 0 || annualExpense <= 0) {
-          showMessage('请输入有效的资产和支出金额', 'error')
+      if (!Number.isFinite(totalAssets) || !Number.isFinite(annualExpense) || totalAssets <= 0 || annualExpense <= 0) {
+          if (manual) showMessage('请输入有效的资产和支出金额', 'error')
+          fireSummary.value = null
           return
+      }
+
+      const realReturnDecimal = (1 + (Number(returnRate) || 0) / 100) / (1 + (Number(inflationRate) || 0) / 100) - 1
+      fireSummary.value = {
+          withdrawalRate: (annualExpense / totalAssets) * 100,
+          realReturnRate: realReturnDecimal * 100,
+          perpetualCapital: realReturnDecimal > 0 ? annualExpense / realReturnDecimal : null
       }
 
       const xAxisData: string[] = []
@@ -707,6 +993,56 @@
           ]
       }
   }
+
+  // --- 补仓成本 & 回本涨幅状态 ---
+  const recoveryInputs = ref({
+      avgCost: 10,
+      shares: 1000,
+      addPrice: 7,
+      addAmount: 7000
+  })
+
+  const dilutionSummary = computed(() => {
+      const { avgCost, shares, addPrice, addAmount } = recoveryInputs.value
+      if (!(avgCost > 0 && shares > 0 && addPrice > 0 && addAmount >= 0)) return null
+      const addShares = addAmount / addPrice
+      const totalShares = shares + addShares
+      const totalCost = avgCost * shares + addAmount
+      const newAvgCost = totalShares > 0 ? totalCost / totalShares : 0
+      const costDropPct = avgCost > 0 ? ((avgCost - newAvgCost) / avgCost) * 100 : 0
+      const needRisePct = addPrice > 0 ? (newAvgCost / addPrice - 1) * 100 : 0
+      const oldNeedRisePct = addPrice > 0 ? (avgCost / addPrice - 1) * 100 : 0
+      return {
+          addShares,
+          totalShares,
+          totalCost,
+          newAvgCost,
+          costDropPct,
+          needRisePct,
+          oldNeedRisePct
+      }
+  })
+
+  const lossPctInput = ref(30)
+  const clampedLossPct = computed(() => {
+      const val = Number(lossPctInput.value)
+      if (!Number.isFinite(val)) return 30
+      return Math.min(99, Math.max(1, val))
+  })
+  const lossRecoveryRequired = computed(() => (clampedLossPct.value / (100 - clampedLossPct.value)) * 100)
+  const lossLookupTable = [10, 20, 30, 40, 50, 60, 70, 80].map(loss => ({
+      loss,
+      need: ((loss / (100 - loss)) * 100).toFixed(1)
+  }))
+
+  watch(compoundInputs, () => calculateCompoundInterest(false), { deep: true })
+  watch(fireInputs, () => calculateFire(false), { deep: true })
+
+  onMounted(() => {
+      if (isTargetBalanced.value) calculateRebalance()
+      calculateCompoundInterest(false)
+      calculateFire(false)
+  })
 </script>
 
 <style scoped>
@@ -782,6 +1118,239 @@
   }
 
   /* 工具网格和卡片 */
+  .tool-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      padding: 0.4rem;
+      margin-bottom: 1.25rem;
+      background: rgb(255 255 255 / 4%);
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+  }
+
+  .tool-tabs button {
+      flex: 1 1 130px;
+      padding: 0.62rem 0.9rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: #b0c4de;
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .tool-tabs button:hover {
+      color: #fff;
+      background: rgb(192 132 252 / 10%);
+  }
+
+  .tool-tabs button[aria-pressed='true'] {
+      color: #fff;
+      font-weight: 700;
+      background: linear-gradient(135deg, rgb(138 43 226 / 28%), rgb(192 132 252 / 14%));
+      border-color: rgb(192 132 252 / 55%);
+      box-shadow: 0 4px 14px rgb(138 43 226 / 22%);
+  }
+
+  .tool-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+  }
+
+  .template-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+  }
+
+  .template-pills button {
+      padding: 0.34rem 0.68rem;
+      font: inherit;
+      font-size: 0.78rem;
+      color: #d9c2f2;
+      background: rgb(138 43 226 / 10%);
+      border: 1px solid rgb(138 43 226 / 35%);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .template-pills button:hover {
+      color: #fff;
+      background: rgb(138 43 226 / 24%);
+      border-color: rgb(192 132 252 / 65%);
+  }
+
+  .rebalance-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 0.85rem 0;
+  }
+
+  .rebalance-meta-bar .add-asset-btn {
+      margin: 0;
+  }
+
+  .rebalance-live-summary {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      font-size: 0.85rem;
+      color: #b0c4de;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .meta-divider {
+      color: #64748b;
+  }
+
+  .target-ok {
+      color: #4ade80;
+  }
+
+  .target-warn {
+      color: #fbbf24;
+  }
+
+  .target-tag {
+      margin-left: 0.35rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-style: normal;
+  }
+
+  .target-tag.ok {
+      color: #86efac;
+      background: rgb(34 197 94 / 14%);
+      border: 1px solid rgb(34 197 94 / 32%);
+  }
+
+  .target-tag.warn {
+      color: #fde68a;
+      background: rgb(251 191 36 / 14%);
+      border: 1px solid rgb(251 191 36 / 32%);
+  }
+
+  .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+  }
+
+  .summary-strip-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .summary-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.9rem 1rem;
+      background: rgb(0 0 0 / 24%);
+      border: 1px solid rgb(255 255 255 / 9%);
+      border-radius: 9px;
+      min-width: 0;
+  }
+
+  .summary-tile span {
+      font-size: 0.78rem;
+      color: #94a3b8;
+  }
+
+  .summary-tile strong {
+      font-size: 1.15rem;
+      color: #f1f5f9;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .summary-tile strong.accent {
+      color: #d8b4fe;
+  }
+
+  .summary-tile small {
+      font-size: 0.74rem;
+      color: #8fa3bb;
+  }
+
+  .sub-section-title {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      color: #e2e8f0;
+  }
+
+  .loss-checker {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1rem;
+      background: rgb(0 0 0 / 22%);
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 9px;
+  }
+
+  .loss-checker-result {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .loss-checker-result strong {
+      font-size: 1.25rem;
+  }
+
+  .loss-table-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.65rem;
+  }
+
+  .loss-cell {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 0.8rem;
+      background: rgb(255 255 255 / 4%);
+      border: 1px solid rgb(255 255 255 / 7%);
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .loss-cell span {
+      color: #b0c4de;
+  }
+
+  @media (max-width: 768px) {
+      .summary-strip,
+      .summary-strip-3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .loss-table-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+  }
+
   .tools-grid {
       display: grid;
       gap: 1.5rem;

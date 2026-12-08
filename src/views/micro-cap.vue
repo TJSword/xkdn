@@ -51,7 +51,7 @@
           <div class="holdings-card-header">
             <h2 class="card-title">最新持仓与调仓建议</h2>
             <div class="holdings-actions">
-              <StrategyUpdateBadge accent="#f0e68c">更新时间：{{ formattedDate }}</StrategyUpdateBadge>
+              <StrategyUpdateBadge accent="#d9c06c">更新时间：{{ formattedDate }}</StrategyUpdateBadge>
               <button v-if="isAdmin" type="button" class="ranking-icon-button" title="查看实时微盘排名前20名"
                 aria-label="查看实时微盘排名前20名" @click="openRanking">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -271,7 +271,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#f0e68c"
+              accent="#d9c06c"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -511,7 +511,13 @@
         </tbody>
       </table>
     </div>
-    <p v-else-if="rankingLoading" role="status">正在加载排名…</p>
+    <StrategyLoading
+      v-else-if="rankingLoading"
+      mode="panel"
+      icon-type="micro-cap"
+      title="正在加载实时微盘排名"
+      description="拉取候选池市值排序与涨跌停状态"
+    />
     <p v-else-if="!rankingError">暂无可用排名。</p>
     <p v-if="rankingOutsideHoldings.length" class="ranking-note">
       未进入当前前20名的持仓：{{ rankingOutsideHoldings.map(row => row.name + ' ' + row.code).join('、') }}
@@ -526,7 +532,7 @@
     :calendar="selectedMonthlyCalendar"
     :has-previous="!!previousCalendarMonth"
     :has-next="!!nextCalendarMonth"
-    accent="#48c774"
+    accent="#d9c06c"
     @close="closeMonthlyCalendar"
     @navigate="goToAdjacentCalendarMonth"
   />
@@ -952,6 +958,9 @@
       })))
 
   // --- 3. 获取云端数据函数 ---
+  const STRATEGY_RETURN_COOLDOWN_MS = 2 * 60 * 1000
+  let lastStrategyFetchAt = 0
+
   const fetchStrategyData = async () => {
       if (!canViewPremiumContent.value) return
 
@@ -966,6 +975,7 @@
               })
 
               if (res.result.success && res.result.data) {
+                  lastStrategyFetchAt = Date.now()
                   const data = res.result.data
                   const versionChanged =
                       formattedDate.value !== '加载中...' &&
@@ -1311,7 +1321,7 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2025-10-27'),
-                  itemStyle: { color: '#f0e68c' },
+                  itemStyle: { color: '#d9c06c' },
                   showSymbol: false,
                   lineStyle: { width: 2 }
               },
@@ -1790,7 +1800,11 @@
 
   // --- 生命周期 ---
   const refreshStrategyDataOnReturn = () => {
-      if (document.visibilityState === 'visible' && canViewPremiumContent.value) {
+      if (
+          document.visibilityState === 'visible' &&
+          canViewPremiumContent.value &&
+          Date.now() - lastStrategyFetchAt >= STRATEGY_RETURN_COOLDOWN_MS
+      ) {
           fetchStrategyData()
       }
   }
@@ -1805,7 +1819,6 @@
   onMounted(async () => {
       isMicroCapUnmounted = false
       document.addEventListener('visibilitychange', refreshStrategyDataOnReturn)
-      window.addEventListener('focus', refreshStrategyDataOnReturn)
       window.addEventListener('resize', handleResize)
 
       const chartDataPromise = Promise.all([getlocalData(), loadHs300Daily()])
@@ -1832,7 +1845,6 @@
   onUnmounted(() => {
       isMicroCapUnmounted = true
       document.removeEventListener('visibilitychange', refreshStrategyDataOnReturn)
-      window.removeEventListener('focus', refreshStrategyDataOnReturn)
       window.removeEventListener('resize', handleResize)
       myChart?.dispose()
       myChart = null
@@ -1887,7 +1899,7 @@
 
 <style scoped>
   /* =========================================
-                                                                                                                                                                                                                                            全局与基础样式 (Theme: #f0e68c / Khaki)
+                                                                                                                                                                                                                                            全局与基础样式 (Theme: #d9c06c / Khaki)
                                                                                                                                                                                                                                             ========================================= */
   :global(body),
   :global(html) {
@@ -1941,7 +1953,7 @@
   }
 
   .back-button:hover {
-      color: #f0e68c;
+      color: #d9c06c;
   }
 
   .main-title {
@@ -1956,8 +1968,8 @@
 
   .title-icon {
       font-size: 2.8rem;
-      color: #f0e68c;
-      text-shadow: 0 0 15px #f0e68c;
+      color: #d9c06c;
+      text-shadow: 0 0 15px #d9c06c;
   }
 
   .subtitle {
@@ -1982,7 +1994,7 @@
   }
 
   .content-card:hover {
-      border-color: rgb(240 230 140 / 50%); /* Theme color hover */
+      border-color: rgb(217 192 108 / 50%); /* Theme color hover */
   }
 
   .card-title {
@@ -1992,7 +2004,7 @@
       font-size: 1.4rem;
       color: #fff;
       font-weight: bold;
-      border-left: 4px solid #f0e68c; /* Theme border */
+      border-left: 4px solid #d9c06c; /* Theme border */
   }
 
   .card-title.no-margin {
@@ -2027,7 +2039,7 @@
       content: '✔';
       position: absolute;
       left: -1.5rem;
-      color: #f0e68c;
+      color: #d9c06c;
   }
 
   /* 风险卡片特殊样式 */
@@ -2076,7 +2088,7 @@
 
   .ranking-icon-button:hover {
       color: #f4dda0;
-      border-color: rgb(240 230 140 / 42%);
+      border-color: rgb(217 192 108 / 42%);
   }
 
   :global(.el-dialog.micro-ranking-dialog) {
@@ -2102,7 +2114,7 @@
   :global(.micro-ranking-dialog .el-dialog__title) {
       display: block;
       padding-left: 1rem;
-      border-left: 4px solid #f0e68c;
+      border-left: 4px solid #d9c06c;
       font-size: 1.2rem;
       font-weight: 700;
   }
@@ -2136,15 +2148,15 @@
       align-items: center;
       padding: 0.75rem 0.9rem;
       margin-bottom: 0.85rem;
-      background: rgb(240 230 140 / 8%);
-      border: 1px solid rgb(240 230 140 / 24%);
+      background: rgb(217 192 108 / 8%);
+      border: 1px solid rgb(217 192 108 / 24%);
       border-radius: 8px;
       gap: 0.7rem;
   }
 
   .holdings-note strong {
       font-size: 0.85rem;
-      color: #f0e68c;
+      color: #d9c06c;
       flex: 0 0 auto;
       line-height: 1.6;
   }
@@ -2172,14 +2184,14 @@
 
   .rank-rule-strip .entry {
       color: #fff8a8;
-      background: rgb(240 230 140 / 13%);
-      border: 1px solid rgb(240 230 140 / 34%);
+      background: rgb(217 192 108 / 13%);
+      border: 1px solid rgb(217 192 108 / 34%);
   }
 
   .rank-rule-strip .buffer {
       color: #d8d3a5;
-      background: rgb(240 230 140 / 6%);
-      border: 1px solid rgb(240 230 140 / 18%);
+      background: rgb(217 192 108 / 6%);
+      border: 1px solid rgb(217 192 108 / 18%);
   }
 
   .rank-rule-strip .exit {
@@ -2195,7 +2207,7 @@
       margin-bottom: 1.25rem;
       background: rgb(255 255 255 / 3%);
       border: 1px solid rgb(255 255 255 / 9%);
-      border-left: 3px solid rgb(240 230 140 / 60%);
+      border-left: 3px solid rgb(217 192 108 / 60%);
       border-radius: 8px;
       gap: 0.7rem;
   }
@@ -2251,14 +2263,14 @@
 
   .portfolio-view-toggle button:hover {
       color: #d8e4f2;
-      border-color: rgb(240 230 140 / 28%);
+      border-color: rgb(217 192 108 / 28%);
   }
 
   .portfolio-view-toggle button.active {
       color: #f4dda0;
-      background: rgb(240 230 140 / 10%);
-      border-color: rgb(240 230 140 / 38%);
-      box-shadow: inset 0 0 0 1px rgb(240 230 140 / 6%);
+      background: rgb(217 192 108 / 10%);
+      border-color: rgb(217 192 108 / 38%);
+      box-shadow: inset 0 0 0 1px rgb(217 192 108 / 6%);
   }
 
   .portfolio-view-toggle em {
@@ -2275,7 +2287,7 @@
 
   .portfolio-view-toggle button.active em {
       color: #1c1917;
-      background: #f0e68c;
+      background: #d9c06c;
   }
 
   .ranking-note {
@@ -2308,7 +2320,7 @@
   }
 
   .portfolio-ranking-row {
-      background: rgb(240 230 140 / 14%);
+      background: rgb(217 192 108 / 14%);
   }
 
   .ranking-status-badge {
@@ -2343,7 +2355,7 @@
       background: linear-gradient(135deg, #fff8a8, #d4af37);
       border: 1px solid rgb(255 248 168 / 72%);
       font-weight: 700;
-      box-shadow: 0 0 10px rgb(240 230 140 / 12%);
+      box-shadow: 0 0 10px rgb(217 192 108 / 12%);
   }
 
   .rank-zone-badge.buffer {
@@ -2353,7 +2365,7 @@
   }
 
   .strategy-weight {
-      color: #f0e68c !important;
+      color: #d9c06c !important;
       font-weight: 700;
   }
 
@@ -2475,8 +2487,8 @@
       width: 54px;
       height: 54px;
       font-size: 1.6rem;
-      background: rgb(240 230 140 / 10%);
-      border: 1px solid rgb(240 230 140 / 25%);
+      background: rgb(217 192 108 / 10%);
+      border: 1px solid rgb(217 192 108 / 25%);
       border-radius: 50%;
       place-items: center;
   }
@@ -2485,7 +2497,7 @@
       padding: 0.7rem 1.2rem;
       margin-top: 1rem;
       color: #171609;
-      background: #f0e68c;
+      background: #d9c06c;
       border: 0;
       border-radius: 6px;
       font-weight: 700;
@@ -2602,7 +2614,7 @@
   }
 
   .stat-value.highlight {
-      color: #f0e68c;
+      color: #d9c06c;
   } /* Yellow for Micro-cap */
   .stat-value.negative {
       color: #00c497;
@@ -2700,7 +2712,7 @@
   .risk-main-val {
       margin-bottom: 0.3rem;
       font-size: 1.4rem;
-      color: #f0e68c; /* Theme Yellow */
+      color: #d9c06c; /* Theme Yellow */
       font-weight: bold;
   }
 
@@ -2743,7 +2755,7 @@
   .dist-block.yellow-theme {
       padding: 0.3rem 0;
       color: #121212;
-      background: linear-gradient(145deg, #f0e68c, #d4c550); /* Yellow Gradient */
+      background: linear-gradient(145deg, #d9c06c, #bfa34e); /* Yellow Gradient */
       border-radius: 4px;
       font-weight: bold;
   }
@@ -2785,7 +2797,7 @@
 
   .faq-icon {
       font-size: 1.5rem;
-      color: #f0e68c;
+      color: #d9c06c;
       transition: transform 0.3s ease;
       font-weight: bold;
   }
@@ -2922,7 +2934,7 @@
       padding: 0.8rem 1rem;
       margin-bottom: 1.5rem;
       background: rgb(0 0 0 / 40%);
-      border: 1px solid rgb(240 230 140 / 20%);
+      border: 1px solid rgb(217 192 108 / 20%);
       border-radius: 8px;
       flex-wrap: wrap;
       gap: 1rem;
@@ -2946,7 +2958,7 @@
       left: 10px;
       z-index: 2;
       font-size: 1rem;
-      color: #f0e68c;
+      color: #d9c06c;
       font-weight: bold;
   }
 
@@ -2965,14 +2977,14 @@
 
   .compact-input:focus {
       background: rgb(0 0 0 / 30%);
-      border-color: #f0e68c;
+      border-color: #d9c06c;
   }
 
   .calc-btn-compact {
       padding: 0.55rem 1rem;
       font-size: 0.9rem;
       color: #121212;
-      background: #f0e68c;
+      background: #d9c06c;
       border: none;
       border-radius: 6px;
       font-weight: bold;
@@ -3014,7 +3026,7 @@
   }
 
   .summary-tag .value.highlight {
-      color: #f0e68c;
+      color: #d9c06c;
   }
 
   .summary-tag .value.warn {
@@ -3023,12 +3035,12 @@
 
   /* 表格计算列高亮 */
   .calc-col-head {
-      color: #f0e68c !important;
-      background: rgb(240 230 140 / 15%) !important;
+      color: #d9c06c !important;
+      background: rgb(217 192 108 / 15%) !important;
   }
 
   .calc-col-cell {
-      background: rgb(240 230 140 / 3%);
+      background: rgb(217 192 108 / 3%);
   }
 
   /* 移动端适配 */
@@ -3050,13 +3062,13 @@
   /* --- 新增按钮样式 --- */
   .calc-btn-compact.outline {
       margin-left: 0.5rem;
-      color: #f0e68c;
+      color: #d9c06c;
       background: transparent;
-      border: 1px solid #f0e68c;
+      border: 1px solid #d9c06c;
   }
 
   .calc-btn-compact.outline:hover {
-      background: rgb(240 230 140 / 10%);
+      background: rgb(217 192 108 / 10%);
   }
 
   .action-text-btn {
@@ -3130,7 +3142,7 @@
   .modal-header h3 {
       margin: 0;
       font-size: 1.2rem;
-      color: #f0e68c;
+      color: #d9c06c;
   }
 
   .close-icon {
@@ -3170,7 +3182,7 @@
   }
 
   .modal-input:focus {
-      border-color: #f0e68c;
+      border-color: #d9c06c;
   }
 
   .modal-input.code {
@@ -3241,7 +3253,7 @@
 
   .modal-btn.save {
       color: #121212;
-      background: #f0e68c;
+      background: #d9c06c;
   }
 
   /* 移动端适配 */
@@ -3297,7 +3309,7 @@
       padding: 0.8rem 1rem;
       margin-bottom: 1.5rem;
       background: rgb(0 0 0 / 40%);
-      border: 1px solid rgb(240 230 140 / 20%);
+      border: 1px solid rgb(217 192 108 / 20%);
       border-radius: 8px;
       flex-wrap: wrap;
       gap: 1rem;
@@ -3483,7 +3495,7 @@
   }
 
   .confirm-text strong {
-      color: #f0e68c; /* 重点文字用主题黄高亮 */
+      color: #d9c06c; /* 重点文字用主题黄高亮 */
   }
 
   .confirm-subtext {
@@ -3503,7 +3515,7 @@
   .modal-btn.confirm-primary {
       padding: 0.6rem 1.5rem;
       color: #121212;
-      background: #f0e68c;
+      background: #d9c06c;
   }
 
   .modal-btn.confirm-primary:hover {
@@ -3573,8 +3585,8 @@
   .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
   .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
   .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #17202a; background: #f0e68c; }
-  .chart-scale-button:focus-visible { outline: 2px solid rgb(240 230 140 / 65%); outline-offset: 1px; }
+  .chart-scale-button.active { color: #17202a; background: #d9c06c; }
+  .chart-scale-button:focus-visible { outline: 2px solid rgb(217 192 108 / 65%); outline-offset: 1px; }
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   @media (max-width: 768px) { .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
   @media (max-width: 480px) {

@@ -152,7 +152,7 @@
   const activeAccountId = ref('')
   const isLoading = ref(false)
   const errorMessage = ref('')
-  const seriesColors = ['#22c55e', '#d4af37', '#60a5fa']
+  const seriesColors = ['#a78bfa', '#e5be73', '#38bdf8']
   const tradingTimeline = buildTradingTimeline()
 
   const activeAccount = computed(() => {
@@ -228,7 +228,7 @@
               data: tradingTimeline.map(time => valuesByTime.get(time) ?? null),
               lineStyle: { width: 2.5, color: seriesColor },
               itemStyle: { color: seriesColor },
-              areaStyle: { color: seriesColor, opacity: 0.05 },
+              areaStyle: { color: seriesColor, opacity: 0.08 },
               emphasis: { focus: 'series' }
           }]
       }
@@ -296,6 +296,9 @@
           : '--'
   }
 
+  const STALE_REFRESH_MS = 5 * 60 * 1000
+  let lastLoadedAt = 0
+
   async function loadObservation() {
       if (isLoading.value) return
       isLoading.value = true
@@ -304,6 +307,7 @@
           const response: any = await callCloudFunction({ name: 'getAccountObservation' })
           if (!response.result?.success) throw new Error(response.result?.message || '账户走势加载失败')
           observation.value = response.result.data
+          lastLoadedAt = Date.now()
           if (!response.result.data.accounts.some((account: AccountSeries) => account.id === activeAccountId.value)) {
               activeAccountId.value = response.result.data.accounts[0]?.id || ''
           }
@@ -319,33 +323,38 @@
       }
   }
 
-  let refreshTimer: number | undefined
+  function handleVisibilityChange() {
+      if (document.visibilityState === 'visible' && observation.value && Date.now() - lastLoadedAt >= STALE_REFRESH_MS) {
+          void loadObservation()
+      }
+  }
 
   onMounted(() => {
       loadObservation()
-      refreshTimer = window.setInterval(loadObservation, 60_000)
+      document.addEventListener('visibilitychange', handleVisibilityChange)
   })
 
   onUnmounted(() => {
-      window.clearInterval(refreshTimer)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
   })
 </script>
 
 <style scoped lang="scss">
   .page-wrapper {
-      --theme-one: #22c55e;
-      --theme-two: #d4af37;
-      --theme-three: #60a5fa;
-      --theme-border: rgb(74 222 128 / 28%);
+      --theme-one: #a78bfa;
+      --theme-two: #e5be73;
+      --theme-three: #38bdf8;
+      --theme-border: rgb(167 139 250 / 32%);
 
       padding: 3rem 1rem 4rem;
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
       background:
-          radial-gradient(circle at 14% 18%, rgb(22 101 52 / 24%), transparent 34%),
-          radial-gradient(circle at 84% 14%, rgb(212 175 55 / 12%), transparent 30%),
-          #121212;
+          radial-gradient(circle at 14% 18%, rgb(167 139 250 / 16%), transparent 36%),
+          radial-gradient(circle at 84% 14%, rgb(56 189 248 / 14%), transparent 34%),
+          radial-gradient(circle at 50% 4%, rgb(229 190 115 / 7%), transparent 28%),
+          #060a10;
       box-sizing: border-box;
   }
 
@@ -457,15 +466,18 @@
 
   .strategy-tab.is-active {
       color: #fff;
-      background: rgb(34 197 94 / 14%);
+      background: rgb(167 139 250 / 16%);
+      box-shadow: inset 0 0 0 1px rgb(167 139 250 / 34%);
   }
 
   .strategy-tab-2.is-active {
-      background: rgb(212 175 55 / 14%);
+      background: rgb(229 190 115 / 16%);
+      box-shadow: inset 0 0 0 1px rgb(229 190 115 / 34%);
   }
 
   .strategy-tab-3.is-active {
-      background: rgb(96 165 250 / 14%);
+      background: rgb(56 189 248 / 16%);
+      box-shadow: inset 0 0 0 1px rgb(56 189 248 / 34%);
   }
 
   .strategy-tab:focus-visible {
@@ -522,17 +534,17 @@
 
   .strategy-card-1 {
       --active-color: var(--theme-one);
-      --active-border: rgb(34 197 94 / 28%);
+      --active-border: rgb(167 139 250 / 34%);
   }
 
   .strategy-card-2 {
       --active-color: var(--theme-two);
-      --active-border: rgb(212 175 55 / 30%);
+      --active-border: rgb(229 190 115 / 34%);
   }
 
   .strategy-card-3 {
       --active-color: var(--theme-three);
-      --active-border: rgb(96 165 250 / 30%);
+      --active-border: rgb(56 189 248 / 34%);
   }
 
   .content-card {
@@ -624,9 +636,9 @@
       height: 30px;
       font-size: 0.78rem;
       white-space: nowrap;
-      color: #f4dda0;
-      background: rgb(212 175 55 / 10%);
-      border: 1px solid rgb(212 175 55 / 28%);
+      color: color-mix(in srgb, var(--active-color, var(--theme-two)) 76%, #fff);
+      background: color-mix(in srgb, var(--active-color, var(--theme-two)) 11%, transparent);
+      border: 1px solid color-mix(in srgb, var(--active-color, var(--theme-two)) 30%, transparent);
       border-radius: 999px;
       box-sizing: border-box;
   }
@@ -648,12 +660,13 @@
       justify-content: center;
       align-items: center;
       padding: 0.5rem 0.85rem;
-      color: #f4dda0;
-      background: rgb(212 175 55 / 10%);
-      border: 1px solid rgb(212 175 55 / 28%);
+      color: color-mix(in srgb, var(--active-color, var(--theme-two)) 78%, #fff);
+      background: color-mix(in srgb, var(--active-color, var(--theme-two)) 11%, transparent);
+      border: 1px solid color-mix(in srgb, var(--active-color, var(--theme-two)) 30%, transparent);
       border-radius: 8px;
       cursor: pointer;
       gap: 0.35rem;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
   }
 
   .refresh-button {
@@ -664,8 +677,8 @@
   }
 
   .refresh-button:hover:not(:disabled) {
-      background: rgb(212 175 55 / 16%);
-      border-color: rgb(212 175 55 / 52%);
+      background: color-mix(in srgb, var(--active-color, var(--theme-two)) 18%, transparent);
+      border-color: color-mix(in srgb, var(--active-color, var(--theme-two)) 54%, transparent);
   }
 
   .refresh-button:disabled {
@@ -712,7 +725,7 @@
   }
 
   tbody tr:hover {
-      background: rgb(22 101 52 / 10%);
+      background: color-mix(in srgb, var(--active-color, var(--theme-one)) 9%, transparent);
   }
 
   .code-cell {
@@ -777,9 +790,9 @@
       display: grid;
       width: 42px;
       height: 42px;
-      color: #f4dda0;
-      background: rgb(212 175 55 / 10%);
-      border: 1px solid rgb(212 175 55 / 28%);
+      color: #f5dfb0;
+      background: rgb(229 190 115 / 12%);
+      border: 1px solid rgb(229 190 115 / 32%);
       border-radius: 50%;
       place-items: center;
       font-weight: 800;

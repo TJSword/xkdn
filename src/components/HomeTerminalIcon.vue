@@ -117,12 +117,16 @@
   </svg>
 </template>
 
+<script lang="ts">
+  let nextHomeTerminalIconId = 0
+</script>
+
 <script setup lang="ts">
   const props = defineProps<{
       type: string
   }>()
 
-  const uid = `hti-${props.type}`
+  const uid = `hti-${props.type}-${++nextHomeTerminalIconId}`
   const silverId = `${uid}-silver`
   const silverMutedId = `${uid}-silver-muted`
   const goldId = `${uid}-gold`

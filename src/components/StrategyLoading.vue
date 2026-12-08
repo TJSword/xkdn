@@ -67,11 +67,11 @@
       width: 100%;
       color: #fff;
       background:
-          radial-gradient(circle at 50% 22%, rgb(0 170 255 / 14%), transparent 34%),
-          linear-gradient(145deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%));
-      border: 1px solid rgb(124 201 255 / 16%);
-      border-radius: 18px;
-      box-shadow: 0 24px 70px rgb(0 0 0 / 20%);
+          radial-gradient(circle at 50% 18%, rgb(56 189 248 / 12%), transparent 42%),
+          linear-gradient(180deg, rgb(16 26 40 / 90%), rgb(10 17 27 / 94%));
+      border: 1px solid rgb(148 180 210 / 18%);
+      border-radius: 16px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 20px 52px rgb(0 0 0 / 30%);
       backdrop-filter: blur(16px);
       flex-direction: column;
   }
@@ -104,7 +104,7 @@
       justify-content: center;
       padding: 1.1rem;
       min-height: 112px;
-      background: rgb(15 23 42 / 45%);
+      background: linear-gradient(180deg, rgb(15 24 37 / 86%), rgb(10 17 27 / 90%));
       border-radius: 12px;
       box-shadow: none;
       flex-direction: row;
@@ -174,9 +174,9 @@
       overflow: hidden;
       font-size: clamp(0.48rem, 1.1vw, 0.7rem);
       color: #e9f8ff;
-      background: linear-gradient(145deg, rgb(0 170 255 / 28%), rgb(56 222 189 / 12%));
+      background: linear-gradient(145deg, rgb(56 189 248 / 28%), rgb(56 222 189 / 12%));
       border: 1px solid rgb(123 221 255 / 42%);
-      box-shadow: 0 0 28px rgb(0 170 255 / 20%), inset 0 0 14px rgb(255 255 255 / 6%);
+      box-shadow: 0 0 28px rgb(56 189 248 / 20%), inset 0 0 14px rgb(255 255 255 / 6%);
       font-weight: 700;
       letter-spacing: 0.08em;
       place-items: center;
@@ -187,7 +187,7 @@
       inset: 0;
       z-index: 2;
       display: grid;
-      filter: drop-shadow(0 0 9px rgb(0 170 255 / 18%));
+      filter: drop-shadow(0 0 9px rgb(56 189 248 / 18%));
       animation: strategy-loader-icon-breathe 1.9s ease-in-out infinite;
       place-items: center;
   }

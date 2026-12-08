@@ -182,7 +182,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#d4af37"
+              accent="#5bb8ad"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -276,7 +276,7 @@
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
         :has-next="!!nextCalendarMonth"
-        accent="#d4af37"
+        accent="#5bb8ad"
         @close="closeMonthlyCalendar"
         @navigate="goToAdjacentCalendarMonth"
       />
@@ -426,7 +426,7 @@
 
   const navChartOption = computed(() => ({
       animationDuration: 650,
-      color: ['#d4af37', '#64748b'],
+      color: ['#5bb8ad', '#64748b'],
       tooltip: { trigger: 'axis', valueFormatter: (value: number) => Number(value).toFixed(3) },
       legend: { top: 0, data: ['高股息策略', '沪深300'], textStyle: { color: '#d8e4f2' } },
       grid: { top: 52, left: 24, right: 30, bottom: 42, containLabel: true },
@@ -530,13 +530,13 @@
       --theme-bright: #4ade80;
       --theme-soft: rgb(22 101 52 / 18%);
       --theme-border: rgb(74 222 128 / 32%);
-      --accent: #d4af37;
+      --accent: #5bb8ad;
 
       padding: 3rem 1rem 4rem;
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
-      background: radial-gradient(circle at 14% 18%, rgb(22 101 52 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(212 175 55 / 10%), transparent 30%), #121212;
+      background: radial-gradient(circle at 14% 18%, rgb(22 101 52 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(91 184 173 / 10%), transparent 30%), #121212;
       box-sizing: border-box;
   }
 
@@ -561,11 +561,11 @@
   .principle-grid article > span { display: block; margin-bottom: 0.45rem; font-size: 0.72rem; color: var(--accent); }
   .principle-grid strong { color: var(--theme-bright); }
   .principle-grid p { margin: 0.5rem 0 0; font-size: 0.8rem; color: #9fb2cc; line-height: 1.6; }
-  .formula-card { display: grid; padding: 1rem; margin-top: 1rem; text-align: center; background: linear-gradient(135deg, var(--theme-soft), rgb(212 175 55 / 8%)); border: 1px solid var(--theme-border); border-radius: 9px; gap: 0.35rem; }
+  .formula-card { display: grid; padding: 1rem; margin-top: 1rem; text-align: center; background: linear-gradient(135deg, var(--theme-soft), rgb(91 184 173 / 8%)); border: 1px solid var(--theme-border); border-radius: 9px; gap: 0.35rem; }
   .formula-card span { font-size: 0.75rem; color: #9fb2cc; }
-  .formula-card strong { color: #f4dda0; }
+  .formula-card strong { color: #a8ded8; }
 
-  .watch-badge { padding: 0.28rem 0.65rem; font-size: 0.78rem; white-space: nowrap; color: #f4dda0; background: rgb(212 175 55 / 10%); border: 1px solid rgb(212 175 55 / 28%); border-radius: 999px; }
+  .watch-badge { padding: 0.28rem 0.65rem; font-size: 0.78rem; white-space: nowrap; color: #a8ded8; background: rgb(91 184 173 / 10%); border: 1px solid rgb(91 184 173 / 28%); border-radius: 999px; }
   .stats-bar, .risk-summary-grid { display: grid; gap: 1rem; }
   .stats-bar div, .risk-summary-grid div { text-align: center; }
   .stats-bar span, .risk-summary-grid span { display: block; margin-bottom: 0.35rem; font-size: 0.78rem; color: #8392a5; }
@@ -584,10 +584,10 @@
   .rank-rule-strip { display: grid; margin-bottom: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; }
   .rank-rule-strip span { padding: 0.55rem 0.7rem; font-size: 0.8rem; text-align: center; border-radius: 7px; font-weight: 600; }
   .rank-rule-strip .entry { color: #86efac; background: rgb(34 197 94 / 10%); border: 1px solid rgb(34 197 94 / 28%); }
-  .rank-rule-strip .buffer { color: #f4dda0; background: rgb(212 175 55 / 10%); border: 1px solid rgb(212 175 55 / 28%); }
+  .rank-rule-strip .buffer { color: #a8ded8; background: rgb(91 184 173 / 10%); border: 1px solid rgb(91 184 173 / 28%); }
   .rank-rule-strip .exit { color: #fca5a5; background: rgb(217 83 79 / 10%); border: 1px solid rgb(217 83 79 / 28%); }
-  .position-management-note { display: flex; align-items: flex-start; padding: 0.75rem 0.9rem; margin: -0.35rem 0 1.25rem; background: rgb(212 175 55 / 8%); border: 1px solid rgb(212 175 55 / 24%); border-radius: 8px; gap: 0.7rem; }
-  .position-management-note strong { font-size: 0.85rem; color: #f4dda0; flex: 0 0 auto; line-height: 1.6; }
+  .position-management-note { display: flex; align-items: flex-start; padding: 0.75rem 0.9rem; margin: -0.35rem 0 1.25rem; background: rgb(91 184 173 / 8%); border: 1px solid rgb(91 184 173 / 24%); border-radius: 8px; gap: 0.7rem; }
+  .position-management-note strong { font-size: 0.85rem; color: #a8ded8; flex: 0 0 auto; line-height: 1.6; }
   .position-management-note span { font-size: 0.82rem; color: #aebfd3; line-height: 1.6; }
   .portfolio-view-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; gap: 0.75rem; }
   .portfolio-view-header .section-heading { margin-bottom: 0; }
@@ -599,7 +599,7 @@
   .portfolio-view-toggle button.active em { color: #052e16; background: var(--theme-bright); }
   .section-heading { margin: 0 0 0.75rem; font-size: 1.05rem; color: #fff; }
   .adjustment-note { margin: 0 0 1rem; font-size: 0.82rem; color: #9fb2cc; line-height: 1.6; }
-  .rebalance-execution-time { display: inline-flex; align-items: center; margin: 0 0.16rem; white-space: nowrap; color: #f4dda0; font-weight: 700; }
+  .rebalance-execution-time { display: inline-flex; align-items: center; margin: 0 0.16rem; white-space: nowrap; color: #a8ded8; font-weight: 700; }
   .adjustments-grid { display: grid; margin-bottom: 0.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
   .adjustment-title { margin: 0 0 0.8rem; font-size: 1rem; font-weight: 600; }
   .adjustment-title.sell { color: #d9534f; }
@@ -618,9 +618,9 @@
   .rank-cell { color: #d8e4f2; font-weight: 700; }
   .rank-zone-badge { display: inline-block; padding: 0.18rem 0.48rem; font-size: 0.75rem; border-radius: 999px; font-weight: 600; }
   .rank-zone-badge.entry { color: #86efac; background: rgb(34 197 94 / 12%); border: 1px solid rgb(34 197 94 / 30%); }
-  .rank-zone-badge.buffer { color: #f4dda0; background: rgb(212 175 55 / 12%); border: 1px solid rgb(212 175 55 / 30%); }
+  .rank-zone-badge.buffer { color: #a8ded8; background: rgb(91 184 173 / 12%); border: 1px solid rgb(91 184 173 / 30%); }
   .rank-zone-badge.exit { color: #fca5a5; background: rgb(217 83 79 / 12%); border: 1px solid rgb(217 83 79 / 30%); }
-  .ranking-buffer-start td { border-top: 2px solid rgb(212 175 55 / 38%); }
+  .ranking-buffer-start td { border-top: 2px solid rgb(91 184 173 / 38%); }
   .portfolio-ranking-row { background: rgb(22 101 52 / 9%); }
   .portfolio-ranking-row:hover { background: rgb(22 101 52 / 14%); }
   .is-ranking-view .portfolio-ranking-row { background: #1f814452; }
@@ -647,7 +647,7 @@
       --el-text-color-regular: #b0c4de;
       max-height: calc(100dvh - 32px);
       overflow-y: auto;
-      border: 1px solid rgb(212 175 55 / 28%);
+      border: 1px solid rgb(91 184 173 / 28%);
       border-radius: 12px;
   }
 

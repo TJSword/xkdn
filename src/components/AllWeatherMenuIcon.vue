@@ -33,7 +33,7 @@
       display: block;
       width: var(--all-weather-icon-size);
       height: var(--all-weather-icon-size);
-      filter: drop-shadow(0 0 8px rgb(0 170 255 / 22%));
+      filter: drop-shadow(0 0 8px rgb(92 168 216 / 22%));
   }
 
   .all-weather-visual-orbit,
@@ -59,7 +59,7 @@
       height: max(4px, 9.5%);
       background: #9be8ff;
       border-radius: 50%;
-      box-shadow: 0 0 8px #0af;
+      box-shadow: 0 0 8px #5ca8d8;
       content: '';
       transform: translateX(-50%);
   }

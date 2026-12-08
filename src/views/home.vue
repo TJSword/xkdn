@@ -414,7 +414,13 @@
             <button class="modal-close-button" @click="closeModal">×</button>
           </div>
           <div class="modal-body">
-            <div v-if="marketHistoryLoadState === 'loading'" class="loading-state">市场历史加载中...</div>
+            <StrategyLoading
+              v-if="marketHistoryLoadState === 'loading'"
+              mode="panel"
+              title="正在加载市场历史"
+              description="同步市场温度与中证全指历史走势"
+              monogram="MKT"
+            />
             <div v-else-if="marketHistoryLoadState === 'error'" class="loading-state">
               <span>市场历史加载失败</span>
               <button type="button" class="market-data-retry" @click="fetchMarketHistory">重试</button>
@@ -750,7 +756,13 @@
               autoresize
             />
             <div v-else class="realtime-history-chart realtime-history-status" role="status">
-              <span v-if="realtimeHistory.loading">正在加载走势…</span>
+              <StrategyLoading
+                v-if="realtimeHistory.loading"
+                mode="inline"
+                title="正在加载区间走势"
+                description="同步策略历史净值曲线"
+                monogram="NAV"
+              />
               <template v-else-if="realtimeHistory.failed">
                 <span>走势加载失败</span>
                 <button type="button" @click="selectRealtimeChartPeriod(realtimeChartPeriod)">重试</button>
@@ -1557,7 +1569,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#00aaff',
+          accent: '#5ca8d8',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -1571,7 +1583,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#add8e6',
+          accent: '#a6b6c6',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -1585,7 +1597,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#2dd4bf',
+          accent: '#5bb8ad',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -1599,7 +1611,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#ef4444',
+          accent: '#8f97d8',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -1613,7 +1625,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#ff5722',
+          accent: '#d99262',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -1627,7 +1639,7 @@
           monthReturn: Number.NaN,
           yearReturn: Number.NaN,
           updatedAt: '--',
-          accent: '#f0e68c',
+          accent: '#d9c06c',
           trend: [],
           intraday: [],
           isLoaded: false
@@ -5560,11 +5572,11 @@
   }
 
   .quick-menu-card.all-weather {
-      --menu-accent: #38bdf8;
+      --menu-accent: #5ca8d8;
   }
 
   .quick-menu-card.convertible-bond {
-      --menu-accent: #add8e6;
+      --menu-accent: #a6b6c6;
   }
 
   .market-data-retry {
@@ -5582,19 +5594,19 @@
   }
 
   .quick-menu-card.rights-strategy {
-      --menu-accent: #ef4444;
+      --menu-accent: #8f97d8;
   }
 
   .quick-menu-card.momentum-strategy {
-      --menu-accent: #ff5722;
+      --menu-accent: #d99262;
   }
 
   .quick-menu-card.micro-cap {
-      --menu-accent: #f0e68c;
+      --menu-accent: #d9c06c;
   }
 
   .quick-menu-card.high-dividend {
-      --menu-accent: #2dd4bf;
+      --menu-accent: #5bb8ad;
   }
 
   .quick-menu-card.live-account {
@@ -5808,24 +5820,24 @@
   }
 
   .micro-cap:not(.quick-menu-card):hover {
-      border-color: #f0e68c;
-      box-shadow: 0 0 15px #f0e68c;
+      border-color: #d9c06c;
+      box-shadow: 0 0 15px #d9c06c;
   }
 
   .micro-cap .card-icon {
-      color: #f0e68c;
+      color: #d9c06c;
   }
 
   /* --- 修改：ETF动量策略的卡片样式 (熔岩橙色系) --- */
   .momentum-strategy:not(.quick-menu-card):not(.disabled-card):hover {
-      border-color: #ff5722;
+      border-color: #d99262;
 
       /* 悬停时的光晕，改为橙红色 */
-      box-shadow: 0 0 15px #ff5722;
+      box-shadow: 0 0 15px #d99262;
   }
 
   .momentum-strategy .card-icon {
-      color: #ff5722;
+      color: #d99262;
 
       /* 图标颜色 */
   }
@@ -5849,12 +5861,12 @@
   }
 
   .convertible-bond:not(.quick-menu-card):hover {
-      border-color: #add8e6;
-      box-shadow: 0 0 15px #add8e6;
+      border-color: #a6b6c6;
+      box-shadow: 0 0 15px #a6b6c6;
   }
 
   .convertible-bond .card-icon {
-      color: #add8e6;
+      color: #a6b6c6;
   }
 
   .bond-market:not(.quick-menu-card):hover {
@@ -5863,12 +5875,12 @@
   }
 
   .rights-strategy:not(.quick-menu-card):hover {
-      border-color: #ef4444;
-      box-shadow: 0 0 15px #ef4444;
+      border-color: #8f97d8;
+      box-shadow: 0 0 15px #8f97d8;
   }
 
   .rights-strategy .card-icon {
-      color: #ef4444;
+      color: #8f97d8;
   }
 
   /* 页面底部会员信息的样式 */

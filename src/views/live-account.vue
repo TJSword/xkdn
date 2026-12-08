@@ -8,7 +8,7 @@
       </header>
 
       <StrategyLoading v-if="loading && !overview" mode="page" icon-type="live-account" title="正在加载实盘数据" description="同步账户净值、收益表现与持仓比例" />
-      <div v-if="error" class="data-status" role="alert">{{ error }} <button @click="loadData" :disabled="loading">重试</button></div>
+      <div v-if="error" class="data-status" role="alert">{{ error }} <button @click="loadData(true)" :disabled="loading">重试</button></div>
       <button v-if="errorCode === 'SOURCE_NOT_CONFIGURED' && userStore.userInfo?.admin" class="bind-button" :disabled="loading" @click="bindSource">将当前账户的账本绑定为老何实盘</button>
       <p v-if="overview && !points.length" class="empty-state">投资账本暂无记录。</p>
       <template v-if="points.length">
@@ -17,6 +17,9 @@
           <button v-for="series in allSeries" :key="series.strategyId" type="button" :aria-pressed="selectedId === series.strategyId" :style="{ '--strategy-color': series.color }" @click="selectedId = series.strategyId"><i :style="{ background: series.color }"></i>{{ series.name }}</button>
         </div>
         <p class="selection-caption">{{ selectedSeries.name }} · {{ selectedLatest ? '数据截至 ' + selectedLatest.date : '暂无净值记录' }}</p>
+        <p v-if="selectedDescription" class="strategy-description-banner" :style="{ '--strategy-color': selectedSeries.color }">
+          <span>策略说明</span>{{ selectedDescription }}
+        </p>
         <div class="metrics-grid profit-grid">
           <article v-for="period in profitPeriods" :key="period.key" class="content-card metric-card">
             <span>{{ period.label }}收益率</span>
@@ -74,15 +77,24 @@
       <MonthlyReturnCalendarModal :calendar="liveMonthlyCalendar" :has-previous="!!previousCalendarMonth" :has-next="!!nextCalendarMonth" accent="#5eb5d8" @close="closeMonthlyCalendar" @navigate="goToAdjacentCalendarMonth" />
 
       <section class="content-card allocation-card">
-        <div class="section-header"><h2>持仓比例</h2><label class="holding-date"><input v-model="holdingDate" type="date" :min="points[0].date" :max="latest.date" aria-label="持仓记录日期" @input="stopPlayback" /></label></div>
+        <div class="section-header">
+          <h2>持仓比例</h2>
+          <div class="allocation-tools">
+            <div v-if="hasPriorYearSnapshots" class="mode-switch replay-scope-switch" role="group" aria-label="持仓回放范围">
+              <button type="button" :aria-pressed="replayScope === 'ytd'" @click="setReplayScope('ytd')">今年</button>
+              <button type="button" :aria-pressed="replayScope === 'all'" @click="setReplayScope('all')">全部历史</button>
+            </div>
+            <label class="holding-date"><input v-model="holdingDate" type="date" :min="points[0].date" :max="latest.date" aria-label="持仓记录日期" @input="handleHoldingDateInput" /></label>
+          </div>
+        </div>
         <div class="holding-replay">
           <button type="button" class="play-button" :disabled="replayDates.length < 2" :aria-pressed="isPlaying" @click="togglePlayback">{{ isPlaying ? '暂停' : '播放' }}</button>
           <div class="replay-track"><input type="range" min="0" :max="Math.max(0, replayDates.length - 1)" :value="Math.max(0, replayIndex)" :disabled="!replayDates.length" aria-label="持仓回放时间轴" :aria-valuetext="holdingDate" @input="seekHolding" /><div class="replay-dates"><span>{{ replayDates[0] }}</span><strong>{{ holdingDate }}</strong><span>{{ replayDates.at(-1) }}</span></div></div>
         </div>
-        <div class="holding-return">截至所选日期 · 账户今年收益率 <strong :class="tone(holdingReturn)">{{ percent(holdingReturn) }}</strong></div>
+        <div class="holding-return">截至所选日期 · 账户{{ holdingYearLabel }}收益率 <strong :class="tone(holdingReturn)">{{ percent(holdingReturn) }}</strong></div>
         <div v-if="holdings.length" class="allocation-content">
           <v-chart class="allocation-chart" :option="allocationOption" autoresize />
-          <div class="allocation-legend"><div class="legend-head"><span>策略 / 图例</span><span>持仓占比 · 今年收益率</span></div><div v-for="item in holdings" :key="item.strategyId" class="holding-legend-row"><div><span class="strategy-info"><i :style="{ background: item.color }"></i>{{ item.name }}</span></div><div class="holding-values"><strong>{{ item.weight.toFixed(1) }}%</strong><span :class="tone(holdingStrategyReturns[item.strategyId])">{{ percent(holdingStrategyReturns[item.strategyId]) }}</span><small v-if="item.recordedDate !== holdingDate" class="holding-asof">记录于 {{ item.recordedDate }}</small></div></div><p class="legend-note">颜色对应环形图；占比为该日策略资产占账户总资产的比例。</p></div>
+          <div class="allocation-legend"><div class="legend-head"><span>策略 / 图例</span><span>持仓占比 · {{ holdingYearLabel }}收益率</span></div><div v-for="item in holdings" :key="item.strategyId" class="holding-legend-row"><div><span class="strategy-info"><i :style="{ background: item.color }"></i>{{ item.name }}</span></div><div class="holding-values"><strong>{{ item.weight.toFixed(1) }}%</strong><span :class="tone(holdingStrategyReturns[item.strategyId])">{{ percent(holdingStrategyReturns[item.strategyId]) }}</span><small v-if="item.recordedDate !== holdingDate" class="holding-asof">记录于 {{ item.recordedDate }}</small></div></div><p class="legend-note">颜色对应环形图；占比为该日策略资产占账户总资产的比例。</p></div>
         </div>
         <p v-else class="empty-state">该日期暂无持仓记录，请选择有记录的日期。</p>
         <p v-if="holdings.length" class="account-note">{{ holdingDate || '未选择日期' }} · 账本持仓快照。未更新的策略沿用此前最近记录；现金仅在账本单独记录时展示。</p>
@@ -110,14 +122,19 @@ import { GridComponent, TooltipComponent, LegendComponent, GraphicComponent } fr
 
 use([CanvasRenderer, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent, GraphicComponent])
 
+const STALE_REFRESH_MS = 5 * 60 * 1000
+
 const userStore = useUserStore()
 const overview = ref<LiveOverview | null>(null)
 const loading = ref(false)
 const error = ref('')
 const errorCode = ref('')
+const lastLoadedAt = ref(0)
 const chartStart = ref('')
 const chartEnd = ref('')
 const holdingDate = ref('')
+const replayScope = ref<'ytd' | 'all'>('ytd')
+const isCompactViewport = ref(false)
 const points = computed(() => overview.value?.points || [])
 const latest = computed(() => points.value[points.value.length - 1] || { date: '', nav: 1, dailyReturn: 0, drawdown: 0 })
 const strategies = computed(() => overview.value?.strategies || [])
@@ -125,13 +142,26 @@ const selectedId = ref('account')
 const allSeries = computed(() => [{ strategyId: 'account', name: '账户整体', color: '#f1f5f9', points: points.value }, ...strategies.value])
 const selectedSeries = computed(() => allSeries.value.find(series => series.strategyId === selectedId.value) || allSeries.value[0])
 const selectedLatest = computed(() => selectedSeries.value.points.at(-1))
+const selectedDescription = computed(() => {
+  if (selectedId.value === 'account') return ''
+  const target = strategies.value.find(strategy => strategy.strategyId === selectedId.value)
+  return target?.description?.trim() || ''
+})
 const strategyDescriptions = computed<Record<string, string>>(() => Object.fromEntries(strategies.value.map(strategy => [
   strategy.strategyId,
   strategy.description || '暂无策略说明。'
 ])))
 const holdings = computed(() => overview.value?.snapshots.find(snapshot => snapshot.date === holdingDate.value)?.holdings || [])
-const replayDates = computed(() => (overview.value?.snapshots || []).map(snapshot => snapshot.date).filter(date => date >= latest.value.date.slice(0, 4) + '-01-01').sort())
+const allSnapshotDates = computed(() => (overview.value?.snapshots || []).map(snapshot => snapshot.date).sort())
+const currentYearStart = computed(() => latest.value.date ? latest.value.date.slice(0, 4) + '-01-01' : '')
+const hasPriorYearSnapshots = computed(() => Boolean(currentYearStart.value) && allSnapshotDates.value.some(date => date < currentYearStart.value))
+const replayDates = computed(() => replayScope.value === 'all' ? allSnapshotDates.value : allSnapshotDates.value.filter(date => date >= currentYearStart.value))
 const replayIndex = computed(() => replayDates.value.indexOf(holdingDate.value))
+const holdingYearLabel = computed(() => {
+  const year = holdingDate.value.slice(0, 4)
+  const latestYear = latest.value.date.slice(0, 4)
+  return !year || year === latestYear ? '今年' : `${year}年`
+})
 const isPlaying = ref(false)
 let playbackRafId: number | undefined
 function stopPlayback() {
@@ -140,6 +170,21 @@ function stopPlayback() {
     playbackRafId = undefined
   }
   isPlaying.value = false
+}
+function setReplayScope(scope: 'ytd' | 'all') {
+  if (replayScope.value === scope) return
+  stopPlayback()
+  replayScope.value = scope
+  const nextDates = scope === 'all' ? allSnapshotDates.value : allSnapshotDates.value.filter(date => date >= currentYearStart.value)
+  if (nextDates.length && !nextDates.includes(holdingDate.value)) {
+    holdingDate.value = nextDates[nextDates.length - 1]
+  }
+}
+function handleHoldingDateInput() {
+  stopPlayback()
+  if (replayScope.value === 'ytd' && holdingDate.value && currentYearStart.value && holdingDate.value < currentYearStart.value) {
+    replayScope.value = 'all'
+  }
 }
 function seekHolding(event: Event) {
   stopPlayback()
@@ -169,17 +214,18 @@ function togglePlayback() {
 }
 const holdingReturn = computed(() => intervalReturn(points.value, holdingDate.value.slice(0, 4) + '-01-01', holdingDate.value))
 const holdingStrategyReturns = computed(() => Object.fromEntries(strategies.value.map(strategy => [strategy.strategyId, intervalReturn(strategy.points, holdingDate.value.slice(0, 4) + '-01-01', holdingDate.value)])))
-async function loadData() {
+async function loadData(forceRefresh = false) {
   if (loading.value) return
   loading.value = true
   try {
-    const data = await getLiveOverview()
+    const data = await getLiveOverview(forceRefresh)
     const previousLatest = latest.value.date
     const nextLatest = data.points[data.points.length - 1]?.date || ''
     if (!overview.value || !chartStart.value) chartStart.value = nextLatest ? (nextLatest.slice(0, 4) + '-01-01' > data.points[0].date ? nextLatest.slice(0, 4) + '-01-01' : data.points[0].date) : ''
     if (!chartEnd.value || chartEnd.value === previousLatest) chartEnd.value = nextLatest
     if (!isPlaying.value && (!holdingDate.value || holdingDate.value === previousLatest)) holdingDate.value = nextLatest
     overview.value = data
+    lastLoadedAt.value = Date.now()
     error.value = ''
     errorCode.value = ''
   } catch (cause: any) {
@@ -200,29 +246,54 @@ async function bindSource() {
   } finally {
     loading.value = false
   }
-  await loadData()
+  await loadData(true)
 }
-let refreshTimer: ReturnType<typeof setInterval>
-const refreshWhenVisible = () => { if (document.visibilityState === 'visible') void loadData() }
-const handleVisibility = () => { if (document.visibilityState !== 'visible') stopPlayback(); else refreshWhenVisible() }
+let compactMediaQuery: MediaQueryList | null = null
+const syncCompactViewport = () => {
+  isCompactViewport.value = Boolean(compactMediaQuery?.matches)
+}
+const handleVisibility = () => {
+  if (document.visibilityState !== 'visible') {
+    stopPlayback()
+    return
+  }
+  if (overview.value && Date.now() - lastLoadedAt.value >= STALE_REFRESH_MS) {
+    void loadData(false)
+  }
+}
 onMounted(() => {
-  void loadData()
-  refreshTimer = setInterval(refreshWhenVisible, 60000)
-  window.addEventListener('focus', refreshWhenVisible)
+  void loadData(false)
+  compactMediaQuery = window.matchMedia('(max-width: 640px)')
+  syncCompactViewport()
+  compactMediaQuery.addEventListener?.('change', syncCompactViewport)
   document.addEventListener('visibilitychange', handleVisibility)
 })
 onBeforeUnmount(() => {
-  clearInterval(refreshTimer)
   stopPlayback()
-  window.removeEventListener('focus', refreshWhenVisible)
+  compactMediaQuery?.removeEventListener?.('change', syncCompactViewport)
   document.removeEventListener('visibilitychange', handleVisibility)
 })
-const allocationOption = computed(() => ({
-  animation: false,
-  tooltip: { trigger: 'item', renderMode: 'richText', confine: true, formatter: (params: { name: string; value: number; data: { strategyId: string } }) => params.name + '：' + Number(params.value).toFixed(1) + '%' },
-  graphic: [{ type: 'text', left: 'center', top: 'middle', silent: true, style: { text: '持仓配置', fill: '#a5c2d0', fontSize: 14, align: 'center', verticalAlign: 'middle' } }],
-  series: [{ type: 'pie', radius: ['48%', '64%'], center: ['50%', '50%'], label: { show: true, position: 'outside', formatter: '{b}', color: '#b4cbd6', fontSize: 12, alignTo: 'edge', edgeDistance: 6, overflow: 'truncate', width: 78 }, labelLine: { show: true, length: 12, length2: 10 }, labelLayout: { hideOverlap: true }, emphasis: { scale: false }, itemStyle: { borderRadius: 4, borderWidth: 3, borderColor: '#192b35' }, data: holdings.value.map(item => ({ strategyId: item.strategyId, name: item.name, value: item.weight, itemStyle: { color: item.color } })) }]
-}))
+const allocationOption = computed(() => {
+  const compact = isCompactViewport.value
+  return {
+    animation: false,
+    tooltip: { trigger: 'item', renderMode: 'richText', confine: true, formatter: (params: { name: string; value: number; data: { strategyId: string } }) => params.name + '：' + Number(params.value).toFixed(1) + '%' },
+    graphic: [{ type: 'text', left: 'center', top: 'middle', silent: true, style: { text: '持仓配置', fill: '#a5c2d0', fontSize: 14, align: 'center', verticalAlign: 'middle' } }],
+    series: [{
+      type: 'pie',
+      radius: compact ? ['52%', '74%'] : ['48%', '64%'],
+      center: ['50%', '50%'],
+      label: compact
+        ? { show: false }
+        : { show: true, position: 'outside', formatter: '{b}', color: '#b4cbd6', fontSize: 12, alignTo: 'edge', edgeDistance: 6, overflow: 'truncate', width: 78 },
+      labelLine: compact ? { show: false } : { show: true, length: 12, length2: 10 },
+      labelLayout: { hideOverlap: true },
+      emphasis: { scale: false },
+      itemStyle: { borderRadius: 4, borderWidth: 3, borderColor: '#192b35' },
+      data: holdings.value.map(item => ({ strategyId: item.strategyId, name: item.name, value: item.weight, itemStyle: { color: item.color } }))
+    }]
+  }
+})
 const percent = (value: number | null) => value === null ? '—' : (value > 0 ? '+' : '') + (value * 100).toFixed(2) + '%'
 const tone = (value: number | null) => value === null ? '' : value > 0 ? 'positive' : value < 0 ? 'negative' : ''
 const profitPeriods = computed(() => {
@@ -386,23 +457,30 @@ h2 { font-size: 1.15rem; margin: 0; }
 .nav-summary > div { display: flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; }
 .nav-summary span { color: #8da9b8; font-size: 0.8rem; }
 .nav-summary strong { font-size: 1.15rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-@media (max-width: 800px) { .chart-card .chart-header { grid-template-columns: 1fr auto; gap: 1rem; }.nav-summary { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 800px) { .chart-card .chart-header { grid-template-columns: 1fr auto; gap: 1rem; } .nav-summary { grid-column: 1 / -1; grid-row: 2; } }
+.mode-switch { display: inline-flex; padding: 3px; border-radius: 9px; background: rgb(8 18 26 / 70%); border: 1px solid rgb(255 255 255 / 10%); gap: 2px; }
+.mode-switch button { padding: 0.34rem 0.72rem; border: 0; border-radius: 6px; background: transparent; color: #8da9b8; font: inherit; font-size: 0.78rem; cursor: pointer; transition: background 0.18s ease, color 0.18s ease; }
+.mode-switch button:hover { color: #e2e8f0; }
+.mode-switch button[aria-pressed="true"] { background: rgb(94 181 216 / 22%); color: #eef8fc; font-weight: 600; }
+.allocation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
 .holding-date { display: flex; align-items: center; }
 .holding-date input { color: #5eb5d8; background: rgb(0 0 0 / 24%); border: 1px solid rgb(94 181 216 / 22%); border-radius: 7px; padding: 0.4rem 0.65rem; font-family: inherit; font-size: 0.82rem; font-weight: 700; color-scheme: dark; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
 .holding-date input:hover { background: rgb(94 181 216 / 10%); border-color: rgb(94 181 216 / 48%); }
 .empty-state { padding: 3rem 1rem; text-align: center; color: #8da9b8; }
-@media (max-width: 640px) { .allocation-content { grid-template-columns: 1fr; gap: 1rem; }.allocation-card .section-header { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 640px) { .allocation-content { grid-template-columns: 1fr; gap: 1rem; } .allocation-chart { height: 220px; } .allocation-card .section-header { align-items: flex-start; flex-direction: column; } }
 .allocation-legend { display: grid; gap: 10px; font-size: 0.85rem; }
 .allocation-legend > div { display: flex; justify-content: space-between; gap: 1rem; }
 .allocation-legend .strategy-info { display: flex; align-items: center; gap: 9px; color: #c1d5df; }
 .profit-overview { margin-top: 1.5rem; }
-.strategy-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.strategy-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #8da9b8; font: inherit; font-size: 0.85rem; cursor: pointer; }
-.strategy-switch button:hover { color: #fff; background: rgb(94 181 216 / 10%); }
-.strategy-switch button[aria-pressed="true"] { color: #eef0f2; border-color: var(--strategy-color); background: rgb(94 181 216 / 15%); }
-.strategy-switch button:focus-visible { outline: 2px solid #5eb5d8; outline-offset: 3px; }
+.strategy-switch { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 12px; background: rgb(8 18 26 / 62%); border: 1px solid rgb(255 255 255 / 9%); }
+.strategy-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.55rem 0.95rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #8da9b8; font: inherit; font-size: 0.85rem; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease; }
+.strategy-switch button:hover { color: #fff; background: rgb(255 255 255 / 6%); }
+.strategy-switch button[aria-pressed="true"] { color: #f8fafc; font-weight: 600; border-color: color-mix(in srgb, var(--strategy-color) 62%, transparent); background: color-mix(in srgb, var(--strategy-color) 16%, rgb(15 24 32 / 85%)); box-shadow: 0 2px 10px color-mix(in srgb, var(--strategy-color) 18%, transparent); }
+.strategy-switch button:focus-visible { outline: 2px solid #5eb5d8; outline-offset: 2px; }
 .selection-caption { color: #8da9b8; font-size: 0.8rem; margin: 0.85rem 0; }
-@media (max-width: 640px) { .strategy-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }.strategy-switch button { padding: 0.6rem 0.4rem; } }
+.strategy-description-banner { margin: 0 0 1rem; padding: 0.7rem 0.95rem; border-radius: 9px; border: 1px solid rgb(255 255 255 / 8%); border-left: 3px solid var(--strategy-color, #5eb5d8); background: rgb(14 28 38 / 72%); color: #c7d9e3; font-size: 0.82rem; line-height: 1.65; white-space: pre-wrap; }
+.strategy-description-banner span { display: inline-block; margin-right: 0.55rem; padding: 0.08rem 0.42rem; border-radius: 4px; background: color-mix(in srgb, var(--strategy-color, #5eb5d8) 18%, transparent); color: #eef6fa; font-size: 0.72rem; font-weight: 600; vertical-align: 1px; }
+@media (max-width: 640px) { .strategy-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .strategy-switch button { padding: 0.55rem 0.4rem; } }
 .profit-grid { margin-bottom: 1.25rem; }
 .profit-grid .metric-card { padding: 0.85rem 1.25rem; }
 .profit-grid .metric-card strong { margin: 0.4rem 0; font-size: clamp(1.15rem, 2.2vw, 1.6rem); white-space: nowrap; font-variant-numeric: tabular-nums; }

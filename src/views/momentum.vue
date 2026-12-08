@@ -53,7 +53,7 @@
             <h2 class="card-title no-margin">动量监控</h2>
 
             <div class="monitor-meta">
-              <StrategyUpdateBadge accent="#ff5722">信号更新：{{ signalUpdateTime }}</StrategyUpdateBadge>
+              <StrategyUpdateBadge accent="#d99262">信号更新：{{ signalUpdateTime }}</StrategyUpdateBadge>
 
               <!-- <div class="signal-tag">
                 <span class="icon">🔔</span> 策略信号
@@ -81,7 +81,7 @@
               实时涨幅排名
               <span class="desc-text">(近20日涨幅)</span>
             </div>
-            <StrategyUpdateBadge accent="#ff5722">数据更新：{{ dataUpdateTime }}</StrategyUpdateBadge>
+            <StrategyUpdateBadge accent="#d99262">数据更新：{{ dataUpdateTime }}</StrategyUpdateBadge>
           </div>
 
           <div class="table-container">
@@ -140,7 +140,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#ff5722"
+              accent="#d99262"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -295,7 +295,7 @@
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
         :has-next="!!nextCalendarMonth"
-        accent="#ff7a45"
+        accent="#d99262"
         @close="closeMonthlyCalendar"
         @navigate="goToAdjacentCalendarMonth"
       />
@@ -869,7 +869,7 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2026-01-10'),
-                  itemStyle: { color: '#FF5722' },
+                  itemStyle: { color: '#d99262' },
                   showSymbol: false,
                   lineStyle: { width: 2 }
               },
@@ -946,7 +946,7 @@
   }
 
   .back-button:hover {
-      color: #ff5722;
+      color: #d99262;
   }
 
   .main-title {
@@ -962,7 +962,7 @@
 
   .title-icon {
       font-size: 2.8rem;
-      text-shadow: 0 0 15px #ff5722;
+      text-shadow: 0 0 15px #d99262;
   }
 
   .subtitle {
@@ -989,7 +989,7 @@
   }
 
   .content-card:hover {
-      border-color: rgb(255 87 34 / 50%);
+      border-color: rgb(217 146 98 / 50%);
   }
 
   .card-header-row {
@@ -1008,7 +1008,7 @@
       font-size: 1.4rem;
       color: #fff;
       font-weight: bold;
-      border-left: 4px solid #ff5722;
+      border-left: 4px solid #d99262;
   }
 
   .card-title.no-margin {
@@ -1037,7 +1037,7 @@
   .idea-list li::before {
       position: absolute;
       left: -1.5rem;
-      color: #ff5722;
+      color: #d99262;
       content: '⚡ ';
       font-weight: bold;
   }
@@ -1046,7 +1046,7 @@
                                                  4. 动量监控卡片 (Monitor Card) - 核心修改区域
                                                  ========================================= */
   .monitor-card {
-      background: linear-gradient(145deg, rgb(255 87 34 / 3%), rgb(255 255 255 / 5%));
+      background: linear-gradient(145deg, rgb(217 146 98 / 3%), rgb(255 255 255 / 5%));
   }
 
   /* --- 4.1 监控顶部标题栏 --- */
@@ -1079,8 +1079,8 @@
       width: 54px;
       height: 54px;
       font-size: 1.6rem;
-      background: rgb(255 87 34 / 10%);
-      border: 1px solid rgb(255 87 34 / 25%);
+      background: rgb(217 146 98 / 10%);
+      border: 1px solid rgb(217 146 98 / 25%);
       border-radius: 50%;
       place-items: center;
   }
@@ -1089,7 +1089,7 @@
       padding: 0.7rem 1.2rem;
       margin-top: 1rem;
       color: #fff;
-      background: #ff5722;
+      background: #d99262;
       border: 0;
       border-radius: 6px;
       font-weight: 700;
@@ -1122,9 +1122,9 @@
       padding: 0.2rem 0.6rem;
       font-size: 0.85rem;
       white-space: nowrap;
-      color: #ff5722;
-      background: rgb(255 87 34 / 10%);
-      border: 1px solid rgb(255 87 34 / 20%);
+      color: #d99262;
+      background: rgb(217 146 98 / 10%);
+      border: 1px solid rgb(217 146 98 / 20%);
       border-radius: 4px;
       gap: 4px;
   }
@@ -1150,8 +1150,8 @@
   }
 
   .holding-box {
-      background: rgb(255 87 34 / 8%);
-      border-color: rgb(255 87 34 / 20%);
+      background: rgb(217 146 98 / 8%);
+      border-color: rgb(217 146 98 / 20%);
   }
 
   .dash-label {
@@ -1169,7 +1169,7 @@
 
   .dash-value.highlight {
       font-size: 1.5rem;
-      color: #ff5722;
+      color: #d99262;
   }
 
   .dash-sub {
@@ -1227,7 +1227,7 @@
   }
 
   .table-container::-webkit-scrollbar-thumb {
-      background: #ff5722;
+      background: #d99262;
       border-radius: 3px;
   }
 
@@ -1261,7 +1261,7 @@
   }
 
   .active-row {
-      background: rgb(255 87 34 / 5%);
+      background: rgb(217 146 98 / 5%);
   }
 
   .active-row td {
@@ -1284,7 +1284,7 @@
 
   .rank-1 {
       color: #fff;
-      background: #ff5722;
+      background: #d99262;
   }
 
   .rank-2 {
@@ -1345,7 +1345,7 @@
   }
 
   .stat-value.highlight {
-      color: #ff5722;
+      color: #d99262;
   }
 
   .stat-value.negative {
@@ -1439,7 +1439,7 @@
   .risk-main-val {
       margin-bottom: 0.3rem;
       font-size: 1.4rem;
-      color: #ff5722;
+      color: #d99262;
       font-weight: bold;
   }
 
@@ -1562,7 +1562,7 @@
 
   .faq-icon {
       font-size: 1.5rem;
-      color: #ff5722;
+      color: #d99262;
       transition: transform 0.3s ease;
       font-weight: bold;
   }
@@ -1706,8 +1706,8 @@
   .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
   .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
   .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #fff; background: #ff5722; }
-  .chart-scale-button:focus-visible { outline: 2px solid rgb(255 87 34 / 65%); outline-offset: 1px; }
+  .chart-scale-button.active { color: #fff; background: #d99262; }
+  .chart-scale-button:focus-visible { outline: 2px solid rgb(217 146 98 / 65%); outline-offset: 1px; }
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   @media (max-width: 768px) { .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
 </style>

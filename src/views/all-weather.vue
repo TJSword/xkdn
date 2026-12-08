@@ -343,7 +343,7 @@
               v-model:end="dateRangeEnd"
               :min-date="chartMinDate"
               :max-date="chartMaxDate"
-              accent="#00aaff"
+              accent="#5ca8d8"
               @apply="applyDateRangeSelection"
             />
           </div>
@@ -513,7 +513,7 @@
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
         :has-next="!!nextCalendarMonth"
-        accent="#00aaff"
+        accent="#5ca8d8"
         @close="closeMonthlyCalendar"
         @navigate="goToAdjacentCalendarMonth"
       />
@@ -1029,7 +1029,7 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2024-12-05'),
-                  itemStyle: { color: '#00aaff' }, // 保持橙色主题
+                  itemStyle: { color: '#5ca8d8' }, // 保持橙色主题
                   showSymbol: false,
                   lineStyle: { width: 3 },
                   smooth: true
@@ -1172,7 +1172,7 @@
       padding: 3.5rem 2rem 3rem;
       min-height: 360px;
       background:
-          radial-gradient(circle at 50% 24%, rgb(0 170 255 / 14%), transparent 34%),
+          radial-gradient(circle at 50% 24%, rgb(92 168 216 / 14%), transparent 34%),
           linear-gradient(145deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%));
       border: 1px solid rgb(124 201 255 / 16%);
       border-radius: 18px;
@@ -1206,7 +1206,7 @@
       padding: 3.5rem 2rem 3rem;
       min-height: 360px;
       background:
-          radial-gradient(circle at 50% 24%, rgb(0 170 255 / 14%), transparent 34%),
+          radial-gradient(circle at 50% 24%, rgb(92 168 216 / 14%), transparent 34%),
           linear-gradient(145deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%));
       border: 1px solid rgb(124 201 255 / 16%);
       border-radius: 18px;
@@ -1256,7 +1256,7 @@
       height: 4px;
       background: #7ddcff;
       border-radius: 50%;
-      box-shadow: 0 0 12px #0af;
+      box-shadow: 0 0 12px #5ca8d8;
       content: '';
       transform: translateX(-50%);
   }
@@ -1277,11 +1277,11 @@
       display: grid;
       font-size: 0.78rem;
       color: #e9f8ff;
-      background: linear-gradient(145deg, rgb(0 170 255 / 28%), rgb(56 222 189 / 12%));
+      background: linear-gradient(145deg, rgb(92 168 216 / 28%), rgb(56 222 189 / 12%));
       border: 1px solid rgb(123 221 255 / 42%);
       font-weight: 700;
       letter-spacing: 0.12em;
-      box-shadow: 0 0 32px rgb(0 170 255 / 18%), inset 0 0 16px rgb(255 255 255 / 6%);
+      box-shadow: 0 0 32px rgb(92 168 216 / 18%), inset 0 0 16px rgb(255 255 255 / 6%);
       place-items: center;
   }
 
@@ -1355,7 +1355,7 @@
       display: block;
       width: 42%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, #0af 42%, #52e3bd 70%, transparent);
+      background: linear-gradient(90deg, transparent, #5ca8d8 42%, #52e3bd 70%, transparent);
       border-radius: inherit;
       animation: loading-sweep 1.8s ease-in-out infinite;
   }
@@ -1393,16 +1393,16 @@
       margin-top: 1.5rem;
       font: inherit;
       color: #e9f8ff;
-      background: rgb(0 170 255 / 16%);
-      border: 1px solid rgb(0 170 255 / 45%);
+      background: rgb(92 168 216 / 16%);
+      border: 1px solid rgb(92 168 216 / 45%);
       border-radius: 8px;
       transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
       cursor: pointer;
   }
 
   .strategy-retry-button:hover {
-      background: rgb(0 170 255 / 26%);
-      border-color: #0af;
+      background: rgb(92 168 216 / 26%);
+      border-color: #5ca8d8;
       transform: translateY(-1px);
   }
 
@@ -1424,7 +1424,7 @@
   }
 
   .back-button:hover {
-      color: #0af;
+      color: #5ca8d8;
   }
 
   .main-title {
@@ -1440,8 +1440,8 @@
 
   .title-icon {
       font-size: 2.8rem;
-      color: #0af;
-      text-shadow: 0 0 15px #0af;
+      color: #5ca8d8;
+      text-shadow: 0 0 15px #5ca8d8;
   }
 
   .subtitle {
@@ -1473,7 +1473,7 @@
   }
 
   .content-card:hover {
-      border-color: rgb(0 170 255 / 50%);
+      border-color: rgb(92 168 216 / 50%);
   }
 
   /* --- 新增：为卡片设置交错加载动画 --- */
@@ -1506,7 +1506,7 @@
       font-size: 1.4rem;
       color: #fff;
       font-weight: bold;
-      border-left: 4px solid #0af;
+      border-left: 4px solid #5ca8d8;
   }
 
   /* 用于包含切换按钮的卡片头部 */
@@ -1545,8 +1545,8 @@
 
   .toggle-button.active {
       color: #fff;
-      background-color: #0af;
-      box-shadow: 0 0 10px rgb(0 170 255 / 50%);
+      background-color: #5ca8d8;
+      box-shadow: 0 0 10px rgb(92 168 216 / 50%);
       font-weight: bold;
   }
 
@@ -1591,11 +1591,11 @@
 
   .chart-scale-button.active {
       color: #fff;
-      background: #0af;
+      background: #5ca8d8;
   }
 
   .chart-scale-button:focus-visible {
-      outline: 2px solid rgb(0 170 255 / 65%);
+      outline: 2px solid rgb(92 168 216 / 65%);
       outline-offset: 1px;
   }
 
@@ -1627,7 +1627,7 @@
 
   .tab-button.active {
       color: #fff;
-      border-bottom-color: #0af;
+      border-bottom-color: #5ca8d8;
       font-weight: bold;
   }
 
@@ -1692,7 +1692,7 @@
 
   .performance-data-table th {
       color: #fff;
-      background-color: rgb(0 170 255 / 10%);
+      background-color: rgb(92 168 216 / 10%);
       font-weight: bold;
   }
 
@@ -1717,7 +1717,7 @@
   .performance-data-table .highlight-col {
       font-weight: bold;
       color: #fff;
-      background-color: rgb(0 170 255 / 8%);
+      background-color: rgb(92 168 216 / 8%);
   }
 
   .performance-data-table tfoot tr {
@@ -1779,10 +1779,10 @@
       min-height: 44px;
       font-size: 0.95rem;
       color: #e8fffd;
-      background: linear-gradient(90deg, rgb(56 189 248 / 9%), transparent);
-      border: 1px solid rgb(56 189 248 / 72%);
+      background: linear-gradient(90deg, rgb(92 168 216 / 9%), transparent);
+      border: 1px solid rgb(92 168 216 / 72%);
       border-radius: 7px;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 12%), 0 0 16px rgb(56 189 248 / 10%);
+      box-shadow: 0 0 0 1px rgb(92 168 216 / 12%), 0 0 16px rgb(92 168 216 / 10%);
       transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
       font-weight: bold;
       cursor: pointer;
@@ -1790,9 +1790,9 @@
 
   .rebalance-cta:hover {
       text-decoration: none;
-      background: linear-gradient(90deg, rgb(56 189 248 / 14%), transparent);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 20%), 0 0 22px rgb(56 189 248 / 18%);
+      background: linear-gradient(90deg, rgb(92 168 216 / 14%), transparent);
+      border-color: #5ca8d8;
+      box-shadow: 0 0 0 1px rgb(92 168 216 / 20%), 0 0 22px rgb(92 168 216 / 18%);
       transform: translateY(-1px);
   }
 
@@ -1827,7 +1827,7 @@
 
   .faq-icon {
       font-size: 1.5rem;
-      color: #0af;
+      color: #5ca8d8;
       transition: transform 0.3s ease;
       font-weight: bold;
   }
@@ -1873,7 +1873,7 @@
   }
 
   .stat-value.highlight {
-      color: #0af; /* 重点高亮色 */
+      color: #5ca8d8; /* 重点高亮色 */
   }
 
   .stat-value.negative {
@@ -2153,7 +2153,7 @@
   .risk-main-val {
       margin-bottom: 0.3rem;
       font-size: 1.4rem;
-      color: #0af;
+      color: #5ca8d8;
       font-weight: bold;
   }
 
@@ -2205,7 +2205,7 @@
       padding: 0.3rem 0;
       margin: 0 4px;
       color: #fff;
-      background: linear-gradient(145deg, #3a7593, #0af);
+      background: linear-gradient(145deg, #3a7593, #5ca8d8);
       border-radius: 4px;
       font-weight: bold;
   }
@@ -2373,7 +2373,7 @@
 
       .tab-content::-webkit-scrollbar-thumb,
       .table-container::-webkit-scrollbar-thumb {
-          background: #0af;
+          background: #5ca8d8;
           border-radius: 3px;
       }
 

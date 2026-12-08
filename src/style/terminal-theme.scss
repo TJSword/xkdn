@@ -105,7 +105,8 @@ html.dark .el-popper.is-dark {
 }
 
 /* 头部返回首页按钮统一为终端胶囊质感 */
-.page-wrapper .page-header .back-button {
+.page-wrapper .page-header .back-button,
+.bond-market-page .page-header .back-button {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -119,7 +120,8 @@ html.dark .el-popper.is-dark {
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.page-wrapper .page-header .back-button:hover {
+.page-wrapper .page-header .back-button:hover,
+.bond-market-page .page-header .back-button:hover {
   color: #e0f2fe;
   border-color: rgb(56 189 248 / 48%);
   background: rgb(56 189 248 / 12%);

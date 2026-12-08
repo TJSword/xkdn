@@ -446,7 +446,13 @@
         </div>
 
         <div v-show="isCandidateDrawerOpen" id="guoren-candidate-drawer" class="data-drawer-body">
-          <div v-if="isLoadingGuorenCandidates" class="no-data">正在加载果仁微盘候选...</div>
+          <StrategyLoading
+            v-if="isLoadingGuorenCandidates"
+            mode="inline"
+            title="正在加载果仁微盘候选"
+            description="同步上一交易日全部候选数据"
+            monogram="DATA"
+          />
           <template v-else-if="guorenCandidates">
             <p class="form-help collected-data-time">
               候选数量：{{ guorenCandidates.data.length }} · 数据日期：{{ guorenCandidates.tradeDate || '--' }} · 更新时间：{{ formatDateTime(guorenCandidates.updatedAt) }}
@@ -513,7 +519,13 @@
         </div>
 
         <div v-show="isSignalDrawerOpen" id="guoren-signal-drawer" class="data-drawer-body">
-          <div v-if="isLoadingCollectedData" class="no-data">正在加载已采集数据...</div>
+          <StrategyLoading
+            v-if="isLoadingCollectedData"
+            mode="inline"
+            title="正在加载已采集信号"
+            description="读取果仁微盘10策略筛选结果"
+            monogram="SIG"
+          />
           <template v-else-if="collectedData">
             <p class="form-help collected-data-time">
               候选数量：{{ collectedData.data.length }} · 数据日期：{{ collectedData.tradeDate || '--' }} · 更新时间：{{ formatDateTime(collectedData.updatedAt) }}

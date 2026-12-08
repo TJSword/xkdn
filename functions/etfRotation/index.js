@@ -9,6 +9,15 @@ const collection = 'investment_ledger_accounts'
 const id = 'nasdaq-etf-rotation-reference'
 const first = r => Array.isArray(r.data) ? r.data[0] : r.data
 const publicState = state => ({ holding: state?.holding || '', threshold: THRESHOLD, version: state?.version || 0, previousHolding: state?.previousHolding || '', switchedAt: state?.switchedAt || 0 })
+const READ_CACHE_TTL_MS = 30 * 1000
+const CACHE_ENABLED =
+    typeof process !== 'undefined' &&
+    process.env?.NODE_ENV !== 'test' &&
+    !process.env?.NODE_TEST_CONTEXT &&
+    !(process.argv || []).some(arg => /\.test\.[cm]?js$/.test(arg))
+const holidayCache = { date: '', isTradingDay: null }
+let readCache = null
+let readInFlight = null
 
 async function evaluate() {
     const ref = db.collection(collection).doc(id)
@@ -35,10 +44,20 @@ async function evaluate() {
     if (current?.holding && !inSession) return publicState(current)
     if (current?.holding && inSession) {
         const date = bj.toISOString().slice(0,10).replace(/-/g,'')
-        const response = await fetch(`https://api.apihubs.cn/holiday/get?date=${date}&cn=1`, { signal: AbortSignal.timeout(4000) })
-        const calendar = await response.json()
-        const day = calendar.data?.list?.[0]
-        if (String(day?.date) !== date || day.workday_cn !== '工作日' || day.weekend_cn !== '非周末') return publicState(current)
+        let isTradingDay = holidayCache.date === date ? holidayCache.isTradingDay : null
+        if (isTradingDay === null) {
+            const response = await fetch(`https://api.apihubs.cn/holiday/get?date=${date}&cn=1`, { signal: AbortSignal.timeout(4000) })
+            const calendar = await response.json()
+            const day = calendar.data?.list?.[0]
+            if (String(day?.date) === date && day?.workday_cn && day?.weekend_cn) {
+                isTradingDay = day.workday_cn === '工作日' && day.weekend_cn === '非周末'
+                holidayCache.date = date
+                holidayCache.isTradingDay = isTradingDay
+            } else {
+                isTradingDay = false
+            }
+        }
+        if (!isTradingDay) return publicState(current)
     }
     const quotes = await Promise.all(symbols.map(async symbol => {
         const response = await fetch(`https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?param=${symbol},day,,,1,qfq`, { signal: AbortSignal.timeout(8000) })
@@ -103,7 +122,28 @@ exports.main = async (event = {}) => {
             if (!first(await db.collection('users').doc(uid).get())) return { success: false, code: 403, message: '无权访问' }
             if (event.action && event.action !== 'get') return { success: false, code: 400, message: '策略参考由固定规则自动更新，不支持手动修改' }
         }
-        return { success: true, data: await evaluate() }
+        if (timer || !CACHE_ENABLED) {
+            const data = await evaluate()
+            if (CACHE_ENABLED) readCache = { data, expiresAt: Date.now() + READ_CACHE_TTL_MS }
+            return { success: true, data }
+        }
+        const now = Date.now()
+        if (readCache && readCache.expiresAt > now) {
+            return { success: true, data: readCache.data }
+        }
+        if (readInFlight) {
+            return { success: true, data: await readInFlight }
+        }
+        const request = evaluate()
+            .then(data => {
+                readCache = { data, expiresAt: Date.now() + READ_CACHE_TTL_MS }
+                return data
+            })
+            .finally(() => {
+                if (readInFlight === request) readInFlight = null
+            })
+        readInFlight = request
+        return { success: true, data: await request }
     } catch (error) {
         console.error('ETF_ROTATION_ERROR', { name: error?.name, message: error?.message })
         return { success: false, code: 'ETF_ROTATION_ERROR', message: '策略状态暂不可用，未进行参考调仓' }

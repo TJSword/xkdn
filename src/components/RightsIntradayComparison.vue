@@ -21,7 +21,13 @@
                 <button v-if="pairs.length > 1" :aria-label="'移除第' + (index + 1) + '组'" @click="removePair(pair)">移除</button>
             </div>
             <p v-if="pair.error" role="alert" class="comparison-error">{{ pair.error }}{{ pair.points.length ? '，当前保留上次查询结果。' : '' }}</p>
-            <p v-if="pair.loading && !pair.points.length" role="status">正在获取两只股票的分时行情…</p>
+            <StrategyLoading
+                v-if="pair.loading && !pair.points.length"
+                mode="inline"
+                title="正在获取两只股票分时行情"
+                description="对齐同分钟有效价格并测算换仓成本"
+                monogram="CMP"
+            />
             <template v-if="pair.points.length">
                 <p class="comparison-help">{{ pair.date }} · 基准 {{ pair.points[0].time }}（首个共同有效分钟） · 行情截至 {{ lastTime(pair) }} · 查询于 {{ pair.updatedAt }}</p>
                 <v-chart class="comparison-chart" :option="pair.chartOption || undefined" autoresize />

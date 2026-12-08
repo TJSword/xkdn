@@ -1,19 +1,34 @@
 <template>
   <span
-    :class="['feature-page-icon', `feature-page-icon-${type}`]"
+    :class="['feature-page-icon', `feature-page-icon-${type}`, { 'is-terminal-icon': useTerminalIcon }]"
     :style="{ '--feature-page-icon-size': `${size}px` }"
     aria-hidden="true"
   >
     <AllWeatherMenuIcon v-if="type === 'all-weather'" :size="size" />
+    <HomeTerminalIcon v-else-if="useTerminalIcon" :type="type" />
     <StrategyMenuIcon v-else :type="type" />
   </span>
 </template>
 
 <script setup lang="ts">
+  import { computed } from 'vue'
   import AllWeatherMenuIcon from '@/components/AllWeatherMenuIcon.vue'
+  import HomeTerminalIcon from '@/components/HomeTerminalIcon.vue'
   import StrategyMenuIcon from '@/components/StrategyMenuIcon.vue'
 
-  withDefaults(
+  const TERMINAL_ICON_TYPES = new Set([
+      'strategy-observation',
+      'portfolio-lab',
+      'live-account',
+      'bond-market',
+      'ledger',
+      'lof-monitor',
+      'nasdaq-premium',
+      'tools',
+      'about'
+  ])
+
+  const props = withDefaults(
       defineProps<{
           type: string
           size?: number
@@ -22,6 +37,8 @@
           size: 52
       }
   )
+
+  const useTerminalIcon = computed(() => TERMINAL_ICON_TYPES.has(props.type))
 </script>
 
 <style scoped>
@@ -41,8 +58,17 @@
       height: var(--feature-page-icon-size);
   }
 
+  .feature-page-icon.is-terminal-icon {
+      filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%));
+  }
+
+  .feature-page-icon :deep(.home-terminal-icon) {
+      width: calc(var(--feature-page-icon-size) * 0.84);
+      height: calc(var(--feature-page-icon-size) * 0.84);
+  }
+
   .feature-page-icon-convertible-bond {
-      --menu-accent: #add8e6;
+      --menu-accent: #a6b6c6;
   }
 
   .feature-page-icon-live-account {
@@ -59,19 +85,19 @@
   }
 
   .feature-page-icon-rights {
-      --menu-accent: #ef4444;
+      --menu-accent: #8f97d8;
   }
 
   .feature-page-icon-momentum {
-      --menu-accent: #ff5722;
+      --menu-accent: #d99262;
   }
 
   .feature-page-icon-micro-cap {
-      --menu-accent: #f0e68c;
+      --menu-accent: #d9c06c;
   }
 
   .feature-page-icon-high-dividend {
-      --menu-accent: #d4af37;
+      --menu-accent: #5bb8ad;
   }
 
   .feature-page-icon-portfolio-lab {

@@ -89,7 +89,7 @@ withDefaults(
         accent?: string
     }>(),
     {
-        accent: '#00aaff'
+        accent: '#38bdf8'
     }
 )
 

@@ -28,13 +28,13 @@ export interface LiveOverview {
     snapshots: Array<{ date: string; holdings: LiveHolding[] }>
     updatedAtMs: number
 }
-async function callLive<T>(action: string, payload: Record<string, string> = {}): Promise<T> {
+async function callLive<T>(action: string, payload: Record<string, string | boolean> = {}): Promise<T> {
     const response = await callCloudFunction({ name: 'liveAccount', data: { action, ...payload } })
     if (!response?.result?.success) {
         throw Object.assign(new Error(response?.result?.message || '实盘数据读取失败'), { code: response?.result?.code })
     }
     return response.result.data
 }
-export const getLiveOverview = () => callLive<LiveOverview>('getOverview')
+export const getLiveOverview = (forceRefresh = false) => callLive<LiveOverview>('getOverview', forceRefresh ? { forceRefresh: true } : {})
 export const bindLiveAccount = () => callLive<{ configured: boolean }>('bindCurrentAccount')
 export const saveLiveStrategyDescription = (strategyId: string, description: string) => callLive<{ strategyId: string; description: string }>('saveStrategyDescription', { strategyId, description })

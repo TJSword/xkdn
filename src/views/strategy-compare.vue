@@ -13,7 +13,13 @@
       <h3 class="section-heading">策略特点</h3>
       <div class="table-scroll feature-table"><table><thead><tr><th>对比维度</th><th v-for="item in visibleStrategies" :key="item.id" :style="{ color: item.color }">{{ item.name }}</th></tr></thead><tbody><tr v-for="row in featureRows" :key="row.key"><th>{{ row.label }}</th><td v-for="item in visibleStrategies" :key="item.id" :data-strategy="item.name">{{ item[row.key] }}</td></tr></tbody></table></div>
       <h3 class="section-heading">历史表现</h3>
-      <div v-if="loading" class="empty" role="status">正在读取六个策略的历史数据…</div>
+      <StrategyLoading
+        v-if="loading"
+        mode="panel"
+        icon-type="strategy-observation"
+        title="正在读取策略历史数据"
+        description="对齐六个策略共同交易日与风险收益指标"
+      />
       <div v-else-if="error" class="empty" role="alert">{{ error }} <button @click="loadData">重试</button></div>
       <template v-else>
         <p v-if="missingNames.length" class="warning">{{ missingNames.join('、') }}缺少有效历史数据。请重试或取消这些策略后对比。<button @click="loadData">重试</button></p>
