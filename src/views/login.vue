@@ -1,9 +1,15 @@
 <template>
   <div class="login-page-wrapper">
+    <div class="login-tech-backdrop" aria-hidden="true">
+      <div class="login-tech-grid"></div>
+      <div class="login-tech-aurora login-tech-aurora-primary"></div>
+      <div class="login-tech-aurora login-tech-aurora-secondary"></div>
+      <div class="login-tech-vignette"></div>
+    </div>
     <div class="login-container">
       <div class="brand-lockup" aria-label="何以有数">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span>何以有数</span>
+        <span class="brand-text">何以<span class="brand-signature">有数</span></span>
       </div>
       <h1 class="login-title">{{ pageTitle }}</h1>
       <p class="login-subtitle">{{ pageSubtitle }}</p>
@@ -13,7 +19,7 @@
         <div class="form-group">
           <input type="tel" id="phone" class="input-field" v-model="formData.phoneNumber" placeholder=" "
             autocomplete="username" required>
-          <label for="phone" type="number" class="input-label">手机号</label>
+          <label for="phone" class="input-label">手机号</label>
         </div>
 
         <!-- 验证码 (仅在注册和找回密码时显示) -->
@@ -56,6 +62,13 @@
           <a @click.prevent="switchMode('login')">已有账号？返回登录</a>
         </template>
       </div>
+
+      <div class="admin-contact-bar">
+        <span>遇到登录或账号问题？</span>
+        <button type="button" class="admin-contact-trigger" @click="openAdminContactModal">
+          联系管理员
+        </button>
+      </div>
     </div>
 
     <footer class="icp-footer">
@@ -63,6 +76,29 @@
         鲁ICP备2025176786号
       </a>
     </footer>
+
+    <!-- 联系管理员弹窗 -->
+    <Transition name="modal-fade">
+      <div v-if="isAdminContactModalVisible" class="modal-backdrop" @click="closeAdminContactModal">
+        <div class="modal-content admin-contact-modal" role="dialog" aria-modal="true" aria-labelledby="admin-contact-title" @click.stop>
+          <div class="modal-header">
+            <h3 id="admin-contact-title">联系管理员</h3>
+            <button type="button" class="modal-close-button" aria-label="关闭联系管理员弹窗" @click="closeAdminContactModal">×</button>
+          </div>
+          <div class="modal-body admin-contact-body">
+            <p class="admin-contact-desc">登录异常、注册咨询或账号续费，均可添加管理员微信联系处理。</p>
+            <div class="admin-qr-frame">
+              <img :src="wechatQrCode" alt="管理员微信二维码" class="admin-qr-image" />
+            </div>
+            <p class="admin-qr-tip">微信扫码添加 · 手机端可长按识别</p>
+            <button type="button" class="copy-section admin-wechat-copy" @click="copyToClipboard(ADMIN_WECHAT_ID)" title="点击复制微信号">
+              <span>管理员微信号：<strong>{{ ADMIN_WECHAT_ID }}</strong></span>
+              <span class="copy-badge">点击复制</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <!-- 会员过期提示弹窗 (保持不变) -->
     <Transition name="modal-fade">
@@ -92,6 +128,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { auth } from '@/lib/cloudbase' // 保持对 auth 的引用，用于发送验证码
   import { useUserStore } from '@/store/user'
+  import wechatQrCode from '@/assets/images/wechat-qrcode.jpg'
 
   const router = useRouter()
   const route = useRoute()
@@ -101,6 +138,8 @@
   // ======== 1. 状态管理 ========
   const mode = ref<'login' | 'register' | 'forgot'>('login')
   const isExpiryModalVisible = ref(false)
+  const isAdminContactModalVisible = ref(false)
+  const ADMIN_WECHAT_ID = 'lib-young'
   const isSubmitting = ref(false)
 
   const formData = reactive({
@@ -207,7 +246,8 @@
           // 登录成功后的逻辑保持不变
           // if (userInfo.isVip) {
           showMessage('登录成功', 'success', 3000)
-          const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/home'
+          const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+          const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login' && rawRedirect !== '/permission-unavailable' ? rawRedirect : '/home'
           router.push(redirect)
           // } else {
           //     openExpiryModal()
@@ -232,7 +272,7 @@
           return
       }
       if (password !== confirmPassword) {
-          showMessage('的密码不一致！两次输入', 'error')
+          showMessage('两次输入的密码不一致！', 'error')
           return
       }
       if (password.length < 6) {
@@ -263,7 +303,6 @@
 
           showMessage('首次注册,送1天付费体验~', 'success', 5000)
           router.push({ name: 'home', state: { newUser: true } })
-          console.log('模拟注册成功:', { phoneNumber, password })
       } catch (error: any) {
           console.error('注册失败:', error)
           showMessage(getErrorMessage(error, '注册失败，请稍后重试'), 'error')
@@ -363,6 +402,12 @@
   }
   const closeExpiryModal = () => {
       isExpiryModalVisible.value = false
+  }
+  const openAdminContactModal = () => {
+      isAdminContactModalVisible.value = true
+  }
+  const closeAdminContactModal = () => {
+      isAdminContactModalVisible.value = false
   }
   const copyToClipboard = async (text: string) => {
       try {
@@ -911,6 +956,274 @@
       .submit-btn:hover,
       .modal-confirm-button:hover {
           transform: none;
+      }
+  }
+
+  /* 终端视觉统一覆盖（与首页同源深空微网格 + 极光 + 磨砂登录卡片） */
+  .login-page-wrapper {
+      isolation: isolate;
+      width: 100%;
+      min-height: 100dvh;
+      font-family: var(--xk-font-sans);
+      background: #060a10;
+      background-color: #060a10;
+      animation: none;
+  }
+
+  .login-tech-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+  }
+
+  .login-tech-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+          linear-gradient(to right, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
+          linear-gradient(to bottom, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
+          radial-gradient(circle at 1px 1px, rgb(125 211 252 / 14%) 1px, transparent 0);
+      background-size: 36px 36px, 36px 36px, 36px 36px;
+      mask-image: radial-gradient(ellipse 82% 74% at 50% 42%, #000 18%, rgb(0 0 0 / 50%) 58%, transparent 94%);
+      -webkit-mask-image: radial-gradient(ellipse 82% 74% at 50% 42%, #000 18%, rgb(0 0 0 / 50%) 58%, transparent 94%);
+  }
+
+  .login-tech-aurora {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(78px);
+      will-change: transform, opacity;
+  }
+
+  .login-tech-aurora-primary {
+      top: -12vh;
+      left: 14%;
+      width: min(70vw, 720px);
+      height: min(46vh, 400px);
+      background: radial-gradient(circle, rgb(14 165 233 / 24%) 0%, rgb(45 212 191 / 10%) 48%, transparent 74%);
+      animation: login-aurora-drift 15s ease-in-out infinite alternate;
+  }
+
+  .login-tech-aurora-secondary {
+      right: 8%;
+      bottom: -10vh;
+      width: min(56vw, 560px);
+      height: min(42vh, 360px);
+      background: radial-gradient(circle, rgb(99 102 241 / 18%) 0%, rgb(56 189 248 / 8%) 48%, transparent 74%);
+      animation: login-aurora-drift 19s ease-in-out infinite alternate-reverse;
+  }
+
+  .login-tech-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 90% 82% at 50% 45%, transparent 48%, rgb(2 6 12 / 76%) 100%);
+  }
+
+  @keyframes login-aurora-drift {
+      0% {
+          opacity: 0.78;
+          transform: translate3d(-14px, 0, 0) scale(1);
+      }
+
+      100% {
+          opacity: 1;
+          transform: translate3d(18px, 12px, 0) scale(1.05);
+      }
+  }
+
+  .login-container {
+      z-index: 1;
+      border-radius: 16px;
+      background:
+          linear-gradient(145deg, rgb(56 189 248 / 9%), transparent 54%),
+          linear-gradient(180deg, rgb(17 27 40 / 88%), rgb(10 17 27 / 94%));
+      border-color: rgb(148 180 210 / 20%);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 10%),
+          0 22px 58px rgb(0 0 0 / 52%),
+          0 0 36px rgb(56 189 248 / 8%);
+  }
+
+  .login-container::before {
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, #38bdf8 38%, #2dd4bf 62%, transparent);
+  }
+
+  .brand-lockup {
+      padding: 0.32rem 0.76rem 0.32rem 0.82rem;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      color: #e8f0f7;
+      background: rgb(15 24 38 / 74%);
+      border: 1px solid rgb(148 180 210 / 18%);
+      border-radius: 999px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+  }
+
+  .brand-text {
+      display: inline-block;
+      line-height: 1.25;
+      font-weight: 600;
+  }
+
+  .brand-signature {
+      color: #38bdf8;
+      font-weight: inherit;
+      line-height: inherit;
+      text-shadow: 0 0 12px rgb(56 189 248 / 38%);
+  }
+
+  .admin-contact-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgb(148 180 210 / 12%);
+      font-size: 0.82rem;
+      color: #889bb0;
+      animation: fadeIn 0.6s ease-out 0.45s forwards;
+      opacity: 0;
+  }
+
+  .admin-contact-trigger {
+      padding: 0.2rem 0.55rem;
+      border: 1px solid rgb(56 189 248 / 28%);
+      border-radius: 999px;
+      background: rgb(56 189 248 / 8%);
+      color: #7dd3fc;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .admin-contact-trigger:hover {
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 16%);
+      border-color: rgb(56 189 248 / 55%);
+      box-shadow: 0 0 12px rgb(56 189 248 / 20%);
+  }
+
+  .admin-contact-modal {
+      max-width: 390px;
+  }
+
+  .admin-contact-body {
+      text-align: center;
+  }
+
+  .admin-contact-desc {
+      margin: 0 0 1rem;
+      font-size: 0.86rem;
+      color: #9fb2c7;
+      line-height: 1.6;
+  }
+
+  .admin-qr-frame {
+      margin: 0 auto 0.65rem;
+      padding: 0.5rem;
+      width: min(100%, 196px);
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgb(0 0 0 / 34%);
+      box-sizing: border-box;
+  }
+
+  .admin-qr-image {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      object-fit: cover;
+  }
+
+  .admin-qr-tip {
+      margin: 0 0 1rem;
+      font-size: 0.78rem;
+      color: #7f93a8;
+  }
+
+  .admin-wechat-copy {
+      width: 100%;
+      margin: 0;
+      padding: 0.72rem 0.95rem;
+      font: inherit;
+      font-size: 0.88rem;
+      color: #dce8f5;
+      background: rgb(15 24 38 / 78%);
+      border: 1px solid rgb(148 180 210 / 24%);
+      border-radius: 10px;
+      box-sizing: border-box;
+  }
+
+  .admin-wechat-copy strong {
+      border-bottom: 0;
+      color: #7dd3fc;
+      font-family: var(--xk-font-mono);
+      letter-spacing: 0.02em;
+  }
+
+  .copy-badge {
+      padding: 0.18rem 0.55rem;
+      font-size: 0.74rem;
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 16%);
+      border: 1px solid rgb(56 189 248 / 38%);
+      border-radius: 999px;
+      font-weight: 600;
+      flex: 0 0 auto;
+  }
+
+  .icp-footer {
+      position: relative;
+      z-index: 1;
+  }
+
+  .modal-content {
+      color: #dce8f5;
+      background:
+          radial-gradient(circle at 12% 8%, rgb(45 212 191 / 14%), transparent 38%),
+          radial-gradient(circle at 88% 18%, rgb(56 189 248 / 14%), transparent 38%),
+          #101824;
+      border-color: rgb(148 180 210 / 22%);
+      border-radius: 16px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 22px 54px rgb(0 0 0 / 55%);
+  }
+
+  @media (max-width: 768px) {
+      .login-page-wrapper {
+          background: #060a10;
+      }
+
+      .login-tech-grid {
+          background-size: 28px 28px, 28px 28px, 28px 28px;
+          opacity: 0.58;
+      }
+
+      .login-tech-aurora {
+          filter: blur(56px);
+          animation: none;
+      }
+
+      .login-container {
+          padding: 2rem 1.45rem 2.2rem;
+          width: 100%;
+          max-width: 400px;
+      }
+
+      .input-field {
+          font-size: 16px;
+      }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+      .login-tech-aurora {
+          animation: none;
       }
   }
 </style>

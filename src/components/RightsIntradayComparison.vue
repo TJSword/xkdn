@@ -24,7 +24,7 @@
             <p v-if="pair.loading && !pair.points.length" role="status">正在获取两只股票的分时行情…</p>
             <template v-if="pair.points.length">
                 <p class="comparison-help">{{ pair.date }} · 基准 {{ pair.points[0].time }}（首个共同有效分钟） · 行情截至 {{ lastTime(pair) }} · 查询于 {{ pair.updatedAt }}</p>
-                <v-chart class="comparison-chart" :option="chartOption(pair)" autoresize />
+                <v-chart class="comparison-chart" :option="pair.chartOption || undefined" autoresize />
             </template>
             <p v-else-if="!pair.error && !pair.loading" class="comparison-help">选择拟卖出和拟买入股票后，点击“开始对比”。</p>
         </section>
@@ -46,13 +46,13 @@ import type { ComparisonPoint } from '@/services/rightsIntraday'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, MarkLineComponent])
 const props = defineProps<{ stocks: Array<{ stockCode: string; stockName: string }>; initialPairs: Array<{ sell: string; buy: string }> }>()
-interface Pair { id: number; sell: string; buy: string; loading: boolean; error: string; date: string; updatedAt: string; points: ComparisonPoint[] }
+interface Pair { id: number; sell: string; buy: string; loading: boolean; error: string; date: string; updatedAt: string; points: ComparisonPoint[]; chartOption: Record<string, any> | null }
 const pairs = ref<Pair[]>([])
 const requests = new Map<number, AbortController>()
 let nextId = 0
 let stopAutoRefresh: (() => void) | undefined
 function addPair() {
-    pairs.value.push({ id: ++nextId, sell: '', buy: '', loading: false, error: '', date: '', updatedAt: '', points: [] })
+    pairs.value.push({ id: ++nextId, sell: '', buy: '', loading: false, error: '', date: '', updatedAt: '', points: [], chartOption: null })
 }
 onMounted(() => {
     for (const selection of props.initialPairs) {
@@ -73,6 +73,7 @@ function resetPair(pair: Pair) {
     requests.get(pair.id)?.abort()
     requests.delete(pair.id)
     pair.points = []
+    pair.chartOption = null
     pair.error = ''
     pair.loading = false
 }
@@ -98,6 +99,7 @@ async function loadPair(pair: Pair) {
         pair.points = points
         pair.date = date
         pair.updatedAt = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        pair.chartOption = buildChartOption(pair)
     } catch (error) {
         if (requests.get(pair.id) === controller) pair.error = controller.signal.aborted ? '行情请求超时，请重试' : error instanceof Error ? error.message : '分时行情加载失败'
     } finally {
@@ -106,7 +108,7 @@ async function loadPair(pair: Pair) {
     }
 }
 function lastTime(pair: Pair) { return [...pair.points].reverse().find(p => p.ratio !== null)?.time }
-function chartOption(pair: Pair) {
+function buildChartOption(pair: Pair) {
     const values = new Map(pair.points.map(point => [point.time, point.ratio]))
     // 一分钟行情可能没有 13:00，只连接午休交界，其他缺失分钟仍断开。
     const bridgeLunch = values.get('11:30') != null && values.get('13:00') == null && values.get('13:01') != null

@@ -30,7 +30,7 @@
         "build/**/*.d.ts",
         "types/**/*.ts",
         "types/**/*.d.ts",
-        "vite.config.ts"
+        "vite.config.mts"
     ],
     // 指定编译排除的文件
     "exclude": ["node_modules", "dist", "**/*.js"]

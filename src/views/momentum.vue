@@ -53,10 +53,7 @@
             <h2 class="card-title no-margin">动量监控</h2>
 
             <div class="monitor-meta">
-              <div class="system-status">
-                <span class="status-dot"></span>
-                <span class="status-text">信号更新: {{ signalUpdateTime }}</span>
-              </div>
+              <StrategyUpdateBadge accent="#ff5722">信号更新：{{ signalUpdateTime }}</StrategyUpdateBadge>
 
               <!-- <div class="signal-tag">
                 <span class="icon">🔔</span> 策略信号
@@ -84,10 +81,7 @@
               实时涨幅排名
               <span class="desc-text">(近20日涨幅)</span>
             </div>
-            <div class="system-status">
-              <span class="status-dot"></span>
-              <span class="status-text">数据更新: {{ dataUpdateTime }}</span>
-            </div>
+            <StrategyUpdateBadge accent="#ff5722">数据更新：{{ dataUpdateTime }}</StrategyUpdateBadge>
           </div>
 
           <div class="table-container">
@@ -98,7 +92,8 @@
                   <th>ETF名称</th>
                   <th>代码</th>
                   <th>追踪指数</th>
-                  <th width="20%">近20日涨幅</th>
+                  <th width="15%">当日涨幅</th>
+                  <th width="15%">近20日涨幅</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,6 +104,12 @@
                   <td class="name-col">{{ item.name }}</td>
                   <td class="code-col">{{ item.code }}</td>
                   <td class="index-col">{{ item.indexName }}</td>
+                  <td :class="['growth-col', getValueColorClass(item.dailyRatio)]">
+                    <template v-if="Number.isFinite(item.dailyRatio)">
+                      {{ item.dailyRatio > 0 ? '+' : '' }}{{ item.dailyRatio.toFixed(2) }}%
+                    </template>
+                    <template v-else>--</template>
+                  </td>
                   <td :class="['growth-col', getValueColorClass(item.ratio)]">
                     {{ item.ratio > 0 ? '+' : '' }}{{ item.ratio.toFixed(2) }}%
                   </td>
@@ -303,12 +304,14 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, inject, ref, onMounted, nextTick } from 'vue'
+  import { computed, inject, ref, onMounted, nextTick , onUnmounted } from 'vue'
   import { useRouter } from 'vue-router'
-  import * as echarts from 'echarts'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import { auth } from '@/lib/cloudbase'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
@@ -433,246 +436,6 @@
   }
   // --- 2. 收益热力图数据 ---
   const monthlyReturns: any = ref([])
-  const generateMockData = () => {
-      const years = [
-          {
-              year: 2025,
-              months: [
-                  '0.21',
-                  '-2.01',
-                  '4.64',
-                  '6.76',
-                  '1.26',
-                  '7.29',
-                  '2.85',
-                  '25.99',
-                  '6.20',
-                  '-2.50',
-                  '-4.69',
-                  '2.68'
-              ],
-              total: '56.49'
-          },
-          {
-              year: 2024,
-              months: [
-                  '-1.99',
-                  '4.09',
-                  '6.85',
-                  '5.40',
-                  '-1.50',
-                  '-0.49',
-                  '2.13',
-                  '-3.13',
-                  '34.78',
-                  '-0.49',
-                  '-11.89',
-                  '-2.58'
-              ],
-              total: '28.26'
-          },
-          {
-              year: 2023,
-              months: [
-                  '4.91',
-                  '-1.93',
-                  '-0.91',
-                  '0.80',
-                  '5.06',
-                  '6.49',
-                  '2.87',
-                  '-3.07',
-                  '-1.00',
-                  '0.04',
-                  '0.22',
-                  '5.51'
-              ],
-              total: '20.06'
-          },
-          {
-              year: 2022,
-              months: [
-                  '-3.32',
-                  '3.39',
-                  '-0.81',
-                  '-15.36',
-                  '-0.53',
-                  '16.91',
-                  '7.26',
-                  '-3.77',
-                  '0.77',
-                  '-4.13',
-                  '-0.56',
-                  '-6.94'
-              ],
-              total: '-9.95'
-          },
-          {
-              year: 2021,
-              months: [
-                  '8.91',
-                  '-3.09',
-                  '4.63',
-                  '10.18',
-                  '8.79',
-                  '5.31',
-                  '14.73',
-                  '3.53',
-                  '1.39',
-                  '0.31',
-                  '0.83',
-                  '1.14'
-              ],
-              total: '71.73'
-          },
-          {
-              year: 2020,
-              months: [
-                  '4.51',
-                  '0.76',
-                  '-9.33',
-                  '10.51',
-                  '-3.83',
-                  '11.62',
-                  '16.25',
-                  '2.29',
-                  '-14.77',
-                  '-9.27',
-                  '7.81',
-                  '-2.80'
-              ],
-              total: '9.14'
-          },
-          {
-              year: 2019,
-              months: [
-                  '2.96',
-                  '14.92',
-                  '11.80',
-                  '2.52',
-                  '-4.13',
-                  '8.13',
-                  '-3.43',
-                  '8.76',
-                  '-4.45',
-                  '3.50',
-                  '4.66',
-                  '3.51'
-              ],
-              total: '58.19'
-          },
-          {
-              year: 2018,
-              months: [
-                  '6.31',
-                  '-8.10',
-                  '2.93',
-                  '-5.04',
-                  '3.03',
-                  '1.05',
-                  '2.13',
-                  '4.50',
-                  '-2.92',
-                  '-1.56',
-                  '-0.02',
-                  '-5.60'
-              ],
-              total: '-4.30'
-          },
-          {
-              year: 2017,
-              months: [
-                  '4.87',
-                  '3.55',
-                  '1.00',
-                  '3.22',
-                  '3.68',
-                  '5.83',
-                  '5.53',
-                  '-1.97',
-                  '1.21',
-                  '3.73',
-                  '0.64',
-                  '-0.48'
-              ],
-              total: '35.12'
-          },
-          {
-              year: 2016,
-              months: [
-                  '6.13',
-                  '9.38',
-                  '3.06',
-                  '-2.13',
-                  '-1.95',
-                  '-2.25',
-                  '5.12',
-                  '2.27',
-                  '-2.07',
-                  '-1.90',
-                  '0.99',
-                  '-2.56'
-              ],
-              total: '14.05'
-          },
-          {
-              year: 2015,
-              months: [
-                  '-6.88',
-                  '14.73',
-                  '19.60',
-                  '32.64',
-                  '20.24',
-                  '2.02',
-                  '-1.03',
-                  '8.34',
-                  '1.20',
-                  '19.00',
-                  '8.28',
-                  '-2.70'
-              ],
-              total: '182.84'
-          },
-          {
-              year: 2014,
-              months: [
-                  '14.68',
-                  '-2.09',
-                  '-1.91',
-                  '-0.24',
-                  '0.61',
-                  '5.52',
-                  '3.70',
-                  '2.43',
-                  '9.30',
-                  '-0.58',
-                  '9.73',
-                  '20.70'
-              ],
-              total: '78.32'
-          },
-          {
-              year: 2013,
-              months: [
-                  '-0.01',
-                  '10.96',
-                  '-1.63',
-                  '-6.13',
-                  '20.34',
-                  '-5.94',
-                  '-1.40',
-                  '-2.99',
-                  '5.59',
-                  '-3.32',
-                  '7.61',
-                  '-9.09'
-              ],
-              total: '10.78'
-          }
-      ]
-      // console.log(years)
-      monthlyReturns.value = years
-  }
   const getHeatmapStyle = (value: number | null) => {
       if (value === null || value === undefined) return {}
       if (value === 0) return { backgroundColor: 'transparent' }
@@ -841,6 +604,12 @@
           getlocalData()
       })
       window.addEventListener('resize', handleResize)
+  })
+
+  onUnmounted(() => {
+      window.removeEventListener('resize', handleResize)
+      myChart?.dispose()
+      myChart = null
   })
 
   const handleResize = () => {
@@ -1074,7 +843,7 @@
 
       const initialStrategyDisplayData = getChartDisplayData(rebaseSeries(chartStrategyValues.value, 0))
       const initialBenchmarkDisplayData = getChartDisplayData(rebaseSeries(chartBenchmarkValues.value, 0))
-      myChart = echarts.init(chartContainer.value)
+      myChart = echarts.init(chartContainer.value, XKDN_ECHARTS_THEME_NAME)
       // const dateList = Array.from(
       //     { length: 100 },
       //     (_, i) => `2024-${Math.floor(i / 30) + 1}-${(i % 30) + 1}`
@@ -1125,7 +894,7 @@
                                                  ========================================= */
   :global(body),
   :global(html) {
-      overflow-x: hidden;
+      overflow-x: clip;
       padding: 0;
       margin: 0;
   }
@@ -1440,27 +1209,6 @@
       font-size: 0.8rem;
       color: #8392a5;
       font-weight: normal;
-  }
-
-  /* 下方的数据更新时间胶囊 */
-  .system-status {
-      display: flex;
-      align-items: center;
-      padding: 0.2rem 0.6rem;
-      font-size: 0.75rem;
-      color: #8392a5;
-      background: rgb(0 0 0 / 20%);
-      border: 1px solid rgb(255 255 255 / 5%);
-      border-radius: 4px;
-  }
-
-  .status-dot {
-      margin-right: 6px;
-      width: 6px;
-      height: 6px;
-      background: #00c497;
-      border-radius: 50%;
-      box-shadow: 0 0 5px #00c497;
   }
 
   /* =========================================
@@ -1896,7 +1644,7 @@
       }
 
       .monitor-meta {
-          justify-content: space-between; /* 时间在左，标签在右 */
+          justify-content: flex-end;
           padding-top: 0.5rem;
           width: 100%; /* 占满整行 */
           border-top: 1px solid rgb(255 255 255 / 5%); /* 淡淡的分隔线，美观 */
@@ -1918,12 +1666,7 @@
           align-items: flex-start;
       }
 
-      .system-status {
-          justify-content: center;
-          margin-top: 0.2rem;
-          width: 100%;
-          box-sizing: border-box;
-      }
+      .data-section-header .strategy-update-badge { align-self: flex-end; }
 
       /* 统计条改为 2x2 */
       .stats-bar {

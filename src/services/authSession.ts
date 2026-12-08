@@ -74,7 +74,7 @@ function registerLoginStateListener() {
     } else if (previousUid) {
       publish({ type: 'sign_out', loginState: null })
     }
-  }).catch(error => {
+  }).catch((error: unknown) => {
     console.error('监听 CloudBase 登录态失败:', error)
   })
 }
@@ -99,6 +99,7 @@ export function initializeAuthSession() {
     .catch(error => {
       if (error instanceof AuthTimeoutError) {
         sessionRevision += 1
+        initializationPromise = null
         throw error
       }
       if (revision !== sessionRevision) {
@@ -152,6 +153,7 @@ export function invalidateAuthSession() {
 }
 
 export function getAuthSessionUid() {
+  if (sessionInvalidated) return ''
   const loginState = getAuthSession()
   return String(loginState?.user?.uid || auth.currentUser?.uid || '')
 }

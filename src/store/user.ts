@@ -8,7 +8,8 @@ import {
   getAuthSession,
   getAuthSessionUid,
   verifyAuthSession,
-  completeAuthSignIn
+  completeAuthSignIn,
+  invalidateAuthSession
 } from '@/services/authSession'
 
 const USER_INFO_CACHE_KEY = 'xkdn:user-info:v1'
@@ -64,6 +65,7 @@ function clearUserInfoCache() {
   if (!canUseLocalStorage()) return
   try {
     window.localStorage.removeItem(USER_INFO_CACHE_KEY)
+    window.localStorage.removeItem('xkdn:home-dashboard-snapshot:v1')
   } catch { /* 存储受限时仍然清除内存中的用户状态。 */ }
 }
 
@@ -90,7 +92,26 @@ function isActiveVip(userInfo: any) {
   return Number.isFinite(expiry) && expiry > Date.now()
 }
 
-function getInitialUserState() {
+export interface UserInfo {
+  uid: string
+  phone?: string
+  isVip?: boolean
+  vipExpiry?: number | string | null
+  admin?: boolean
+  user_tier?: string
+  holdings?: any[]
+  capabilities?: string[]
+  [key: string]: any
+}
+
+export interface UserStoreState {
+  userInfo: UserInfo | null
+  lastSyncedAt: number
+  hasAttemptedLogin: boolean
+  hasSyncedInCurrentApp: boolean
+}
+
+function getInitialUserState(): UserStoreState {
   const cache = readUserInfoCache()
 
   if (cache && isCacheFresh(cache.syncedAt)) {
@@ -111,7 +132,7 @@ function getInitialUserState() {
 }
 
 export const useUserStore = defineStore('user', {
-  state: (): any => getInitialUserState(),
+  state: (): UserStoreState => getInitialUserState(),
 
   getters: {
     isVip: (state) => isActiveVip(state.userInfo),
@@ -125,9 +146,9 @@ export const useUserStore = defineStore('user', {
      * @returns {Promise<any>} 返回从我们数据库获取的用户信息
      */
     async _syncUserInfo(phoneNumber?: any, options: { trackLogin?: boolean } = {}) {
-      if (userInfoSyncPromise) return userInfoSyncPromise
+      if (userInfoSyncPromise && !options.trackLogin) return userInfoSyncPromise
 
-      userInfoSyncPromise = (async () => {
+      const syncTask = (async () => {
         const res: any = await withAuthTimeout(callCloudFunction({
           name: 'loginOrRegister',
           data: {
@@ -147,10 +168,13 @@ export const useUserStore = defineStore('user', {
         return userInfo
       })()
 
+      userInfoSyncPromise = syncTask
       try {
-        return await userInfoSyncPromise
+        return await syncTask
       } finally {
-        userInfoSyncPromise = null
+        if (userInfoSyncPromise === syncTask) {
+          userInfoSyncPromise = null
+        }
       }
     },
 
@@ -230,7 +254,7 @@ export const useUserStore = defineStore('user', {
       }
 
       // 3. 使用 tcb auth 重置密码
-      await auth.resetPassword({
+      await (auth.resetPassword as any)({
         phone_number: '+86 ' + phoneNumber,
         new_password: newPassword,
         verification_token: verificationTokenRes.verification_token
@@ -325,6 +349,7 @@ export const useUserStore = defineStore('user', {
           console.error("SDK 登出失败:", e);
         }
       } finally {
+        invalidateAuthSession()
         this.clearLocalUser()
       }
     },

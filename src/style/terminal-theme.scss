@@ -1,0 +1,148 @@
+:root {
+  --xk-bg-canvas: #060a10;
+  --xk-surface-top: rgb(17 27 40 / 88%);
+  --xk-surface-bottom: rgb(10 17 27 / 94%);
+  --xk-surface-elevated: #0f1824;
+  --xk-border-subtle: rgb(148 180 210 / 16%);
+  --xk-border-strong: rgb(56 189 248 / 38%);
+  --xk-text-primary: #e8f0f7;
+  --xk-text-secondary: #9fb2c7;
+  --xk-text-muted: #7f93a8;
+  --xk-accent: #38bdf8;
+  --xk-accent-alt: #2dd4bf;
+  --xk-color-up: #f87171;
+  --xk-color-down: #34d399;
+  --xk-color-warn: #fbbf24;
+  --xk-font-sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --xk-font-mono: ui-monospace, 'DIN Alternate', 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+}
+
+/* Element Plus 暗黑终端变量对齐 */
+html.dark {
+  color-scheme: dark;
+  --el-bg-color: #0d1520;
+  --el-bg-color-page: #060a10;
+  --el-bg-color-overlay: #101a28;
+  --el-fill-color-blank: #0c141f;
+  --el-fill-color: rgb(148 180 210 / 10%);
+  --el-fill-color-light: rgb(148 180 210 / 14%);
+  --el-text-color-primary: #e8f0f7;
+  --el-text-color-regular: #b8c9dc;
+  --el-text-color-secondary: #8ea3ba;
+  --el-border-color: rgb(148 180 210 / 20%);
+  --el-border-color-light: rgb(148 180 210 / 15%);
+  --el-border-color-lighter: rgb(148 180 210 / 10%);
+  --el-color-primary: #38bdf8;
+}
+
+html.dark .el-dialog {
+  background: linear-gradient(180deg, rgb(18 29 44 / 96%), rgb(10 17 28 / 98%));
+  border: 1px solid var(--xk-border-subtle);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 22px 54px rgb(0 0 0 / 55%);
+}
+
+html.dark .el-popper.is-light,
+html.dark .el-popper.is-dark {
+  background: #101a28;
+  border-color: var(--xk-border-subtle);
+}
+
+/* 全站通用深空蓝黑画布 + 极淡科技微网格（保留各页自身专属色相渐变光晕） */
+.page-wrapper,
+.strategy-center,
+.bond-market-page,
+.permission-unavailable {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--xk-bg-canvas) !important;
+  font-family: var(--xk-font-sans);
+}
+
+.page-wrapper::before,
+.strategy-center::before,
+.bond-market-page::before,
+.permission-unavailable::before {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  content: '';
+  background-image:
+    linear-gradient(to right, rgb(125 211 252 / 4.2%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(125 211 252 / 4.2%) 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgb(125 211 252 / 11%) 1px, transparent 0);
+  background-size: 36px 36px, 36px 36px, 36px 36px;
+  mask-image: radial-gradient(ellipse 86% 72% at 50% 16%, #000 14%, rgb(0 0 0 / 48%) 56%, transparent 94%);
+  -webkit-mask-image: radial-gradient(ellipse 86% 72% at 50% 16%, #000 14%, rgb(0 0 0 / 48%) 56%, transparent 94%);
+}
+
+/* 策略中心嵌套子页面时不重复叠加网格 */
+.strategy-center .page-wrapper::before {
+  display: none;
+}
+
+.page-wrapper > .main-container,
+.strategy-center > .center-header,
+.strategy-center > .page-wrapper,
+.strategy-center > .comparison-page,
+.bond-market-page > .main-container,
+.permission-unavailable > .permission-card {
+  position: relative;
+  z-index: 1;
+}
+
+/* 全站通用 .content-card 升级为同源克制版暗蓝磨砂玻璃卡片 */
+.page-wrapper .content-card,
+.strategy-center .content-card {
+  background: linear-gradient(180deg, var(--xk-surface-top), var(--xk-surface-bottom));
+  border: 1px solid var(--xk-border-subtle);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%),
+    0 12px 30px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* 头部返回首页按钮统一为终端胶囊质感 */
+.page-wrapper .page-header .back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.34rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgb(148 180 210 / 20%);
+  background: rgb(15 24 38 / 72%);
+  color: #a9bdd3;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+  backdrop-filter: blur(10px);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.page-wrapper .page-header .back-button:hover {
+  color: #e0f2fe;
+  border-color: rgb(56 189 248 / 48%);
+  background: rgb(56 189 248 / 12%);
+  box-shadow: 0 0 14px rgb(56 189 248 / 16%);
+}
+
+/* 金融表格与关键数字统一等宽对齐，避免刷新抖动 */
+table,
+.stats-bar,
+.risk-summary-grid,
+.stat-value,
+.metric-value,
+.kpi-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 移动端适度降低网格密度，保持清爽流畅 */
+@media (max-width: 768px) {
+  .page-wrapper::before,
+  .strategy-center::before,
+  .bond-market-page::before,
+  .permission-unavailable::before {
+    background-size: 28px 28px, 28px 28px, 28px 28px;
+    opacity: 0.58;
+  }
+}

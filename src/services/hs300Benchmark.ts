@@ -5,21 +5,32 @@ export type Hs300Daily = {
     valueData: number[]
 }
 
+const HS300_CACHE_TTL_MS = 10 * 60 * 1000
 let pending: Promise<Hs300Daily> | undefined
+let cached: { data: Hs300Daily; fetchedAt: number } | undefined
 
-export function loadHs300Daily() {
+export function loadHs300Daily(force = false) {
+    if (!force && cached && Date.now() - cached.fetchedAt < HS300_CACHE_TTL_MS) {
+        return Promise.resolve(cached.data)
+    }
+
     pending ??= callCloudFunction<{ result?: { success: boolean; data?: Hs300Daily } }>({
         name: 'getHs300Benchmark',
         data: { action: 'get' }
     })
         .then(({ result }) => {
-            if (result?.success && result.data) return result.data
+            if (result?.success && result.data) {
+                if (result.data.dateList?.length) {
+                    cached = { data: result.data, fetchedAt: Date.now() }
+                }
+                return result.data
+            }
             throw new Error('沪深300日线尚未就绪')
         })
         .catch(error => {
             throwIfAuthExpired(error)
             console.warn('沪深300日线读取失败', error)
-            return { dateList: [], valueData: [] }
+            return cached?.data ?? { dateList: [], valueData: [] }
         })
         .finally(() => {
             pending = undefined

@@ -24,7 +24,7 @@
       <table>
         <thead><tr><th>手机号</th><th>备注</th><th>金额</th><th>套餐</th><th>增加天数</th><th>支付确认时间（北京时间）</th><th>当前会员到期日</th><th>订单号</th></tr></thead>
         <tbody>
-          <tr v-if="loading"><td colspan="8">正在加载付费记录…</td></tr>
+          <tr v-if="loading" class="payments-skeleton-row"><td colspan="8"><span class="payments-loading-bar" aria-hidden="true"></span><span>正在加载付费记录…</span></td></tr>
           <tr v-else-if="error"><td colspan="8">付费记录加载失败，请重试</td></tr>
           <tr v-else-if="!records.length"><td colspan="8">暂无符合条件的付费记录</td></tr>
           <tr v-for="record in loading || error ? [] : records" :key="record.id">
@@ -123,5 +123,8 @@ table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space:
 th, td { padding: 0.85rem; text-align: left; border-bottom: 1px solid rgb(255 255 255 / 8%); }
 th { color: #8fa1b8; }
 .payments-remark { min-width: 100px; max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.payments-skeleton-row td { text-align: center; color: #94a9c0; padding: 1.4rem 0.85rem; }
+.payments-loading-bar { display: inline-block; width: 12px; height: 12px; margin-right: 0.5rem; vertical-align: -2px; border: 2px solid rgb(56 189 248 / 28%); border-top-color: #38bdf8; border-radius: 50%; animation: payments-spin 0.8s linear infinite; }
+@keyframes payments-spin { to { transform: rotate(360deg); } }
 @media (max-width: 640px) { .payments-card { padding: 1rem; } .payments-header { flex-direction: column; align-items: stretch; } .payments-heading { flex-basis: auto; } h2 { font-size: 1.15rem; } input { min-width: 0; width: 150px; } }
 </style>

@@ -274,7 +274,41 @@
             </section>
 
             <template v-else>
-            <section class="content-card return-panel">
+            <nav
+                ref="ledgerSectionNavRef"
+                class="ledger-section-nav"
+                data-capture-hidden="true"
+                aria-label="账本分区导航">
+                <div class="ledger-section-tabs" role="tablist" aria-label="账本视图分组">
+                    <button
+                        v-for="tab in ledgerSectionTabs"
+                        :key="tab.value"
+                        type="button"
+                        role="tab"
+                        class="ledger-section-tab"
+                        :class="{
+                            active: activeSectionTab === tab.value,
+                            'is-all-tab': tab.value === 'all'
+                        }"
+                        :aria-selected="activeSectionTab === tab.value"
+                        @click="selectSectionTab(tab.value)">
+                        <span>{{ tab.label }}</span>
+                        <span
+                            v-if="tab.value === 'overview' && hasAuditAttention"
+                            class="ledger-tab-alert-dot"
+                            title="存在待核对的数据审计提醒"
+                            aria-hidden="true"></span>
+                        <span
+                            v-if="tab.value === 'records' && recentRecords.length"
+                            class="ledger-tab-count">
+                            {{ recentRecords.length }}
+                        </span>
+                    </button>
+                </div>
+            </nav>
+
+            <template v-if="isSectionGroupVisible('overview')">
+            <section id="ledger-section-overview" class="content-card return-panel">
                 <div class="panel-heading">
                     <div>
                         <h2 class="card-title">收益率速览</h2>
@@ -544,8 +578,10 @@
                     </div>
                 </article>
             </section>
+            </template>
 
-            <section class="content-card performance-panel">
+            <template v-if="isSectionGroupVisible('performance')">
+            <section id="ledger-section-performance" class="content-card performance-panel">
                 <div class="panel-heading">
                     <div>
                         <h2 class="card-title">净值曲线与资产走势</h2>
@@ -823,8 +859,10 @@
                 </div>
                 <p v-if="!dailyExtremeRanks.best.length" class="empty-analysis-hint">至少需要两日账户记录后生成排行。</p>
             </section>
+            </template>
 
-            <section class="detail-grid ledger-insight-grid">
+            <template v-if="isSectionGroupVisible('risk')">
+            <section id="ledger-section-risk" class="detail-grid ledger-insight-grid">
                 <article class="content-card attribution-panel">
                     <div class="panel-heading">
                         <div>
@@ -1065,8 +1103,10 @@
                     </div>
                 </article>
             </section>
+            </template>
 
-            <section class="content-card cash-flow-panel">
+            <template v-if="isSectionGroupVisible('records')">
+            <section id="ledger-section-records" class="content-card cash-flow-panel">
                 <div class="panel-heading">
                     <div>
                         <h2 class="card-title">资金流记录视图</h2>
@@ -1111,7 +1151,7 @@
                         <strong>{{ displayText(item.date) }}</strong>
                         <span :class="item.amount >= 0 ? 'positive' : 'negative'">{{ item.type }}</span>
                         <strong>{{ item.strategy }}</strong>
-                        <strong>{{ displayNumber(item.nav.toFixed(4)) }}</strong>
+                        <strong>{{ displayNumber(Number(item.nav ?? 1).toFixed(4)) }}</strong>
                         <strong :class="item.amount >= 0 ? 'positive' : 'negative'">
                             {{ displayMoneyChange(item.amount) }}
                         </strong>
@@ -1241,6 +1281,7 @@
                     </div>
                 </details>
             </section>
+            </template>
             </template>
         </main>
 
@@ -2218,7 +2259,6 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import html2canvas from 'html2canvas'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
@@ -2229,6 +2269,29 @@ import StrategyLoading from '@/components/StrategyLoading.vue'
 import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
 import { getStrategyNameOnDate } from '@/utils/ledgerStrategyHistory'
 import type { StrategyNameChange } from '@/utils/ledgerStrategyHistory'
+import { createXlsxBlob, excelSerialToDate, parseWorkbookRows, type WorksheetCell } from '@/utils/ledgerXlsxCodec'
+import {
+    aggregateLedgerRecordsByDate,
+    buildDrawdownEpisodes,
+    buildPerformancePoints,
+    calculateActualReturnPeriod as computeActualReturnPeriod,
+    calculateBenchmarkComparison,
+    calculateDailyActualReturnRows,
+    calculateDrawdownPercentile,
+    calculateProfitRecovery,
+    calculateRecordsProfit,
+    calculateRecordsProfitBetween,
+    calculateRecordsReturn,
+    calculateRecoveryEstimateStats,
+    calculateRequiredReturnToDrawdown,
+    calculateXirr,
+    classifyDrawdownStatus,
+    estimateDailyReturn,
+    estimateRecoveryDaysFromStats,
+    resolveActualProfitBaseline,
+    type DrawdownEpisode,
+    type ReturnHeatmapCell
+} from '@/utils/ledgerAnalytics'
 import {
     createLedgerStrategy,
     deleteLedgerRecord,
@@ -2260,7 +2323,6 @@ interface LedgerRecord {
     amount: number
     cashFlow: number
     return: number
-    nav: number
     note: string
     color: string
 }
@@ -2270,6 +2332,7 @@ interface CashFlowEvent {
     recordId?: string
     date: string
     strategy: string
+    nav?: number
     amount: number
     type: string
     note: string
@@ -2299,37 +2362,12 @@ interface ImportPreviewRow {
     warnings: string[]
 }
 
-type WorksheetCell = string | number | boolean | null
 type LedgerMoreAction = () => void | Promise<void>
 type PerformanceChartMode = 'nav' | 'assets' | 'profit'
 type HeatmapView = 'year' | 'month'
 type HeatmapMetric = 'amount' | 'rate'
 type HeatmapDisplayMode = 'amount' | 'rate' | 'both'
-type ReturnHeatmapCell = {
-    key?: string
-    period: string
-    month?: string
-    date?: string
-    dayLabel?: string
-    profit: number
-    return: number
-    cashFlow: number
-    startAmount: number
-    endAmount: number
-    hasData: boolean
-    empty?: boolean
-}
-
-type DrawdownEpisode = {
-    id: string
-    peakDate: string
-    troughDate: string
-    recoveryDate: string | null
-    drawdown: number
-    peakNav: number
-    troughNav: number
-    recoveryDays: number | null
-}
+type LedgerSectionTab = 'overview' | 'performance' | 'risk' | 'records' | 'all'
 function loadIgnoredMissingKeys() {
     try {
         const value = JSON.parse(localStorage.getItem('investment-ledger-ignored-missing') || '[]')
@@ -2349,6 +2387,29 @@ function loadIgnoredAnomalyKeys() {
 }
 
 const periods = ['近30日', '近90日', '本月', '今年', '全部']
+const activeSectionTab = ref<LedgerSectionTab>('overview')
+const ledgerSectionNavRef = ref<HTMLElement | null>(null)
+const ledgerSectionTabs: Array<{ value: LedgerSectionTab; label: string }> = [
+    { value: 'overview', label: '总览与调仓' },
+    { value: 'performance', label: '曲线与热力' },
+    { value: 'risk', label: '回撤与归因' },
+    { value: 'records', label: '资金流与记录' },
+    { value: 'all', label: '全部平铺' }
+]
+const isSectionGroupVisible = (group: Exclude<LedgerSectionTab, 'all'>) =>
+    capturingLedgerImage.value || activeSectionTab.value === 'all' || activeSectionTab.value === group
+const selectSectionTab = (tab: LedgerSectionTab) => {
+    activeSectionTab.value = tab
+    nextTick(() => {
+        const navEl = ledgerSectionNavRef.value
+        if (!navEl) return
+        const rect = navEl.getBoundingClientRect()
+        if (rect.top <= 24) {
+            const targetTop = Math.max(0, window.scrollY + rect.top - 16)
+            window.scrollTo({ top: targetTop, behavior: 'smooth' })
+        }
+    })
+}
 const selectedPeriod = ref('近30日')
 const performanceChartMode = ref<PerformanceChartMode>('nav')
 const performanceChartModes: Array<{ value: PerformanceChartMode; label: string; hint: string }> = [
@@ -2949,78 +3010,6 @@ const ledgerStatusText = computed(() => {
     return hasLedgerData.value ? `更新至 ${latestLedgerDate.value}` : '暂无数据'
 })
 
-const calculateXirr = (cashFlows: Array<{ date: string; amount: number }>) => {
-    const amountsByDate = new Map<string, number>()
-    cashFlows.forEach(item => {
-        amountsByDate.set(item.date, (amountsByDate.get(item.date) || 0) + item.amount)
-    })
-    const mergedFlows = [...amountsByDate.entries()]
-        .map(([date, amount]) => ({ date, amount }))
-        .filter(item => Math.abs(item.amount) > 0.000001)
-        .sort((a, b) => a.date.localeCompare(b.date))
-    const hasPositive = mergedFlows.some(item => item.amount > 0)
-    const hasNegative = mergedFlows.some(item => item.amount < 0)
-
-    if (mergedFlows.length < 2 || !hasPositive || !hasNegative) {
-        return { value: null, status: 'insufficient' as const }
-    }
-
-    const start = Date.parse(`${mergedFlows[0].date}T00:00:00Z`)
-    const npvFromLogGrowth = (logGrowth: number) =>
-        mergedFlows.reduce((total, item) => {
-            const days = (Date.parse(`${item.date}T00:00:00Z`) - start) / 86400000
-            return total + item.amount * Math.exp((-logGrowth * days) / 365)
-        }, 0)
-    const minLogGrowth = Math.log(0.0001)
-    const maxLogGrowth = Math.log(1000001)
-    const scanSteps = 800
-    const roots: number[] = []
-    let previousLogGrowth = minLogGrowth
-    let previousValue = npvFromLogGrowth(previousLogGrowth)
-
-    for (let index = 1; index <= scanSteps; index += 1) {
-        const currentLogGrowth =
-            minLogGrowth + ((maxLogGrowth - minLogGrowth) * index) / scanSteps
-        const currentValue = npvFromLogGrowth(currentLogGrowth)
-
-        if (Number.isFinite(previousValue) && Number.isFinite(currentValue)) {
-            if (Math.abs(currentValue) < 0.000001) roots.push(currentLogGrowth)
-            else if (previousValue * currentValue < 0) {
-                let low = previousLogGrowth
-                let high = currentLogGrowth
-                let lowValue = previousValue
-                for (let iteration = 0; iteration < 100; iteration += 1) {
-                    const middle = (low + high) / 2
-                    const middleValue = npvFromLogGrowth(middle)
-                    if (lowValue * middleValue <= 0) high = middle
-                    else {
-                        low = middle
-                        lowValue = middleValue
-                    }
-                }
-                roots.push((low + high) / 2)
-            }
-        }
-
-        previousLogGrowth = currentLogGrowth
-        previousValue = currentValue
-    }
-
-    const uniqueRoots = roots.filter(
-        (root, index) => index === 0 || Math.abs(root - roots[index - 1]) > 0.000001
-    )
-    if (uniqueRoots.length > 1) return { value: null, status: 'ambiguous' as const }
-    if (!uniqueRoots.length) return { value: null, status: 'no-solution' as const }
-
-    return {
-        value: (Math.exp(uniqueRoots[0]) - 1) * 100,
-        status: 'ok' as const
-    }
-}
-
-const resolveActualProfitBaseline = (previousAmount: number | undefined, openingAmount = 0) =>
-    previousAmount ?? openingAmount
-
 const accountSummary = computed(() => {
     const additionalInflow = cashFlowEvents.value
         .filter(item => item.amount > 0)
@@ -3306,6 +3295,9 @@ const dataQualityAlerts = computed(() => {
         }
     ]
 })
+const hasAuditAttention = computed(() =>
+    dataQualityAlerts.value.some(item => item.tone !== 'ok')
+)
 
 const persistIgnoredMissingKeys = () => {
     localStorage.setItem('investment-ledger-ignored-missing', JSON.stringify(ignoredMissingKeys.value))
@@ -3360,53 +3352,17 @@ const recordFormWarnings = computed(() => {
     return warnings
 })
 
-const aggregateRecordsByDate = computed(() => {
-    const recordsByDate = new Map<string, LedgerRecord[]>()
-
-    sortedRecordsAsc.value.forEach(record => {
-        const rows = recordsByDate.get(record.date) || []
-        rows.push(record)
-        recordsByDate.set(record.date, rows)
-    })
-
-    const latestAmountByStrategy = new Map<string, number>()
-    return [...recordsByDate.keys()]
-        .sort((a, b) => a.localeCompare(b))
-        .map(date => {
-            const rows = recordsByDate.get(date) || []
-            rows.forEach(record => {
-                latestAmountByStrategy.set(record.strategyId, Number(record.amount || 0))
-            })
-
-            return {
-                date,
-                amount: [...latestAmountByStrategy.values()].reduce(
-                    (total, amount) => total + amount,
-                    0
-                ),
-                cashFlow: rows.reduce(
-                    (total, record) => total + Number(record.cashFlow || 0),
-                    0
-                )
-            }
-        })
-})
-const profitRecovery = computed(() => {
-    const currentProfit = accountSummary.value.profit
-    let investedPrincipal = accountConfig.openingPrincipal
-    let peakProfit = currentProfit
-    for (const record of aggregateRecordsByDate.value) {
-        investedPrincipal += record.cashFlow
-        peakProfit = Math.max(peakProfit, record.amount - investedPrincipal)
-    }
-
-    const gap = Number((peakProfit - currentProfit).toFixed(2))
-    return {
-        peakProfit,
-        gap,
-        requiredReturn: totalAssets.value > 0 ? (gap / totalAssets.value) * 100 : null
-    }
-})
+const aggregateRecordsByDate = computed(() =>
+    aggregateLedgerRecordsByDate(sortedRecordsAsc.value)
+)
+const profitRecovery = computed(() =>
+    calculateProfitRecovery(
+        aggregateRecordsByDate.value,
+        accountConfig.openingPrincipal,
+        accountSummary.value.profit,
+        totalAssets.value
+    )
+)
 const heatmapRecordsByDate = computed(() => {
     if (heatmapStrategyId.value === ACCOUNT_HEATMAP_SCOPE) return aggregateRecordsByDate.value
 
@@ -3430,96 +3386,19 @@ const heatmapRecordsByDate = computed(() => {
 const heatmapOpeningAmount = computed(() =>
     heatmapStrategyId.value === ACCOUNT_HEATMAP_SCOPE ? accountConfig.openingPrincipal : 0
 )
-const calculateActualReturnPeriod = (startDate: string, endDate: string): ReturnHeatmapCell => {
-    const records = heatmapRecordsByDate.value
-    const rows = records.filter(item => item.date >= startDate && item.date <= endDate)
-
-    if (!rows.length) {
-        return {
-            period: startDate,
-            profit: 0,
-            return: 0,
-            cashFlow: 0,
-            startAmount: 0,
-            endAmount: 0,
-            hasData: false
-        }
-    }
-
-    const first = rows[0]
-    const last = rows.at(-1) || first
-    const previous = records.filter(item => item.date < startDate).at(-1)
-    const firstRecordIndex = records.findIndex(item => item.date === first.date)
-    const startAmount = resolveActualProfitBaseline(
-        previous?.amount,
-        heatmapOpeningAmount.value
+const calculateActualReturnPeriod = (startDate: string, endDate: string): ReturnHeatmapCell =>
+    computeActualReturnPeriod(
+        heatmapRecordsByDate.value,
+        heatmapOpeningAmount.value,
+        startDate,
+        endDate
     )
-    const cashFlow = rows.reduce((total, item) => total + Number(item.cashFlow || 0), 0)
-    const profit = last.amount - startAmount - cashFlow
-    const timeWeightedGrowth = rows.reduce((growth, item, index) => {
-        const previousItem = records[firstRecordIndex + index - 1]
-        if (!previousItem?.amount || previousItem.amount <= 0) return growth
-
-        const dailyReturn =
-            (item.amount - previousItem.amount - Number(item.cashFlow || 0)) /
-            previousItem.amount
-        return growth * (1 + dailyReturn)
-    }, 1)
-
-    return {
-        period: startDate,
-        profit,
-        return: (timeWeightedGrowth - 1) * 100,
-        cashFlow,
-        startAmount,
-        endAmount: last.amount,
-        hasData: true
-    }
-}
 const dailyActualReturnRows = computed<ReturnHeatmapCell[]>(() =>
-    heatmapRecordsByDate.value.map((item, index) => {
-        const previous = heatmapRecordsByDate.value[index - 1]
-        const startAmount = resolveActualProfitBaseline(
-            previous?.amount,
-            heatmapOpeningAmount.value
-        )
-        const profit = item.amount - startAmount - item.cashFlow
-
-        return {
-            key: item.date,
-            period: item.date,
-            date: item.date,
-            profit,
-            return: startAmount ? (profit / startAmount) * 100 : 0,
-            cashFlow: item.cashFlow,
-            startAmount,
-            endAmount: item.amount,
-            hasData: true
-        }
-    })
+    calculateDailyActualReturnRows(heatmapRecordsByDate.value, heatmapOpeningAmount.value)
 )
 const dailyExtremeMode = ref<'rate' | 'amount'>('rate')
 const accountDailyReturnRows = computed<ReturnHeatmapCell[]>(() =>
-    aggregateRecordsByDate.value.map((item, index) => {
-        const previous = aggregateRecordsByDate.value[index - 1]
-        const startAmount = resolveActualProfitBaseline(
-            previous?.amount,
-            accountConfig.openingPrincipal
-        )
-        const profit = item.amount - startAmount - item.cashFlow
-
-        return {
-            key: item.date,
-            period: item.date,
-            date: item.date,
-            profit,
-            return: startAmount ? (profit / startAmount) * 100 : 0,
-            cashFlow: item.cashFlow,
-            startAmount,
-            endAmount: item.amount,
-            hasData: true
-        }
-    })
+    calculateDailyActualReturnRows(aggregateRecordsByDate.value, accountConfig.openingPrincipal)
 )
 const dailyExtremeRanks = computed(() => {
     const metric = dailyExtremeMode.value === 'rate' ? 'return' : 'profit'
@@ -3879,37 +3758,11 @@ const returnShareRangeLabel = computed(() => {
     return `${formatDate(normalizedComparisonRange.value.start)} — ${formatDate(normalizedComparisonRange.value.end)}`
 })
 const performancePoints = computed(() =>
-    aggregateRecordsByDate.value.reduce<
-        Array<{
-            date: string
-            label: string
-            nav: number
-            benchmark: number
-            benchmarkRaw: number
-            drawdown: number
-        }>
-    >((points, item, index) => {
-        const previous = aggregateRecordsByDate.value[index - 1]
-        const previousNav = points[index - 1]?.nav || 1
-        const dailyReturn =
-            previous?.amount && previous.amount > 0
-                ? (item.amount - previous.amount - item.cashFlow) / previous.amount
-                : 0
-        const nav = index === 0 ? 1 : previousNav * (1 + dailyReturn)
-        const high = Math.max(nav, ...points.map(point => point.nav))
-        const benchmarkRaw = benchmarkSeries.value[index] || 0
-
-        points.push({
-            date: item.date,
-            label: item.date.slice(5),
-            nav,
-            benchmark: benchmarkRaw ? benchmarkRaw / benchmarkBase.value : 0,
-            benchmarkRaw,
-            drawdown: high ? ((nav / high) - 1) * 100 : 0
-        })
-
-        return points
-    }, [])
+    buildPerformancePoints(
+        aggregateRecordsByDate.value,
+        benchmarkSeries.value,
+        benchmarkBase.value
+    )
 )
 const filteredPerformanceData = computed(() => {
     const { start, end } = normalizedDateRange.value
@@ -3940,24 +3793,13 @@ const filteredActualPerformanceData = computed(() => {
     })
 })
 
-const benchmarkComparison = computed(() => {
-    const { start, end } = normalizedDateRange.value
-    const orderedPoints = performancePoints.value.filter(item => item.date <= end)
-    const firstIndex = orderedPoints.findIndex(item => item.date >= start)
-    const last = orderedPoints.at(-1)
-    const first = firstIndex >= 0 ? orderedPoints[firstIndex] : undefined
-    const baseline = firstIndex > 0 ? orderedPoints[firstIndex - 1] : first
-    const accountReturn = baseline?.nav && last?.nav ? ((last.nav / baseline.nav) - 1) * 100 : 0
-    const benchmarkReturn = baseline?.benchmarkRaw && last?.benchmarkRaw
-        ? ((last.benchmarkRaw / baseline.benchmarkRaw) - 1) * 100
-        : null
-
-    return {
-        accountReturn,
-        benchmarkReturn,
-        excessReturn: benchmarkReturn === null ? null : accountReturn - benchmarkReturn
-    }
-})
+const benchmarkComparison = computed(() =>
+    calculateBenchmarkComparison(
+        performancePoints.value,
+        normalizedDateRange.value.start,
+        normalizedDateRange.value.end
+    )
+)
 const latestPerformancePoint = computed(() => performancePoints.value.at(-1))
 const previousPerformancePoint = computed(() => performancePoints.value.at(-2))
 const todayAccountReturn = computed(() =>
@@ -3976,12 +3818,6 @@ const todayAssetChange = computed(() => {
     )
     return latest.amount - startAmount - latest.cashFlow
 })
-const classifyDrawdownStatus = (current: number, deepest?: number) => {
-    if (current >= -0.005) return '创新高'
-    if (deepest !== undefined && current > deepest + 0.5) return '修复中'
-    if (deepest !== undefined && Math.abs(current - deepest) <= 0.5) return '回撤中'
-    return '修复中'
-}
 const currentDrawdown = computed(() => latestPerformancePoint.value?.drawdown || 0)
 const maxAccountDrawdown = computed(() =>
     performancePoints.value.reduce((min, point) => Math.min(min, point.drawdown), 0)
@@ -3998,56 +3834,9 @@ const daysSinceHigh = computed(() => {
 
     return Math.max(performancePoints.value.length - 1 - lastHighIndex, 0)
 })
-const drawdownEpisodes = computed<DrawdownEpisode[]>(() => {
-    const points = performancePoints.value
-    if (points.length < 2) return []
-
-    const episodes: DrawdownEpisode[] = []
-    let peakIndex = 0
-    let activeTroughIndex: number | null = null
-    const finishEpisode = (recoveryIndex: number | null) => {
-        if (activeTroughIndex === null) return
-        const peak = points[peakIndex]
-        const trough = points[activeTroughIndex]
-        const recovery = recoveryIndex === null ? null : points[recoveryIndex]
-        const recoveryDays = recovery
-            ? Math.max(
-                  Math.round(
-                      (Date.parse(`${recovery.date}T00:00:00Z`) -
-                          Date.parse(`${peak.date}T00:00:00Z`)) /
-                          86400000
-                  ),
-                  0
-              )
-            : null
-
-        episodes.push({
-            id: `${peak.date}-${trough.date}`,
-            peakDate: peak.date,
-            troughDate: trough.date,
-            recoveryDate: recovery?.date || null,
-            drawdown: trough.drawdown,
-            peakNav: peak.nav,
-            troughNav: trough.nav,
-            recoveryDays
-        })
-        activeTroughIndex = null
-    }
-
-    for (let index = 1; index < points.length; index += 1) {
-        const point = points[index]
-        if (point.drawdown >= 0) {
-            finishEpisode(index)
-            peakIndex = index
-            continue
-        }
-        if (activeTroughIndex === null || point.drawdown < points[activeTroughIndex].drawdown) {
-            activeTroughIndex = index
-        }
-    }
-    finishEpisode(null)
-    return episodes
-})
+const drawdownEpisodes = computed<DrawdownEpisode[]>(() =>
+    buildDrawdownEpisodes(performancePoints.value)
+)
 const topDrawdownEpisodes = computed(() =>
     [...drawdownEpisodes.value]
         .sort((a, b) => a.drawdown - b.drawdown)
@@ -4124,62 +3913,14 @@ const formatDrawdownRecoveryStatus = (item: DrawdownEpisode) => {
     const currentNav = latestPerformancePoint.value?.nav || item.troughNav
     return currentNav > item.troughNav ? '修复中 · 尚未回到前高' : '回撤中 · 尚未恢复'
 }
-const recoveryEstimateStats = computed(() => {
-    const points = performancePoints.value.filter(item => item.nav > 0).slice(-20)
-    if (points.length < 15) {
-        return {
-            sampleSize: points.length,
-            trend: 'insufficient' as const,
-            dailyLogSlope: 0,
-            dailyPace: 0,
-            rSquared: 0,
-            stability: '样本不足',
-            requiredReturn: requiredReturnToDrawdown(0)
-        }
-    }
-
-    const values = points.map(item => Math.log(item.nav))
-    const xMean = (points.length - 1) / 2
-    const yMean = values.reduce((total, value) => total + value, 0) / values.length
-    const xVariance = points.reduce((total, _, index) => total + (index - xMean) ** 2, 0)
-    const covariance = values.reduce(
-        (total, value, index) => total + (index - xMean) * (value - yMean),
-        0
+const recoveryEstimateStats = computed(() =>
+    calculateRecoveryEstimateStats(performancePoints.value)
+)
+const estimateRecoveryDays = (targetDrawdown: number) =>
+    estimateRecoveryDaysFromStats(
+        recoveryEstimateStats.value,
+        requiredReturnToDrawdown(targetDrawdown)
     )
-    const dailyLogSlope = xVariance ? covariance / xVariance : 0
-    const intercept = yMean - dailyLogSlope * xMean
-    const totalVariation = values.reduce((total, value) => total + (value - yMean) ** 2, 0)
-    const residualVariation = values.reduce((total, value, index) => {
-        const fitted = intercept + dailyLogSlope * index
-        return total + (value - fitted) ** 2
-    }, 0)
-    const rSquared = totalVariation
-        ? Math.max(0, Math.min(1, 1 - residualVariation / totalVariation))
-        : 0
-    const dailyPace = (Math.exp(dailyLogSlope) - 1) * 100
-    const trend = dailyPace > 0.01 ? 'up' : dailyPace < -0.01 ? 'down' : 'flat'
-    const stability = rSquared >= 0.6 ? '较强' : rSquared >= 0.3 ? '一般' : '较弱'
-    const requiredReturn = requiredReturnToDrawdown(0)
-
-    return {
-        sampleSize: points.length,
-        trend,
-        dailyLogSlope,
-        dailyPace,
-        rSquared,
-        stability,
-        requiredReturn
-    }
-})
-const estimateRecoveryDays = (targetDrawdown: number) => {
-    const stats = recoveryEstimateStats.value
-    if (!stats || stats.trend !== 'up' || stats.dailyLogSlope <= 0) return null
-
-    const requiredReturn = requiredReturnToDrawdown(targetDrawdown)
-    if (requiredReturn <= 0) return 0
-
-    return Math.max(Math.ceil(Math.log1p(requiredReturn / 100) / stats.dailyLogSlope), 1)
-}
 const recoveryEstimateDays = computed<number | null>(() => {
     if (currentDrawdown.value >= 0) return 0
     return estimateRecoveryDays(0)
@@ -4221,14 +3962,9 @@ const recoveryEstimateHint = computed(() =>
         ? `使用最近 ${recoveryEstimateStats.value.sampleSize} 个交易记录，对对数净值做线性回归。当前日均趋势速度 ${recoveryTrendPaceLabel.value}，拟合度 R² 为 ${recoveryEstimateStats.value.rSquared.toFixed(2)}。仅当趋势向上时，按当前斜率测算回到前高所需时间；结果假设近期趋势延续，并非收益预测。`
         : '近 20 日有效净值样本不足，暂不估算修复时间'
 )
-const drawdownPercentile = computed(() => {
-    const drawdowns = performancePoints.value.map(item => Math.abs(Math.min(item.drawdown, 0)))
-    const current = Math.abs(Math.min(currentDrawdown.value, 0))
-
-    return drawdowns.length
-        ? (drawdowns.filter(value => value <= current).length / drawdowns.length) * 100
-        : 0
-})
+const drawdownPercentile = computed(() =>
+    calculateDrawdownPercentile(performancePoints.value, currentDrawdown.value)
+)
 const dataCompleteness = computed(() => {
     const actualCount = new Set(
         recentRecords.value.map(record => `${record.strategyId}|${record.date}`)
@@ -4237,13 +3973,8 @@ const dataCompleteness = computed(() => {
 
     return expectedCount ? Math.min((actualCount / expectedCount) * 100, 100) : 0
 })
-const requiredReturnToDrawdown = (targetDrawdown: number) => {
-    const currentNav = latestPerformancePoint.value?.nav || 0
-    const highNav = performancePoints.value.reduce((high, item) => Math.max(high, item.nav), 0)
-    const targetNav = highNav * (1 + targetDrawdown / 100)
-
-    return currentNav && targetNav > currentNav ? ((targetNav / currentNav) - 1) * 100 : 0
-}
+const requiredReturnToDrawdown = (targetDrawdown: number) =>
+    calculateRequiredReturnToDrawdown(performancePoints.value, targetDrawdown)
 
 const colorPalette = [
     '#4ecdc4',
@@ -4284,63 +4015,6 @@ const syncCashFlowEventsFromRecords = () => {
             note: record.note || '账本记录'
         }))
         .sort((a, b) => b.date.localeCompare(a.date))
-}
-const calculateRecordsReturn = (
-    records: LedgerRecord[],
-    startDate: string,
-    endDate = '9999-12-31'
-) => {
-    const orderedRows = records
-        .filter(item => item.date <= endDate)
-        .sort((a, b) => a.date.localeCompare(b.date))
-    const firstIndex = orderedRows.findIndex(item => item.date >= startDate)
-    if (firstIndex < 0) return 0
-
-    const rows = orderedRows.slice(firstIndex)
-    const first = rows[0]
-    const last = rows.at(-1)
-    const baseline = orderedRows[firstIndex - 1]
-
-    if (!first || !last) return 0
-    if (baseline?.nav) return ((last.nav / baseline.nav) - 1) * 100
-    if (first.id === last.id) return last.return
-    return first.nav ? ((last.nav / first.nav) - 1) * 100 : 0
-}
-const calculateRecordsProfit = (
-    records: LedgerRecord[],
-    startDate: string,
-    endDate: string,
-    openingAmount = 0
-) => {
-    const orderedRows = records
-        .filter(item => item.date <= endDate)
-        .sort((a, b) => a.date.localeCompare(b.date))
-    const rows = orderedRows.filter(item => item.date >= startDate)
-    const first = rows[0]
-    const last = rows.at(-1)
-    if (!first || !last) return 0
-
-    const previous = orderedRows.filter(item => item.date < startDate).at(-1)
-    const startAmount = resolveActualProfitBaseline(previous?.amount, openingAmount)
-    const cashFlow = rows.reduce((total, item) => total + Number(item.cashFlow || 0), 0)
-    return last.amount - startAmount - cashFlow
-}
-const calculateRecordsProfitBetween = (
-    records: LedgerRecord[],
-    startDate: string,
-    endDate: string
-) => {
-    const orderedRows = records
-        .filter(item => item.date <= endDate)
-        .sort((a, b) => a.date.localeCompare(b.date))
-    const baseline = orderedRows.filter(item => item.date <= startDate).at(-1)
-    const rows = orderedRows.filter(item => item.date > startDate)
-    const last = rows.at(-1)
-    if (!last) return 0
-
-    const startAmount = resolveActualProfitBaseline(baseline?.amount)
-    const cashFlow = rows.reduce((total, item) => total + Number(item.cashFlow || 0), 0)
-    return last.amount - startAmount - cashFlow
 }
 const performanceStrategySummaries = computed(() =>
     strategies.map(strategy => {
@@ -4820,6 +4494,7 @@ const loadLedgerBundle = async () => {
     ledgerError.value = ''
 
     try {
+        const hs300Promise = loadHs300Daily()
         const bundle = await getLedgerBundle()
         const completeRecords = await loadCompleteLedgerRecords(
             bundle.records,
@@ -4833,7 +4508,7 @@ const loadLedgerBundle = async () => {
             bundle.tradingCalendar
         )
         ledgerLoaded.value = true
-        if (performanceDates.value.length) benchmarkDaily.value = await loadHs300Daily()
+        if (performanceDates.value.length) benchmarkDaily.value = await hs300Promise
     } catch (error) {
         ledgerLoaded.value = true
         ledgerError.value =
@@ -5334,13 +5009,6 @@ const getReturnHeatmapStyle = (cell: ReturnHeatmapCell) => {
         borderColor: `rgb(${color} / ${borderAlpha})`
     }
 }
-const estimateDailyReturn = (strategy: { amount: number; previous: number; cashFlow: number }) =>
-    strategy.previous === 0
-        ? 0
-        : ((Number(strategy.amount || 0) - strategy.previous - Number(strategy.cashFlow || 0)) /
-              strategy.previous) *
-          100
-
 const getDailyEstimatedReturn = (strategy: StrategyDraft) => {
     const amount = dailyEntryAmounts[strategy.id]
     if (amount === '' || amount === undefined) return null
@@ -5395,6 +5063,7 @@ const captureLedgerPage = async () => {
         await nextTick()
         await waitForCaptureFrame()
 
+        const { default: html2canvas } = await import('html2canvas')
         const width = Math.ceil(target.scrollWidth)
         const height = Math.ceil(target.scrollHeight)
         const canvas = await html2canvas(target, {
@@ -5461,6 +5130,7 @@ const downloadReturnOverviewImage = async () => {
         await nextTick()
         await waitForCaptureFrame()
 
+        const { default: html2canvas } = await import('html2canvas')
         const canvas = await html2canvas(target, {
             backgroundColor: '#f6f7f4',
             logging: false,
@@ -5922,237 +5592,6 @@ const findImportHeaderKey = (value: WorksheetCell) => {
         aliases.some(alias => normalizeImportHeader(alias) === normalized)
     )?.[0]
 }
-const parseDelimitedRows = (text: string, delimiter: string) => {
-    const rows: WorksheetCell[][] = []
-    let row: WorksheetCell[] = []
-    let cell = ''
-    let quoted = false
-
-    for (let index = 0; index < text.length; index += 1) {
-        const char = text[index]
-        const next = text[index + 1]
-
-        if (char === '"') {
-            if (quoted && next === '"') {
-                cell += '"'
-                index += 1
-            } else quoted = !quoted
-            continue
-        }
-
-        if (!quoted && char === delimiter) {
-            row.push(cell.trim())
-            cell = ''
-            continue
-        }
-
-        if (!quoted && (char === '\n' || char === '\r')) {
-            if (char === '\r' && next === '\n') index += 1
-            row.push(cell.trim())
-            rows.push(row)
-            row = []
-            cell = ''
-            continue
-        }
-
-        cell += char
-    }
-
-    row.push(cell.trim())
-    if (row.some(item => String(item || '').trim())) rows.push(row)
-    return rows
-}
-const parseHtmlTableRows = (text: string) => {
-    const document = new DOMParser().parseFromString(text, 'text/html')
-    const table = document.querySelector('table')
-    if (!table) throw new Error('未在文件中找到表格')
-
-    return Array.from(table.querySelectorAll('tr')).map(row =>
-        Array.from(row.querySelectorAll('th,td')).map(cell => cell.textContent?.trim() || '')
-    )
-}
-const readUInt16 = (bytes: Uint8Array, offset: number) =>
-    bytes[offset] | (bytes[offset + 1] << 8)
-const readUInt32 = (bytes: Uint8Array, offset: number) =>
-    (bytes[offset] |
-        (bytes[offset + 1] << 8) |
-        (bytes[offset + 2] << 16) |
-        (bytes[offset + 3] << 24)) >>>
-    0
-const inflateRaw = async (bytes: Uint8Array) => {
-    const DecompressionStreamCtor = (globalThis as any).DecompressionStream
-    if (!DecompressionStreamCtor) {
-        throw new Error('当前浏览器暂不支持直接解析 XLSX，请先使用下载模板或 CSV 导入')
-    }
-
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStreamCtor('deflate-raw'))
-    return new Uint8Array(await new Response(stream).arrayBuffer())
-}
-const listZipEntries = async (bytes: Uint8Array) => {
-    const decoder = new TextDecoder()
-    const entries = new Map<string, Uint8Array>()
-    let endOffset = -1
-    const minOffset = Math.max(0, bytes.length - 66000)
-
-    for (let offset = bytes.length - 22; offset >= minOffset; offset -= 1) {
-        if (readUInt32(bytes, offset) === 0x06054b50) {
-            endOffset = offset
-            break
-        }
-    }
-
-    if (endOffset < 0) throw new Error('XLSX 文件结构不完整')
-
-    const totalEntries = readUInt16(bytes, endOffset + 10)
-    let centralOffset = readUInt32(bytes, endOffset + 16)
-
-    for (let index = 0; index < totalEntries; index += 1) {
-        if (readUInt32(bytes, centralOffset) !== 0x02014b50) break
-
-        const method = readUInt16(bytes, centralOffset + 10)
-        const compressedSize = readUInt32(bytes, centralOffset + 20)
-        const nameLength = readUInt16(bytes, centralOffset + 28)
-        const extraLength = readUInt16(bytes, centralOffset + 30)
-        const commentLength = readUInt16(bytes, centralOffset + 32)
-        const localOffset = readUInt32(bytes, centralOffset + 42)
-        const name = decoder.decode(bytes.slice(centralOffset + 46, centralOffset + 46 + nameLength))
-        const localNameLength = readUInt16(bytes, localOffset + 26)
-        const localExtraLength = readUInt16(bytes, localOffset + 28)
-        const dataStart = localOffset + 30 + localNameLength + localExtraLength
-        const compressedData = bytes.slice(dataStart, dataStart + compressedSize)
-        const data =
-            method === 0 ? compressedData : method === 8 ? await inflateRaw(compressedData) : null
-
-        if (data) entries.set(name, data)
-        centralOffset += 46 + nameLength + extraLength + commentLength
-    }
-
-    return entries
-}
-const xmlElements = (root: Document | Element, localName: string) =>
-    Array.from(root.getElementsByTagName('*')).filter(element => element.localName === localName)
-const parseXmlDocument = (xml: string) => {
-    const document = new DOMParser().parseFromString(xml, 'application/xml')
-    if (document.getElementsByTagName('parsererror').length) throw new Error('XLSX XML 解析失败')
-    return document
-}
-const normalizeXlsxPath = (target: string) => {
-    const parts = (target.startsWith('/') ? target.slice(1) : `xl/${target}`).split('/')
-    const stack: string[] = []
-
-    parts.forEach(part => {
-        if (!part || part === '.') return
-        if (part === '..') stack.pop()
-        else stack.push(part)
-    })
-
-    return stack.join('/')
-}
-const excelSerialToDate = (serial: number) => {
-    const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000)
-    const year = date.getUTCFullYear()
-    const month = String(date.getUTCMonth() + 1).padStart(2, '0')
-    const day = String(date.getUTCDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
-}
-const getXlsxDateStyleIndexes = (stylesXml = '') => {
-    if (!stylesXml) return new Set<number>()
-    const builtInDateNumFmts = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47])
-    const customDateNumFmts = new Set<number>()
-    const document = parseXmlDocument(stylesXml)
-
-    xmlElements(document, 'numFmt').forEach(element => {
-        const formatCode = element.getAttribute('formatCode') || ''
-        const id = Number(element.getAttribute('numFmtId'))
-        if (/[ymdhs]/i.test(formatCode) && Number.isFinite(id)) customDateNumFmts.add(id)
-    })
-
-    const cellXfs = xmlElements(document, 'cellXfs')[0]
-    const dateStyleIndexes = new Set<number>()
-    if (!cellXfs) return dateStyleIndexes
-
-    Array.from(cellXfs.children).forEach((element, index) => {
-        if (element.localName !== 'xf') return
-        const id = Number(element.getAttribute('numFmtId'))
-        if (builtInDateNumFmts.has(id) || customDateNumFmts.has(id)) dateStyleIndexes.add(index)
-    })
-
-    return dateStyleIndexes
-}
-const columnRefToIndex = (cellRef: string) =>
-    cellRef
-        .replace(/\d/g, '')
-        .split('')
-        .reduce((total, char) => total * 26 + char.toUpperCase().charCodeAt(0) - 64, 0) - 1
-const parseXlsxRows = async (bytes: Uint8Array) => {
-    const decoder = new TextDecoder()
-    const entries = await listZipEntries(bytes)
-    const textEntry = (path: string) => {
-        const entry = entries.get(path)
-        return entry ? decoder.decode(entry) : ''
-    }
-    const workbook = parseXmlDocument(textEntry('xl/workbook.xml'))
-    const rels = parseXmlDocument(textEntry('xl/_rels/workbook.xml.rels'))
-    const firstSheet = xmlElements(workbook, 'sheet')[0]
-    const relationId = firstSheet?.getAttribute('r:id')
-    const relation = xmlElements(rels, 'Relationship').find(item => item.getAttribute('Id') === relationId)
-    const sheetPath = relation?.getAttribute('Target')
-        ? normalizeXlsxPath(relation.getAttribute('Target') || '')
-        : 'xl/worksheets/sheet1.xml'
-    const sheetXml = textEntry(sheetPath)
-    if (!sheetXml) throw new Error('XLSX 中未找到首个工作表')
-
-    const sharedStringsXml = textEntry('xl/sharedStrings.xml')
-    const sharedStrings = sharedStringsXml
-        ? xmlElements(parseXmlDocument(sharedStringsXml), 'si').map(item =>
-              xmlElements(item, 't')
-                  .map(text => text.textContent || '')
-                  .join('')
-          )
-        : []
-    const dateStyleIndexes = getXlsxDateStyleIndexes(textEntry('xl/styles.xml'))
-    const sheet = parseXmlDocument(sheetXml)
-
-    return xmlElements(sheet, 'row').map(row => {
-        const cells: WorksheetCell[] = []
-        Array.from(row.children)
-            .filter(cell => cell.localName === 'c')
-            .forEach(cell => {
-                const columnIndex = cell.getAttribute('r')
-                    ? columnRefToIndex(cell.getAttribute('r') || '')
-                    : cells.length
-                const type = cell.getAttribute('t')
-                const style = Number(cell.getAttribute('s') || -1)
-                const valueText = xmlElements(cell, 'v')[0]?.textContent || ''
-                let value: WorksheetCell = valueText
-
-                if (type === 's') value = sharedStrings[Number(valueText)] || ''
-                else if (type === 'inlineStr') {
-                    value = xmlElements(cell, 't')
-                        .map(text => text.textContent || '')
-                        .join('')
-                } else if (type === 'b') value = valueText === '1'
-                else if (valueText && dateStyleIndexes.has(style)) value = excelSerialToDate(Number(valueText))
-                else if (valueText && !Number.isNaN(Number(valueText))) value = Number(valueText)
-
-                cells[columnIndex] = value
-            })
-        return cells
-    })
-}
-const parseWorkbookRows = async (file: File) => {
-    const lowerName = file.name.toLowerCase()
-    if (lowerName.endsWith('.csv')) return parseDelimitedRows(await file.text(), ',')
-    if (lowerName.endsWith('.tsv')) return parseDelimitedRows(await file.text(), '\t')
-
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    const headText = new TextDecoder('utf-8').decode(bytes.slice(0, 512)).replace(/^\uFEFF/, '')
-
-    if (headText.trimStart().startsWith('<')) return parseHtmlTableRows(await file.text())
-    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return parseXlsxRows(bytes)
-
-    throw new Error('暂不支持二进制 .xls，请使用下载的标准模板、.xlsx、CSV 或 TSV')
-}
 const isValidCalendarDate = (value: string) => {
     const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
     if (!match) return false
@@ -6248,216 +5687,6 @@ const buildImportPreviewRows = (rows: WorksheetCell[][]) => {
 
     return previewRows
 }
-const escapeXmlText = (value: string | number | boolean) =>
-    String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-const columnName = (index: number) => {
-    let name = ''
-    let current = index + 1
-    while (current > 0) {
-        const remainder = (current - 1) % 26
-        name = String.fromCharCode(65 + remainder) + name
-        current = Math.floor((current - 1) / 26)
-    }
-    return name
-}
-const xlsxCrcTable = (() => {
-    const table: number[] = []
-    for (let index = 0; index < 256; index += 1) {
-        let value = index
-        for (let bit = 0; bit < 8; bit += 1) {
-            value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-        }
-        table[index] = value >>> 0
-    }
-    return table
-})()
-const crc32 = (bytes: Uint8Array) => {
-    let crc = 0xffffffff
-    bytes.forEach(byte => {
-        crc = xlsxCrcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8)
-    })
-    return (crc ^ 0xffffffff) >>> 0
-}
-const writeUInt16 = (bytes: Uint8Array, offset: number, value: number) => {
-    bytes[offset] = value & 0xff
-    bytes[offset + 1] = (value >>> 8) & 0xff
-}
-const writeUInt32 = (bytes: Uint8Array, offset: number, value: number) => {
-    bytes[offset] = value & 0xff
-    bytes[offset + 1] = (value >>> 8) & 0xff
-    bytes[offset + 2] = (value >>> 16) & 0xff
-    bytes[offset + 3] = (value >>> 24) & 0xff
-}
-const concatBytes = (parts: Uint8Array[]) => {
-    const totalLength = parts.reduce((total, part) => total + part.length, 0)
-    const result = new Uint8Array(totalLength)
-    let offset = 0
-    parts.forEach(part => {
-        result.set(part, offset)
-        offset += part.length
-    })
-    return result
-}
-const encodeText = (text: string) => new TextEncoder().encode(text)
-const buildXlsxCell = (cell: WorksheetCell, rowIndex: number, columnIndex: number) => {
-    const ref = `${columnName(columnIndex)}${rowIndex + 1}`
-    if (typeof cell === 'number') {
-        return Number.isFinite(cell) ? `<c r="${ref}"><v>${cell}</v></c>` : `<c r="${ref}"/>`
-    }
-    if (typeof cell === 'boolean') return `<c r="${ref}" t="b"><v>${cell ? 1 : 0}</v></c>`
-    const text = escapeXmlText(cell ?? '')
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`
-}
-const buildXlsxSheetXml = (rows: WorksheetCell[][]) => {
-    const maxColumns = Math.max(...rows.map(row => row.length), 1)
-    const columnDefinitions = Array.from({ length: maxColumns }, (_, index) => {
-        const column = index + 1
-        return `<col min="${column}" max="${column}" width="${index === 4 ? 24 : 16}" customWidth="1"/>`
-    }).join('')
-    const rowXml = rows
-        .map((row, rowIndex) => {
-            const cells = row.map((cell, columnIndex) => buildXlsxCell(cell, rowIndex, columnIndex)).join('')
-            return `<row r="${rowIndex + 1}">${cells}</row>`
-        })
-        .join('')
-
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheetViews><sheetView workbookViewId="0"/></sheetViews>
-<sheetFormatPr defaultRowHeight="18"/>
-<cols>${columnDefinitions}</cols>
-<sheetData>${rowXml}</sheetData>
-</worksheet>`
-}
-const createZipBlob = (files: { name: string; content: string | Uint8Array }[], type: string) => {
-    const fileEntries = files.map(file => {
-        const nameBytes = encodeText(file.name)
-        const data = typeof file.content === 'string' ? encodeText(file.content) : file.content
-        return {
-            ...file,
-            nameBytes,
-            data,
-            crc: crc32(data),
-            offset: 0
-        }
-    })
-    const localParts: Uint8Array[] = []
-    let offset = 0
-
-    fileEntries.forEach(entry => {
-        entry.offset = offset
-        const header = new Uint8Array(30)
-        writeUInt32(header, 0, 0x04034b50)
-        writeUInt16(header, 4, 20)
-        writeUInt16(header, 6, 0)
-        writeUInt16(header, 8, 0)
-        writeUInt16(header, 10, 0)
-        writeUInt16(header, 12, 0)
-        writeUInt32(header, 14, entry.crc)
-        writeUInt32(header, 18, entry.data.length)
-        writeUInt32(header, 22, entry.data.length)
-        writeUInt16(header, 26, entry.nameBytes.length)
-        writeUInt16(header, 28, 0)
-        localParts.push(header, entry.nameBytes, entry.data)
-        offset += header.length + entry.nameBytes.length + entry.data.length
-    })
-
-    const centralDirectoryOffset = offset
-    const centralParts: Uint8Array[] = []
-    fileEntries.forEach(entry => {
-        const header = new Uint8Array(46)
-        writeUInt32(header, 0, 0x02014b50)
-        writeUInt16(header, 4, 20)
-        writeUInt16(header, 6, 20)
-        writeUInt16(header, 8, 0)
-        writeUInt16(header, 10, 0)
-        writeUInt16(header, 12, 0)
-        writeUInt16(header, 14, 0)
-        writeUInt32(header, 16, entry.crc)
-        writeUInt32(header, 20, entry.data.length)
-        writeUInt32(header, 24, entry.data.length)
-        writeUInt16(header, 28, entry.nameBytes.length)
-        writeUInt16(header, 30, 0)
-        writeUInt16(header, 32, 0)
-        writeUInt16(header, 34, 0)
-        writeUInt16(header, 36, 0)
-        writeUInt32(header, 38, 0)
-        writeUInt32(header, 42, entry.offset)
-        centralParts.push(header, entry.nameBytes)
-        offset += header.length + entry.nameBytes.length
-    })
-
-    const centralDirectorySize = offset - centralDirectoryOffset
-    const end = new Uint8Array(22)
-    writeUInt32(end, 0, 0x06054b50)
-    writeUInt16(end, 4, 0)
-    writeUInt16(end, 6, 0)
-    writeUInt16(end, 8, fileEntries.length)
-    writeUInt16(end, 10, fileEntries.length)
-    writeUInt32(end, 12, centralDirectorySize)
-    writeUInt32(end, 16, centralDirectoryOffset)
-    writeUInt16(end, 20, 0)
-
-    return new Blob([concatBytes([...localParts, ...centralParts, end])], { type })
-}
-const createXlsxBlob = (rows: WorksheetCell[][]) =>
-    createZipBlob(
-        [
-            {
-                name: '[Content_Types].xml',
-                content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-</Types>`
-            },
-            {
-                name: '_rels/.rels',
-                content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>`
-            },
-            {
-                name: 'xl/workbook.xml',
-                content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="投资账本" sheetId="1" r:id="rId1"/></sheets>
-</workbook>`
-            },
-            {
-                name: 'xl/_rels/workbook.xml.rels',
-                content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`
-            },
-            {
-                name: 'xl/styles.xml',
-                content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="1"><fill><patternFill patternType="none"/></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`
-            },
-            {
-                name: 'xl/worksheets/sheet1.xml',
-                content: buildXlsxSheetXml(rows)
-            }
-        ],
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    )
 const downloadImportTemplate = () => {
     const headers = ['记录日期', '策略名称', '期末金额', '当日现金流', '备注']
     const rows = [
@@ -11693,6 +10922,114 @@ label small {
         padding: 9px 10px;
         font-size: 11px;
         gap: 5px 10px;
+    }
+}
+
+.ledger-section-nav {
+    position: sticky;
+    top: 12px;
+    z-index: 30;
+    margin: 0 0 1.25rem;
+    padding: 6px;
+    border: 1px solid rgb(148 163 184 / 16%);
+    border-radius: 14px;
+    background: rgb(11 18 28 / 88%);
+    box-shadow: 0 12px 28px rgb(0 0 0 / 34%);
+    backdrop-filter: blur(16px);
+}
+
+.ledger-section-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.ledger-section-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ledger-section-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #94a3b8;
+    background: transparent;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.ledger-section-tab:hover {
+    color: #e2e8f0;
+    background: rgb(255 255 255 / 5%);
+}
+
+.ledger-section-tab:focus-visible {
+    outline: 2px solid rgb(78 205 196 / 80%);
+    outline-offset: 2px;
+}
+
+.ledger-section-tab.active {
+    color: #f8fafc;
+    border-color: rgb(78 205 196 / 40%);
+    background: linear-gradient(135deg, rgb(78 205 196 / 20%), rgb(56 189 248 / 12%));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.ledger-section-tab.is-all-tab {
+    margin-left: auto;
+    border-color: rgb(148 163 184 / 16%);
+}
+
+.ledger-section-tab.is-all-tab.active {
+    border-color: rgb(78 205 196 / 45%);
+}
+
+.ledger-tab-alert-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgb(245 158 11 / 75%);
+}
+
+.ledger-tab-count {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: #cbd5e1;
+    background: rgb(148 163 184 / 18%);
+}
+
+.ledger-section-tab.active .ledger-tab-count {
+    color: #99f6e4;
+    background: rgb(78 205 196 / 22%);
+}
+
+@media (max-width: 768px) {
+    .ledger-section-nav {
+        top: 8px;
+        margin-bottom: 1rem;
+        padding: 5px;
+        border-radius: 12px;
+    }
+
+    .ledger-section-tab {
+        padding: 7px 11px;
+        font-size: 0.84rem;
+    }
+
+    .ledger-section-tab.is-all-tab {
+        margin-left: 0;
     }
 }
 </style>

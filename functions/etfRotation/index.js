@@ -1,4 +1,5 @@
 const tcb = require('@cloudbase/node-sdk')
+const { createInternalToken, isTrustedTimerEvent } = require('./internalAuth')
 const app = tcb.init()
 const db = app.database()
 const symbols = ['sz159501','sz159513','sz159632','sz159659','sz159660','sz159696','sz159941','sh513100','sh513110','sh513300','sh513390','sh513870']
@@ -76,7 +77,7 @@ async function evaluate() {
         // 仅提交本次切换的事务负责通知，重复检查不会重新发送。
         let status = 'failed'
         try {
-            const response = await app.callFunction({ name: 'notification', data: { type: 'nasdaq_rotation', data: rotationEvent } })
+            const response = await app.callFunction({ name: 'notification', data: { type: 'nasdaq_rotation', data: rotationEvent, _internalToken: await createInternalToken(db) } })
             const result = response.result
             const failed = result?.success !== true || !Array.isArray(result.results) || result.results.some(item => item.status !== 'success')
             status = failed ? 'failed' : 'completed'
@@ -95,7 +96,7 @@ async function evaluate() {
 
 exports.main = async (event = {}) => {
     try {
-        const timer = event.Type === 'Timer'
+        const timer = isTrustedTimerEvent(app, event, ['nasdaqRotationMinute'])
         if (!timer) {
             const { uid } = app.auth().getUserInfo()
             if (!uid) return { success: false, code: 401, message: '请先登录' }

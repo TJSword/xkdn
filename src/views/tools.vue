@@ -164,20 +164,20 @@
 
           <div class="calculator-inputs">
             <div class="input-group">
-              <label>当前总资产 (元):</label>
-              <input type="number" v-model.number="fireInputs.totalAssets" min="0">
+              <label for="fire-total-assets">当前总资产 (元):</label>
+              <input id="fire-total-assets" type="number" v-model.number="fireInputs.totalAssets" min="0">
             </div>
             <div class="input-group">
-              <label>预期年化收益率 (%):</label>
-              <input type="number" v-model.number="fireInputs.returnRate" placeholder="如: 4">
+              <label for="fire-return-rate">预期年化收益率 (%):</label>
+              <input id="fire-return-rate" type="number" v-model.number="fireInputs.returnRate" placeholder="如: 4">
             </div>
             <div class="input-group">
-              <label>首年年度支出 (元):</label>
-              <input type="number" v-model.number="fireInputs.annualExpense" min="0">
+              <label for="fire-annual-expense">首年年度支出 (元):</label>
+              <input id="fire-annual-expense" type="number" v-model.number="fireInputs.annualExpense" min="0">
             </div>
             <div class="input-group">
-              <label>预估通货膨胀率 (%):</label>
-              <input type="number" v-model.number="fireInputs.inflationRate" placeholder="近10年的平均通胀率为:1.44">
+              <label for="fire-inflation-rate">预估通货膨胀率 (%):</label>
+              <input id="fire-inflation-rate" type="number" v-model.number="fireInputs.inflationRate" placeholder="近10年的平均通胀率为:1.44">
             </div>
           </div>
 
@@ -723,12 +723,6 @@
       }
   }
 
-  /* 定义页面主题色 */
-  :root {
-      --theme-color: #8a2be2;
-
-      /* 蓝紫色 */
-  }
 
   .page-wrapper {
       padding: 3rem 1rem;
@@ -763,7 +757,7 @@
   }
 
   .back-button:hover {
-      color: #8a2be2;
+      color: #c084fc;
   }
 
   .main-title {
@@ -778,7 +772,7 @@
 
   .title-icon {
       font-size: 2.8rem;
-      color: #8a2be2;
+      color: #c084fc;
       text-shadow: 0 0 15px #8a2be2;
   }
 
@@ -1122,12 +1116,12 @@
   }
 
   .buy-action {
-      color: #dc3545;
+      color: #f87171;
       font-weight: bold;
   }
 
   .sell-action {
-      color: #28a745;
+      color: #34d399;
       font-weight: bold;
   }
 
@@ -1176,7 +1170,7 @@
   }
 
   .positive-deviation {
-      color: #dc3545;
+      color: #f87171;
   }
 
   .negative-deviation {
@@ -1190,10 +1184,11 @@
   }
 
   /* 待开发卡片样式 */
-  .coming-soon {
+  .content-card.coming-soon {
       position: relative;
       overflow: hidden;
-      opacity: 0.6;
+      animation: none;
+      opacity: 0.68;
       cursor: not-allowed;
   }
 

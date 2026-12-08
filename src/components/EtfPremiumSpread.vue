@@ -64,8 +64,8 @@ const chartOption = computed(() => ({
     xAxis: { type: 'category', boundaryGap: false, data: tradingMinutes, axisLabel: { color: '#8392a5', interval: (_index: number, time: string) => ['09:30', '10:30', '11:30', '13:30', '14:30', '15:00'].includes(time), showMinLabel: true, showMaxLabel: true } },
     yAxis: { type: 'value', name: '百分点', scale: true, nameTextStyle: { color: '#8392a5' }, axisLabel: { color: '#8392a5' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } } },
     series: [
-        { name: `${firstCode.value} − ${secondCode.value} 参考差`, type: 'line', showSymbol: points.value.filter(point => point.value !== null).length === 1, symbolSize: 7, connectNulls: false, lineStyle: { width: 2, color: '#fb923c' }, itemStyle: { color: '#fb923c' }, data: points.value.map(point => point.value) },
-        { name: '前段补线（非真实数据）', type: 'line', showSymbol: false, connectNulls: false, lineStyle: { width: 2, type: 'dashed', color: '#fb923c', opacity: 0.6 }, itemStyle: { color: '#fb923c' }, data: leadingLine.value }
+        { name: `${firstCode.value} − ${secondCode.value} 参考差`, type: 'line', showSymbol: points.value.filter(point => point.value !== null).length === 1, symbolSize: 7, connectNulls: false, lineStyle: { width: 2, color: '#60a5fa' }, itemStyle: { color: '#60a5fa' }, data: points.value.map(point => point.value) },
+        { name: '前段补线（非真实数据）', type: 'line', showSymbol: false, connectNulls: false, lineStyle: { width: 2, type: 'dashed', color: '#60a5fa', opacity: 0.6 }, itemStyle: { color: '#60a5fa' }, data: leadingLine.value }
     ]
 }))
 
@@ -129,10 +129,10 @@ onUnmounted(() => {
 label { display: flex; flex-direction: column; gap: .5rem; color: #b0c4de; font-size: .85rem; }
 select { max-width: 100%; padding: .7rem; color: #d6e0ef; background: #202839; border: 1px solid #536077; border-radius: 6px; font: inherit; }
 select { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b0c4de' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
-select:focus-visible { outline: 2px solid #fb923c; outline-offset: 3px; }
+select:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .minus { margin-top: 1.4rem; color: #8392a5; }
 .spread-value { margin-left: auto; display: flex; flex-direction: column; gap: .5rem; }
-.spread-value strong { color: #fb923c; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.spread-value strong { color: #60a5fa; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .spread-chart { height: 300px; width: 100%; }
 .spread-empty { display: grid; place-items: center; min-height: 240px; color: #8392a5; }
 .spread-error { color: #ffb74d; font-size: .85rem; }

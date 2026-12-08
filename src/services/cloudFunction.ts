@@ -71,22 +71,26 @@ export function isAuthExpiredError(error: any): boolean {
 }
 
 export function throwIfAuthExpired(error: any): void {
+    if (error instanceof AuthExpiredError) {
+        throw error
+    }
+
     const payloads = [error, error?.response?.data, error?.result]
     if (payloads.some(hasSdkCredentialError)) {
         void handleAuthExpired(error?.message).catch(() => undefined)
-        throw error instanceof AuthExpiredError
-            ? error
-            : new AuthExpiredError(error?.message)
+        throw new AuthExpiredError(error?.message)
     }
 
     if (
         payloads.some(payload => hasAuthExpiredCode(payload) || isUnauthorizedCandidate(payload))
     ) {
-        void verifyAuthSession().then(loginState => {
-            if (!loginState) {
-                void handleAuthExpired(error?.message).catch(() => undefined)
-            }
-        })
+        void verifyAuthSession()
+            .then(loginState => {
+                if (!loginState) {
+                    void handleAuthExpired(error?.message).catch(() => undefined)
+                }
+            })
+            .catch(() => undefined)
     }
 }
 

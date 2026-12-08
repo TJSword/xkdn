@@ -247,7 +247,7 @@
 
   .range-modal-backdrop {
       position: fixed;
-      z-index: 60;
+      z-index: 2200;
       display: grid;
       padding: 1rem;
       background: rgb(0 0 0 / 62%);

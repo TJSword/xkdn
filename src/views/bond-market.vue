@@ -1161,14 +1161,19 @@
       return Number(parts.hour) === 15 && Number(parts.minute) === 10
   }
 
+  let isBondMarketUnmounted = false
+
   function scheduleRealtimeRefresh() {
+      if (isBondMarketUnmounted) return
       const now = new Date()
       const next = new Date(now)
       next.setSeconds(30, 0)
       next.setMinutes(now.getMinutes() + 1)
       realtimeRefreshTimer = window.setTimeout(async () => {
+          realtimeRefreshTimer = undefined
+          if (isBondMarketUnmounted) return
           if (isScheduledRealtimeRefresh()) await loadBondMarketData(false, shouldLoadHistory())
-          scheduleRealtimeRefresh()
+          if (!isBondMarketUnmounted) scheduleRealtimeRefresh()
       }, Math.max(1000, next.getTime() - now.getTime()))
   }
 
@@ -1200,7 +1205,11 @@
       scheduleRealtimeRefresh()
   })
   onBeforeUnmount(() => {
-      if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer)
+      isBondMarketUnmounted = true
+      if (realtimeRefreshTimer !== undefined) {
+          window.clearTimeout(realtimeRefreshTimer)
+          realtimeRefreshTimer = undefined
+      }
   })
 </script>
 

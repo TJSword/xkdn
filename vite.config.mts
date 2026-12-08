@@ -9,7 +9,6 @@ import path from 'path'
 import { fileURLToPath } from 'node:url'
 import { ConfigEnv, UserConfig, defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import vueJsx from '@vitejs/plugin-vue-jsx'
 import eslintPlugin from 'vite-plugin-eslint'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -40,9 +39,6 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
     plugins: [
       vue(),
 
-      // vite可以使用jsx/tsx语法
-      vueJsx(),
-
       // 自动导入ElementPlus组件、Vue相关API
       AutoImport({
         imports: ['vue', 'vue-router'],
@@ -67,10 +63,7 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
       ElementPlus({}),
 
       // EsLint报错信息显示在浏览器界面上
-      eslintPlugin(),
-
-      // 创建script标签引入app.config.js环境变量
-      // createScriptTag(command, ENV.VITE_PUBLIC_PATH)
+      eslintPlugin()
     ],
     build: {
       // 取消计算文件大小,加快打包速度
@@ -79,6 +72,14 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
       // 静态资源文件分类打包
       rollupOptions: {
         output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (id.includes('@cloudbase/')) return 'cloudbase-sdk'
+            if (id.includes('element-plus') || id.includes('@element-plus')) return 'element-plus'
+            if (id.includes('vue-router') || id.includes('pinia') || /[\\/]vue[\\/]/.test(id) || id.includes('@vue/')) {
+              return 'vue-vendor'
+            }
+          },
           chunkFileNames: 'assets/js/[name]-[hash].js',
           entryFileNames: 'assets/js/[name]-[hash].js',
           assetFileNames: 'assets/[ext]/[name]-[hash].[ext]'

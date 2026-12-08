@@ -50,8 +50,14 @@
         <div v-if="canViewPremiumContent" class="content-card">
           <div class="holdings-card-header">
             <h2 class="card-title">最新持仓与调仓建议</h2>
-            <div class="strategy-updated-at">
-              <span class="status-dot"></span>更新时间：{{ formattedDate }}
+            <div class="holdings-actions">
+              <StrategyUpdateBadge accent="#f0e68c">更新时间：{{ formattedDate }}</StrategyUpdateBadge>
+              <button v-if="isAdmin" type="button" class="ranking-icon-button" title="查看实时微盘排名前20名"
+                aria-label="查看实时微盘排名前20名" @click="openRanking">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M3 20h18" />
+                </svg>
+              </button>
             </div>
           </div>
           <div class="holdings-note">
@@ -471,6 +477,51 @@
     </div>
   </div>
 
+  <el-dialog v-if="isAdmin" v-model="rankingVisible" class="micro-ranking-dialog" title="实时微盘排名 · 前20名"
+    width="min(960px, 94vw)" align-center append-to-body>
+    <div class="ranking-toolbar">
+      <span>
+        {{ rankingPreview ? '查询时间：' + new Date(rankingPreview.refreshedAt).toLocaleString('zh-CN', { hour12: false }) : '尚未获取排名' }}
+        · 持仓截至 {{ rankingPreview?.holdingsDate || '暂无正式快照' }}
+      </span>
+      <div>
+        <el-button :disabled="rankingLoading || comparisonStocks.length < 2" @click="openComparison">分时对比</el-button>
+        <el-button :loading="rankingLoading" @click="loadRanking">刷新排名</el-button>
+      </div>
+    </div>
+    <p v-if="rankingError" role="alert" class="text-red">{{ rankingError }}{{ rankingPreview ? '，当前保留上次查询结果。' : '' }}</p>
+    <p v-else-if="rankingPreview?.comparisonWarning" class="ranking-note">{{ rankingPreview.comparisonWarning }}</p>
+    <div v-if="rankingPreview?.rows.length" v-loading="rankingLoading" class="table-wrapper">
+      <table class="data-table portfolio-table ranking-table">
+        <thead>
+          <tr><th>排名</th><th>代码</th><th>名称</th><th>最新价</th><th>总市值（亿元）</th><th>行业</th><th>当前状态</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rankingPreview.rows" :key="row.code" :class="{ 'portfolio-ranking-row': row.isHolding }">
+            <td>{{ row.rank }}</td>
+            <td class="code-font">{{ row.code }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.price.toFixed(2) }}</td>
+            <td>{{ formatMarketCap(row.mktCap) }}</td>
+            <td>{{ row.industry || '--' }}</td>
+            <td>
+              <span class="ranking-status-badge" :class="{ 'ranking-holding-badge': row.isHolding }">{{ row.isHolding ? '持仓中' : '候选' }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else-if="rankingLoading" role="status">正在加载排名…</p>
+    <p v-else-if="!rankingError">暂无可用排名。</p>
+    <p v-if="rankingOutsideHoldings.length" class="ranking-note">
+      未进入当前前20名的持仓：{{ rankingOutsideHoldings.map(row => row.name + ' ' + row.code).join('、') }}
+    </p>
+  </el-dialog>
+  <el-dialog v-if="isAdmin" v-model="comparisonVisible" class="micro-ranking-dialog" title="换仓分时对比"
+    width="min(1100px, 94vw)" align-center append-to-body destroy-on-close>
+    <RightsIntradayComparison v-if="comparisonVisible && rankingPreview" :stocks="comparisonStocks"
+      :initial-pairs="rankingPreview.comparisonPairs" />
+  </el-dialog>
   <MonthlyReturnCalendarModal
     :calendar="selectedMonthlyCalendar"
     :has-previous="!!previousCalendarMonth"
@@ -482,17 +533,21 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
+  import { computed, ref, shallowRef, onMounted, onUnmounted, nextTick, watch } from 'vue'
   import { useRouter } from 'vue-router'
-  import * as echarts from 'echarts'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import { useUserStore } from '@/store/user'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
+  import RightsIntradayComparison from '@/components/RightsIntradayComparison.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   const router = useRouter()
   const userStore = useUserStore()
-  const canViewPremiumContent = computed(() => userStore.isVip || userStore.userInfo?.admin === true)
+  const isAdmin = computed(() => userStore.userInfo?.admin === true)
+  const canViewPremiumContent = computed(() => userStore.isVip || isAdmin.value)
   // 引入云开发 SDK (请确保路径与您项目一致，通常是 @/lib/cloudbase 或类似的)
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
@@ -506,7 +561,7 @@
       formatBacktestPeriod,
       prepareStrategySeries
   } from '@/utils/strategyMetrics'
-  import type { MonthlySummary, StrategyStats } from '@/utils/strategyMetrics'
+  import type { DrawdownEvent, MonthlySummary, StrategyStats } from '@/utils/strategyMetrics'
   import { calculateMicroCapAllocation } from '@/utils/microCapAllocation'
   const showMessage: any = inject('showMessage')
   const hasCalculated = ref(false) // 新增开关
@@ -542,17 +597,21 @@
   })
 
   // 1. [新增] 定义全市场股票映射
-  const allStockMap = ref<Record<string, string>>({})
+  const allStockMap = shallowRef<Record<string, string>>({})
 
   // 2. [新增] 获取映射关系的函数
   const fetchStockMap = async () => {
       if (!canViewPremiumContent.value) return
+      const cached = (window as any).__xkdnStockMapCache as Record<string, string> | undefined
+      if (cached) {
+          allStockMap.value = cached
+          return
+      }
 
       try {
-          // 假设文件放在 public/static/stock_map.json
-          // 注意：根据你的部署环境，路径可能是 './static/...' 或 '/static/...'
           const res = await axios.get('./static/stock_map.json')
           if (res.data) {
+              ;(window as any).__xkdnStockMapCache = res.data
               allStockMap.value = res.data
           }
       } catch (err) {
@@ -821,6 +880,60 @@
   const portfolioView = ref<'holdings' | 'ranking'>('holdings')
   const portfolioCodes = computed(() => new Set(latestPortfolio.value.map((item: any) => item.code)))
   const portfolioByCode = computed(() => new Map(latestPortfolio.value.map((item: any) => [item.code, item])))
+  type RankingStock = { code: string; name: string }
+  type RankingPreview = {
+      rows: (RankingStock & { rank: number; price: number; mktCap: number; industry: string; isHolding: boolean })[]
+      holdings: RankingStock[]
+      holdingsDate: string
+      refreshedAt: string
+      comparisonPairs: { sell: string; buy: string }[]
+      comparisonWarning: string
+  }
+  const rankingVisible = ref(false)
+  const comparisonVisible = ref(false)
+  const rankingLoading = ref(false)
+  const rankingError = ref('')
+  const rankingPreview = ref<RankingPreview | null>(null)
+  const rankingOutsideHoldings = computed(() =>
+      rankingPreview.value?.holdings.filter(holding => !rankingPreview.value?.rows.some(row => row.code === holding.code)) || []
+  )
+  const comparisonStocks = computed(() => [
+      ...(rankingPreview.value?.rows || []),
+      ...rankingOutsideHoldings.value
+  ].map(row => ({ stockCode: row.code, stockName: row.name })))
+
+  function openRanking() {
+      rankingVisible.value = true
+      void loadRanking()
+  }
+
+  async function loadRanking() {
+      if (!isAdmin.value || rankingLoading.value) return
+      rankingLoading.value = true
+      rankingError.value = ''
+      try {
+          const response = await callCloudFunction({
+              name: 'strategyTaskGateway',
+              data: { action: 'previewMicroCapRanking' },
+              parse: true
+          })
+          if (!response.result?.success) throw new Error(response.result?.message || '排名查询失败')
+          rankingPreview.value = response.result.data
+      } catch (error) {
+          throwIfAuthExpired(error)
+          rankingError.value = error instanceof Error ? error.message : '排名查询失败'
+      } finally {
+          rankingLoading.value = false
+      }
+  }
+
+  async function openComparison() {
+      await loadRanking()
+      if (rankingVisible.value && isAdmin.value && !rankingError.value && comparisonStocks.value.length >= 2) {
+          comparisonVisible.value = true
+      }
+  }
+
   const sellList: any = ref([]) // 建议卖出
   const buyList: any = ref([]) // 建议买入
   const strategyRebalance = ref<{
@@ -1178,7 +1291,7 @@
 
       const initialStrategyDisplayData = getChartDisplayData(rebaseSeries(chartStrategyValues.value, 0))
       const initialBenchmarkDisplayData = getChartDisplayData(rebaseSeries(chartBenchmarkValues.value, 0))
-      myChart = echarts.init(chartContainer.value)
+      myChart = echarts.init(chartContainer.value, XKDN_ECHARTS_THEME_NAME)
 
       const option = {
           backgroundColor: 'transparent',
@@ -1490,7 +1603,7 @@
       { range: '40%~50%', count: 0 },
       { range: '>50%', count: 1 }
   ])
-  const topDrawdowns = ref([
+  const topDrawdowns = ref<DrawdownEvent[]>([
       {
           startDate: '2015-06-12',
           troughDate: '2015-07-08',
@@ -1687,7 +1800,14 @@
       myChart?.setOption({ grid: getChartGridOption() })
   }
 
+  let isMicroCapUnmounted = false
+
   onMounted(async () => {
+      isMicroCapUnmounted = false
+      document.addEventListener('visibilitychange', refreshStrategyDataOnReturn)
+      window.addEventListener('focus', refreshStrategyDataOnReturn)
+      window.addEventListener('resize', handleResize)
+
       const chartDataPromise = Promise.all([getlocalData(), loadHs300Daily()])
       const loadingTasks: Promise<any>[] = [fetchRealtimeStatus()]
       if (canViewPremiumContent.value) {
@@ -1695,26 +1815,27 @@
       }
 
       const [[chartData, benchmark]] = await Promise.all([chartDataPromise, ...loadingTasks])
+      if (isMicroCapUnmounted) return
       isLoading.value = false
       if (chartData) {
           try {
               await nextTick()
+              if (isMicroCapUnmounted) return
               applyStrategyData(chartData, benchmark)
           } catch (error) {
               console.error('微盘股策略数据处理失败:', error)
               showMessage?.(error instanceof Error ? error.message : '微盘股策略数据处理失败', 'error')
           }
       }
-
-      document.addEventListener('visibilitychange', refreshStrategyDataOnReturn)
-      window.addEventListener('focus', refreshStrategyDataOnReturn)
-      window.addEventListener('resize', handleResize)
   })
 
   onUnmounted(() => {
+      isMicroCapUnmounted = true
       document.removeEventListener('visibilitychange', refreshStrategyDataOnReturn)
       window.removeEventListener('focus', refreshStrategyDataOnReturn)
       window.removeEventListener('resize', handleResize)
+      myChart?.dispose()
+      myChart = null
   })
 
   // [新增] 控制确认弹窗显示
@@ -1770,7 +1891,7 @@
                                                                                                                                                                                                                                             ========================================= */
   :global(body),
   :global(html) {
-      overflow-x: hidden;
+      overflow-x: clip;
       padding: 0;
       margin: 0;
   }
@@ -1915,7 +2036,7 @@
   }
 
   .risk-warning-card .card-title {
-      color: #e24141;
+      color: #f87171;
       border-left-color: #dc3545;
   }
 
@@ -1934,24 +2055,80 @@
       margin-bottom: 0;
   }
 
-  .strategy-updated-at {
-      padding: 0.28rem 0.65rem;
-      font-size: 0.78rem;
-      white-space: nowrap;
-      color: #f4dda0;
-      background: rgb(240 230 140 / 8%);
-      border: 1px solid rgb(240 230 140 / 24%);
-      border-radius: 999px;
+  .holdings-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
   }
 
-  .status-dot {
-      display: inline-block;
-      margin-right: 0.4rem;
-      width: 6px;
-      height: 6px;
-      background: #f0e68c;
-      border-radius: 50%;
-      box-shadow: 0 0 6px #f0e68c;
+  .ranking-icon-button {
+      display: grid;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      color: #b0c4de;
+      background: rgb(0 0 0 / 16%);
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: 4px;
+      cursor: pointer;
+      place-items: center;
+  }
+
+  .ranking-icon-button:hover {
+      color: #f4dda0;
+      border-color: rgb(240 230 140 / 42%);
+  }
+
+  :global(.el-dialog.micro-ranking-dialog) {
+      --el-dialog-bg-color: #1b2233;
+      --el-text-color-primary: #eef2f8;
+      --el-text-color-regular: #b0c4de;
+      --el-border-color: rgb(255 255 255 / 10%);
+      --el-fill-color-blank: #1b2233;
+      --el-mask-color: rgb(27 34 51 / 85%);
+
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      padding: 0;
+      background: linear-gradient(125deg, #20252c, #20233c);
+      border: 1px solid rgb(176 196 222 / 30%);
+      border-radius: 12px;
+  }
+
+  :global(.micro-ranking-dialog .el-dialog__header) {
+      padding: 1.5rem 2rem 0;
+  }
+
+  :global(.micro-ranking-dialog .el-dialog__title) {
+      display: block;
+      padding-left: 1rem;
+      border-left: 4px solid #f0e68c;
+      font-size: 1.2rem;
+      font-weight: 700;
+  }
+
+  :global(.micro-ranking-dialog .el-dialog__body) {
+      padding: 1.5rem 2rem;
+  }
+
+  @media (max-width: 640px) {
+      :global(.micro-ranking-dialog .el-dialog__header) {
+          padding: 1.25rem 1rem 0;
+      }
+
+      :global(.micro-ranking-dialog .el-dialog__body) {
+          padding: 1.25rem 1rem;
+      }
+  }
+
+  .ranking-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
   }
 
   .holdings-note {
@@ -2134,6 +2311,25 @@
       background: rgb(240 230 140 / 14%);
   }
 
+  .ranking-status-badge {
+      display: inline-block;
+      box-sizing: content-box;
+      width: 3em;
+      padding: 2px 8px;
+      border: 1px solid rgb(176 196 222 / 24%);
+      border-radius: 12px;
+      color: #b0c4de;
+      background: rgb(176 196 222 / 8%);
+      font-size: 0.75rem;
+      text-align: center;
+  }
+
+  .ranking-holding-badge {
+      border-color: rgb(212 175 55 / 30%);
+      color: #f4dda0;
+      background: rgb(212 175 55 / 12%);
+  }
+
   .rank-zone-badge {
       display: inline-block;
       padding: 0.18rem 0.48rem;
@@ -2169,6 +2365,8 @@
           align-items: flex-start;
           flex-direction: column;
       }
+
+      .holdings-actions { align-self: flex-end; }
 
       .rank-rule-strip {
           grid-template-columns: 1fr;
@@ -2636,7 +2834,7 @@
       .page-wrapper {
           overflow-x: hidden;
           padding: 2rem 1rem;
-          width: 100vw; /* 强制视口宽度 */
+          width: 100%; /* 强制视口宽度 */
           box-sizing: border-box;
       }
 
@@ -3335,34 +3533,34 @@
       font-weight: bold;
   }
 
-  /* --- 1. 全新买入 (New Buy) - 4字，视觉最强 --- */
+  /* --- 1. 全新买入 (New Buy) - A股红买 --- */
   .action-badge.new-buy {
-      background-color: rgb(0 196 151 / 60%); /* 亮绿实心 */
-      border: 1px solid rgb(0 196 151 / 40%);
-      box-shadow: 0 2px 6px rgb(0 196 151 / 40%); /* 发光投影 */
-      font-weight: 800; /* 特别加粗 */
+      background-color: rgb(248 113 113 / 58%);
+      border: 1px solid rgb(248 113 113 / 50%);
+      box-shadow: 0 2px 6px rgb(248 113 113 / 32%);
+      font-weight: 800;
   }
 
-  /* --- 2. 增持 (Add Buy) - 2字，视觉稍弱 --- */
+  /* --- 2. 增持 (Add Buy) - A股红买 --- */
   .action-badge.add-buy {
-      color: #00c497;
+      color: #f87171;
       background-color: transparent;
-      border: 1px solid rgb(0 196 151 / 60%);
+      border: 1px solid rgb(248 113 113 / 62%);
   }
 
-  /* --- 3. 全部卖出 (Clear Sell) - 4字，视觉最强 --- */
+  /* --- 3. 全部卖出 (Clear Sell) - A股绿卖 --- */
   .action-badge.clear-sell {
-      background-color: rgb(255 87 34 / 60%); /* 亮红实心 */
-      border: 1px solid rgb(255 87 34 / 40%);
-      box-shadow: 0 2px 6px rgb(255 87 34 / 40%); /* 发光投影 */
-      font-weight: 800; /* 特别加粗 */
+      background-color: rgb(52 211 153 / 52%);
+      border: 1px solid rgb(52 211 153 / 48%);
+      box-shadow: 0 2px 6px rgb(52 211 153 / 28%);
+      font-weight: 800;
   }
 
-  /* --- 4. 减持 (Cut Sell) - 2字，视觉稍弱 --- */
+  /* --- 4. 减持 (Cut Sell) - A股绿卖 --- */
   .action-badge.cut-sell {
-      color: #ff5722;
+      color: #34d399;
       background-color: transparent;
-      border: 1px solid rgb(255 87 34 / 60%);
+      border: 1px solid rgb(52 211 153 / 62%);
   }
 
   /* 移动端微调：防止4个字把布局挤坏 */
@@ -3379,4 +3577,9 @@
   .chart-scale-button:focus-visible { outline: 2px solid rgb(240 230 140 / 65%); outline-offset: 1px; }
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   @media (max-width: 768px) { .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
+  @media (max-width: 480px) {
+      .modal-content {
+          width: 100%;
+      }
+  }
 </style>

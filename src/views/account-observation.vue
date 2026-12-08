@@ -319,7 +319,7 @@
       }
   }
 
-  let refreshTimer: ReturnType<typeof window.setInterval> | undefined
+  let refreshTimer: number | undefined
 
   onMounted(() => {
       loadObservation()

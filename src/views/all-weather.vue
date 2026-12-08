@@ -509,85 +509,26 @@
         </div>
       </div>
 
-      <Transition name="modal-fade">
-        <div v-if="selectedMonthlyCalendar" class="modal-backdrop monthly-calendar-backdrop" @click="closeMonthlyCalendar">
-          <div class="modal-content monthly-calendar-modal" @click.stop>
-            <div class="monthly-calendar-header">
-              <div>
-                <span>月度下钻</span>
-                <h3>{{ selectedMonthlyCalendar.title }}</h3>
-              </div>
-              <button class="modal-close-button" type="button" aria-label="关闭" @click="closeMonthlyCalendar">×</button>
-            </div>
-
-            <div class="monthly-calendar-controls">
-              <button type="button" :disabled="!previousCalendarMonth" @click="goToAdjacentCalendarMonth(-1)">
-                上一月
-              </button>
-              <button type="button" :disabled="!nextCalendarMonth" @click="goToAdjacentCalendarMonth(1)">
-                下一月
-              </button>
-            </div>
-
-            <div class="monthly-calendar-summary">
-              <div>
-                <span>本月收益</span>
-                <strong :class="getCalendarTone(selectedMonthlyCalendar.monthReturn)">
-                  {{ selectedMonthlyCalendar.monthReturnLabel }}
-                </strong>
-              </div>
-              <div>
-                <span>上涨 / 下跌</span>
-                <strong>{{ selectedMonthlyCalendar.upDays }} / {{ selectedMonthlyCalendar.downDays }}</strong>
-              </div>
-              <div>
-                <span>最好一天</span>
-                <strong :class="getCalendarTone(selectedMonthlyCalendar.bestDay?.returnValue)">
-                  {{ selectedMonthlyCalendar.bestDay?.returnLabel || '--' }}
-                </strong>
-              </div>
-              <div>
-                <span>最差一天</span>
-                <strong :class="getCalendarTone(selectedMonthlyCalendar.worstDay?.returnValue)">
-                  {{ selectedMonthlyCalendar.worstDay?.returnLabel || '--' }}
-                </strong>
-              </div>
-            </div>
-
-            <div class="monthly-calendar-weekdays">
-              <span v-for="day in calendarWeekdays" :key="day">{{ day }}</span>
-            </div>
-            <div class="monthly-calendar-grid">
-              <div
-                v-for="cell in selectedMonthlyCalendar.cells"
-                :key="cell.key"
-                class="monthly-calendar-cell"
-                :class="{
-                  empty: cell.isEmpty,
-                  trading: cell.isTradingDay,
-                  positive: (cell.returnValue ?? 0) > 0,
-                  negative: (cell.returnValue ?? 0) < 0
-                }"
-                :style="getDailyCalendarCellStyle(cell.returnValue)"
-                :title="cell.tooltip"
-              >
-                <span>{{ cell.day }}</span>
-                <strong>{{ cell.returnLabel }}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Transition>
-
+      <MonthlyReturnCalendarModal
+        :calendar="selectedMonthlyCalendar"
+        :has-previous="!!previousCalendarMonth"
+        :has-next="!!nextCalendarMonth"
+        accent="#00aaff"
+        @close="closeMonthlyCalendar"
+        @navigate="goToAdjacentCalendarMonth"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
-  import * as echarts from 'echarts'
+  import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
+  import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
   import {
@@ -603,36 +544,6 @@
 
   const showMessage: any = inject('showMessage')
 
-  interface MonthlyCalendarCell {
-      key: string
-      day: string
-      date: string
-      returnValue: number | null
-      returnLabel: string
-      valueLabel: string
-      tooltip: string
-      isTradingDay: boolean
-      isEmpty: boolean
-  }
-
-  interface MonthlyCalendarDetail {
-      year: number
-      month: number
-      title: string
-      monthReturn: number
-      monthReturnLabel: string
-      upDays: number
-      downDays: number
-      bestDay: MonthlyCalendarCell | null
-      worstDay: MonthlyCalendarCell | null
-      cells: MonthlyCalendarCell[]
-  }
-
-  interface SelectableCalendarMonth {
-      year: number
-      month: number
-      value: string
-  }
   // 1. 新增：加载状态，提升用户体验
   const isLoading = ref(true)
   const loadError = ref('')
@@ -663,236 +574,6 @@
   const backtestPeriodText = ref('回测周期: --')
   // --- 2. 收益热力图数据 (这里用模拟数据，你可以替换为真实全天候数据) ---
   const monthlyReturns: any = ref([])
-  const selectedMonthlyCalendar = ref<MonthlyCalendarDetail | null>(null)
-  const calendarWeekdays = ['日', '一', '二', '三', '四', '五', '六']
-
-  const selectableCalendarMonths = computed<SelectableCalendarMonth[]>(() =>
-      monthlyReturns.value
-          .flatMap((row: any) =>
-              row.months
-                  .map((value: string | null, index: number) =>
-                      value === null
-                          ? null
-                          : {
-                                year: row.year,
-                                month: index + 1,
-                                value
-                            }
-                  )
-                  .filter((item: SelectableCalendarMonth | null): item is SelectableCalendarMonth => item !== null)
-          )
-          .sort((a: SelectableCalendarMonth, b: SelectableCalendarMonth) =>
-              a.year === b.year ? a.month - b.month : a.year - b.year
-          )
-  )
-
-  const selectedCalendarMonthIndex = computed(() => {
-      if (!selectedMonthlyCalendar.value) return -1
-      return selectableCalendarMonths.value.findIndex(
-          item =>
-              item.year === selectedMonthlyCalendar.value?.year &&
-              item.month === selectedMonthlyCalendar.value?.month
-      )
-  })
-
-  const previousCalendarMonth = computed(() => {
-      const index = selectedCalendarMonthIndex.value
-      return index > 0 ? selectableCalendarMonths.value[index - 1] : null
-  })
-
-  const nextCalendarMonth = computed(() => {
-      const index = selectedCalendarMonthIndex.value
-      return index >= 0 && index < selectableCalendarMonths.value.length - 1
-          ? selectableCalendarMonths.value[index + 1]
-          : null
-  })
-  const generateMockData = () => {
-      // 示例数据：全天候策略通常波动较小，胜率高
-      const years = [
-          {
-              year: 2025,
-              months: [
-                  '1.45',
-                  '0.47',
-                  '1.25',
-                  '2.92',
-                  '1.12',
-                  '1.50',
-                  '0.97',
-                  '1.48',
-                  '4.56',
-                  '4.99',
-                  '-0.07',
-                  '0.81'
-              ],
-              total: '23.53'
-          },
-          {
-              year: 2024,
-              months: [
-                  '3.15',
-                  '3.62',
-                  '3.52',
-                  '0.25',
-                  '2.32',
-                  '1.76',
-                  '0.54',
-                  '0.41',
-                  '4.94',
-                  '1.04',
-                  '0.57',
-                  '2.27'
-              ],
-              total: '27.15'
-          },
-          {
-              year: 2023,
-              months: [
-                  '4.07',
-                  '0.37',
-                  '5.36',
-                  '2.16',
-                  '0.89',
-                  '2.62',
-                  '2.58',
-                  '-0.11',
-                  '-1.59',
-                  '0.39',
-                  '3.41',
-                  '2.26'
-              ],
-              total: '24.61'
-          },
-          {
-              year: 2022,
-              months: [
-                  '-3.33',
-                  '2.75',
-                  '1.88',
-                  '-2.14',
-                  '0.86',
-                  '-1.23',
-                  '1.02',
-                  '0.35',
-                  '-2.51',
-                  '0.43',
-                  '3.34',
-                  '-2.17'
-              ],
-              total: '-1.01'
-          },
-          {
-              year: 2021,
-              months: [
-                  '-0.07',
-                  '-0.17',
-                  '1.40',
-                  '3.36',
-                  '2.38',
-                  '-0.00',
-                  '3.20',
-                  '5.71',
-                  '-2.73',
-                  '0.25',
-                  '0.88',
-                  '2.00'
-              ],
-              total: '17.17'
-          },
-          {
-              year: 2020,
-              months: [
-                  '1.44',
-                  '0.37',
-                  '-1.72',
-                  '4.50',
-                  '1.53',
-                  '2.05',
-                  '5.82',
-                  '1.95',
-                  '-3.42',
-                  '-0.91',
-                  '2.33',
-                  '2.81'
-              ],
-              total: '17.68'
-          },
-          {
-              year: 2019,
-              months: [
-                  '2.98',
-                  '2.42',
-                  '1.43',
-                  '-0.37',
-                  '-1.72',
-                  '4.97',
-                  '1.14',
-                  '2.93',
-                  '-1.00',
-                  '-0.41',
-                  '0.75',
-                  '3.41'
-              ],
-              total: '17.58'
-          },
-          {
-              year: 2018,
-              months: [
-                  '3.88',
-                  '-1.42',
-                  '-1.52',
-                  '0.82',
-                  '1.54',
-                  '-0.20',
-                  '1.59',
-                  '-0.72',
-                  '0.35',
-                  '-1.73',
-                  '0.67',
-                  '-0.19'
-              ],
-              total: '2.97'
-          },
-          {
-              year: 2017,
-              months: [
-                  '1.50',
-                  '2.68',
-                  '0.47',
-                  '0.94',
-                  '0.44',
-                  '0.02',
-                  '1.75',
-                  '0.45',
-                  '-0.17',
-                  '1.01',
-                  '0.87',
-                  '0.15'
-              ],
-              total: '10.55'
-          },
-          {
-              year: 2016,
-              months: [
-                  '-2.19',
-                  '2.91',
-                  '3.64',
-                  '-0.40',
-                  '-0.73',
-                  '3.21',
-                  '4.02',
-                  '0.53',
-                  '0.86',
-                  '0.20',
-                  '-0.97',
-                  '-1.96'
-              ],
-              total: '9.23'
-          }
-      ]
-      monthlyReturns.value = years
-  }
-
   const getHeatmapStyle = (value: number | null) => {
       if (value === null || value === undefined) return {}
       if (value === 0) return { backgroundColor: 'transparent' }
@@ -913,148 +594,7 @@
       }
   }
 
-  // --- 3. 风险数据 (示例数据) ---
-  const formatCalendarPercent = (value: number | null | undefined) => {
-      if (value === null || value === undefined || !Number.isFinite(value)) return '--'
-      const sign = value > 0 ? '+' : ''
-      return `${sign}${value.toFixed(2)}%`
-  }
-
-  const getCalendarTone = (value: number | null | undefined) => {
-      if (value === null || value === undefined || !Number.isFinite(value) || value === 0) return ''
-      return value > 0 ? 'positive' : 'negative'
-  }
-
-  const getDailyCalendarCellStyle = (value: number | null | undefined) => {
-      if (value === null || value === undefined || !Number.isFinite(value) || value === 0) return {}
-      const opacity = Math.min(Math.abs(value) / 2.5, 1)
-      const color = value > 0 ? '255, 87, 34' : '0, 196, 151'
-      return {
-          backgroundColor: `rgba(${color}, ${0.12 + opacity * 0.58})`,
-          borderColor: `rgba(${color}, ${0.22 + opacity * 0.5})`
-      }
-  }
-
-  const buildEmptyCalendarCell = (key: string): MonthlyCalendarCell => ({
-      key,
-      day: '',
-      date: '',
-      returnValue: null,
-      returnLabel: '',
-      valueLabel: '',
-      tooltip: '',
-      isTradingDay: false,
-      isEmpty: true
-  })
-
-  const buildMonthlyCalendarDetail = (
-      year: number,
-      month: number,
-      monthReturnValue: string
-  ): MonthlyCalendarDetail => {
-      const monthKey = `${year}-${String(month).padStart(2, '0')}`
-      const selectedStartIndex = getDateIndex(dateRangeStart.value, 'start')
-      const selectedEndIndex = getDateIndex(dateRangeEnd.value, 'end')
-      const dailyMap = new Map<string, MonthlyCalendarCell>()
-
-      for (let index = selectedStartIndex; index <= selectedEndIndex; index++) {
-          const date = chartDates.value[index]
-          const value = chartStrategyValues.value[index]
-          if (!date?.startsWith(monthKey) || !Number.isFinite(value)) continue
-
-          const previousValue = index > selectedStartIndex ? chartStrategyValues.value[index - 1] : NaN
-          const returnValue =
-              Number.isFinite(previousValue) && previousValue > 0
-                  ? (value / previousValue - 1) * 100
-                  : null
-          const day = String(Number(date.slice(8, 10)))
-          const returnLabel = formatCalendarPercent(returnValue)
-          const valueLabel = Number.isFinite(value) ? value.toFixed(2) : '--'
-
-          dailyMap.set(date, {
-              key: date,
-              day,
-              date,
-              returnValue,
-              returnLabel,
-              valueLabel,
-              tooltip: `${date} | 日涨跌 ${returnLabel} | 净值 ${valueLabel}`,
-              isTradingDay: true,
-              isEmpty: false
-          })
-      }
-
-      const daysInMonth = new Date(year, month, 0).getDate()
-      const firstDayOffset = new Date(year, month - 1, 1).getDay()
-      const cells: MonthlyCalendarCell[] = Array.from({ length: firstDayOffset }, (_, index) =>
-          buildEmptyCalendarCell(`empty-start-${year}-${month}-${index}`)
-      )
-
-      for (let day = 1; day <= daysInMonth; day++) {
-          const date = `${monthKey}-${String(day).padStart(2, '0')}`
-          const tradingCell = dailyMap.get(date)
-          cells.push(
-              tradingCell || {
-                  key: date,
-                  day: String(day),
-                  date,
-                  returnValue: null,
-                  returnLabel: '',
-                  valueLabel: '',
-                  tooltip: `${date} | 无交易数据`,
-                  isTradingDay: false,
-                  isEmpty: false
-              }
-          )
-      }
-
-      while (cells.length % 7 !== 0) {
-          cells.push(buildEmptyCalendarCell(`empty-end-${year}-${month}-${cells.length}`))
-      }
-
-      const tradingDays = [...dailyMap.values()].filter(
-          cell => cell.returnValue !== null && Number.isFinite(cell.returnValue)
-      )
-      const upDays = tradingDays.filter(cell => (cell.returnValue ?? 0) > 0).length
-      const downDays = tradingDays.filter(cell => (cell.returnValue ?? 0) < 0).length
-      const bestDay =
-          tradingDays.length > 0
-              ? [...tradingDays].sort((a, b) => (b.returnValue ?? 0) - (a.returnValue ?? 0))[0]
-              : null
-      const worstDay =
-          tradingDays.length > 0
-              ? [...tradingDays].sort((a, b) => (a.returnValue ?? 0) - (b.returnValue ?? 0))[0]
-              : null
-      const monthReturn = Number(monthReturnValue)
-
-      return {
-          year,
-          month,
-          title: `${year}年${month}月 每日涨跌`,
-          monthReturn,
-          monthReturnLabel: formatCalendarPercent(monthReturn),
-          upDays,
-          downDays,
-          bestDay,
-          worstDay,
-          cells
-      }
-  }
-
-  const openMonthlyCalendar = (year: number, month: number, value: string) => {
-      selectedMonthlyCalendar.value = buildMonthlyCalendarDetail(year, month, value)
-  }
-
-  const closeMonthlyCalendar = () => {
-      selectedMonthlyCalendar.value = null
-  }
-
-  const goToAdjacentCalendarMonth = (direction: -1 | 1) => {
-      const target = direction < 0 ? previousCalendarMonth.value : nextCalendarMonth.value
-      if (!target) return
-      openMonthlyCalendar(target.year, target.month, target.value)
-  }
-
+  // --- 3. 风险数据 ---
   const drawdownDist = ref([
       { range: '0% ~ 2%', count: 143 },
       { range: '2% ~ 4%', count: 13 },
@@ -1376,6 +916,22 @@
       applyChartRange(startIndex, endIndex)
   }
 
+  const {
+      selectedMonthlyCalendar,
+      previousCalendarMonth,
+      nextCalendarMonth,
+      openMonthlyCalendar,
+      closeMonthlyCalendar,
+      goToAdjacentCalendarMonth
+  } = useMonthlyReturnCalendar({
+      monthlyRows: monthlyReturns,
+      chartDates,
+      chartStrategyValues,
+      dateRangeStart,
+      dateRangeEnd,
+      getDateIndex
+  })
+
   const updateRangeMetrics = (startIndex: number, endIndex: number) => {
       const selectedPairs = chartDates.value
           .slice(startIndex, endIndex + 1)
@@ -1439,7 +995,7 @@
       chartMinDate.value = chartDates.value[0] || ''
       chartMaxDate.value = chartDates.value[chartDates.value.length - 1] || ''
 
-      myChart = echarts.init(chartContainer.value)
+      myChart = echarts.init(chartContainer.value, XKDN_ECHARTS_THEME_NAME)
 
       // 模拟 100 个数据点
       const initialStrategyDisplayData = getChartDisplayData(rebaseSeries(chartStrategyValues.value, 0))
@@ -1559,14 +1115,21 @@
       }
   }
 
+  const handleResize = () => {
+      myChart?.resize()
+      myChart?.setOption({ grid: getChartGridOption() })
+  }
+
   // 在组件挂载后，首次初始化图表
   onMounted(() => {
       getlocalData()
+      window.addEventListener('resize', handleResize)
+  })
 
-      window.addEventListener('resize', () => {
-          myChart?.resize()
-          myChart?.setOption({ grid: getChartGridOption() })
-      })
+  onUnmounted(() => {
+      window.removeEventListener('resize', handleResize)
+      myChart?.dispose()
+      myChart = null
   })
 </script>
 
@@ -1601,7 +1164,40 @@
       max-width: 900px;
   }
 
-  .strategy-loading,
+  .strategy-error {
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      padding: 3.5rem 2rem 3rem;
+      min-height: 360px;
+      background:
+          radial-gradient(circle at 50% 24%, rgb(0 170 255 / 14%), transparent 34%),
+          linear-gradient(145deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%));
+      border: 1px solid rgb(124 201 255 / 16%);
+      border-radius: 18px;
+      box-shadow: 0 24px 70px rgb(0 0 0 / 20%);
+      backdrop-filter: blur(16px);
+      flex-direction: column;
+      animation: fade-in-up 0.45s ease-out both;
+  }
+
+  .strategy-error-title {
+      z-index: 1;
+      margin: 0 0 0.55rem;
+      font-size: 1.25rem;
+      color: #f4f9ff;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+  }
+
+  .strategy-error-description {
+      z-index: 1;
+      margin: 0;
+      font-size: 0.9rem;
+      color: #8fa8c3;
+  }
+
   .strategy-error {
       position: relative;
       display: flex;
@@ -1808,43 +1404,6 @@
       background: rgb(0 170 255 / 26%);
       border-color: #0af;
       transform: translateY(-1px);
-  }
-
-  @keyframes orbit-spin {
-      to {
-          transform: rotate(360deg);
-      }
-  }
-
-  @keyframes asset-pulse {
-      0%,
-      100% {
-          opacity: 0.45;
-          transform: scale(0.75);
-      }
-
-      50% {
-          opacity: 1;
-          transform: scale(1);
-      }
-  }
-
-  @keyframes loading-sweep {
-      from {
-          transform: translateX(-110%);
-      }
-
-      to {
-          transform: translateX(340%);
-      }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-      .loading-orbit,
-      .loading-asset,
-      .loading-progress span {
-          animation-duration: 4s;
-      }
   }
 
   /* 页面头部 */
@@ -2151,7 +1710,7 @@
   }
 
   .performance-data-table .negative {
-      color: #ff6b6b !important;
+      color: var(--xk-color-down, #34d399) !important;
       font-weight: bold;
   }
 

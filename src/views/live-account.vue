@@ -33,7 +33,7 @@
             <div><span>最新净值</span><strong>{{ selectedLatest ? selectedLatest.nav.toFixed(4) : '—' }}</strong></div>
             <div title="截至最新数据日期，较历史最高净值的回撤"><span>当前回撤</span><strong :class="tone(currentDrawdown)">{{ percent(currentDrawdown) }}</strong></div>
           </div>
-          <ChartDateRangePicker v-model:start="chartStart" v-model:end="chartEnd" :min-date="points[0].date" :max-date="latest.date" accent="#5397b5" include-year-to-date />
+          <ChartDateRangePicker v-model:start="chartStart" v-model:end="chartEnd" :min-date="points[0].date" :max-date="latest.date" accent="#5eb5d8" include-year-to-date />
         </div>
         <section class="range-returns" aria-label="所选区间收益率">
           <div class="range-returns-grid">
@@ -71,7 +71,7 @@
         <p class="account-note">收益已扣除出入金影响，截至最新记录；缺失日期不补零。</p>
       </section>
 
-      <MonthlyReturnCalendarModal :calendar="liveMonthlyCalendar" :has-previous="!!previousCalendarMonth" :has-next="!!nextCalendarMonth" accent="#5397b5" @close="closeMonthlyCalendar" @navigate="goToAdjacentCalendarMonth" />
+      <MonthlyReturnCalendarModal :calendar="liveMonthlyCalendar" :has-previous="!!previousCalendarMonth" :has-next="!!nextCalendarMonth" accent="#5eb5d8" @close="closeMonthlyCalendar" @navigate="goToAdjacentCalendarMonth" />
 
       <section class="content-card allocation-card">
         <div class="section-header"><h2>持仓比例</h2><label class="holding-date"><input v-model="holdingDate" type="date" :min="points[0].date" :max="latest.date" aria-label="持仓记录日期" @input="stopPlayback" /></label></div>
@@ -133,10 +133,12 @@ const holdings = computed(() => overview.value?.snapshots.find(snapshot => snaps
 const replayDates = computed(() => (overview.value?.snapshots || []).map(snapshot => snapshot.date).filter(date => date >= latest.value.date.slice(0, 4) + '-01-01').sort())
 const replayIndex = computed(() => replayDates.value.indexOf(holdingDate.value))
 const isPlaying = ref(false)
-let playbackTimer: ReturnType<typeof setInterval> | undefined
+let playbackRafId: number | undefined
 function stopPlayback() {
-  clearInterval(playbackTimer)
-  playbackTimer = undefined
+  if (playbackRafId !== undefined) {
+    window.cancelAnimationFrame(playbackRafId)
+    playbackRafId = undefined
+  }
   isPlaying.value = false
 }
 function seekHolding(event: Event) {
@@ -152,11 +154,18 @@ function togglePlayback() {
   const startedAt = performance.now()
   const millisecondsPerStep = 6000 / (dates.length - 1)
   isPlaying.value = true
-  playbackTimer = setInterval(() => {
-    const index = Math.min(dates.length - 1, startIndex + Math.floor((performance.now() - startedAt) / millisecondsPerStep))
-    holdingDate.value = dates[index]
-    if (index === dates.length - 1) stopPlayback()
-  }, 16)
+  const step = (now: number) => {
+    if (!isPlaying.value) return
+    const index = Math.min(dates.length - 1, startIndex + Math.floor((now - startedAt) / millisecondsPerStep))
+    const nextDate = dates[index]
+    if (nextDate && holdingDate.value !== nextDate) holdingDate.value = nextDate
+    if (index === dates.length - 1) {
+      stopPlayback()
+      return
+    }
+    playbackRafId = window.requestAnimationFrame(step)
+  }
+  playbackRafId = window.requestAnimationFrame(step)
 }
 const holdingReturn = computed(() => intervalReturn(points.value, holdingDate.value.slice(0, 4) + '-01-01', holdingDate.value))
 const holdingStrategyReturns = computed(() => Object.fromEntries(strategies.value.map(strategy => [strategy.strategyId, intervalReturn(strategy.points, holdingDate.value.slice(0, 4) + '-01-01', holdingDate.value)])))
@@ -272,40 +281,54 @@ function formatNavTooltip(params: Array<{ axisValue: string; seriesId: string; s
     return `${item.marker}${name}：${item.value === null ? '—' : Number(item.value).toFixed(4)}`
   })].join('\n')
 }
-const chartOption = computed(() => ({
-  animation: false,
-  legend: { type: 'scroll', top: 0, textStyle: { color: '#b4cbd6' }, selected: { [selectedSeries.value.name]: true } },
-  grid: { left: 52, right: 18, top: 45, bottom: 43 },
-  tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, backgroundColor: '#162b36', borderColor: '#365c70', textStyle: { color: '#eef0f2' }, formatter: formatNavTooltip },
-  xAxis: { type: 'category', boundaryGap: false, data: visiblePoints.value.map(point => point.date), axisLabel: { color: '#8da9b8', hideOverlap: true, margin: 16 }, axisLine: { lineStyle: { color: '#36505f' } } },
-  yAxis: { type: 'value', scale: true, axisLabel: { color: '#8da9b8', formatter: (value: number) => value.toFixed(3) }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.07)', type: 'dashed' } } },
-  series: allSeries.value.map(series => ({
-    id: series.strategyId,
-    name: series.name,
-    type: 'line',
-    showSymbol: false,
-    data: visiblePoints.value.map(point => {
-      const recorded = series.points.filter(row => row.date <= point.date).at(-1)
-      return recorded?.nav ?? null
-    }),
-    lineStyle: { color: series.color, width: series.strategyId === selectedId.value ? 3 : 1.8, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
-    itemStyle: { color: series.color, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
-    z: series.strategyId === selectedId.value ? 3 : 2
-  }))
-}))
+const alignedSeriesMap = computed(() => {
+  const dates = visiblePoints.value.map(point => point.date)
+  const map = new Map<string, Array<number | null>>()
+  for (const series of allSeries.value) {
+    const rows = series.points
+    let cursor = -1
+    const aligned = dates.map(date => {
+      while (cursor + 1 < rows.length && rows[cursor + 1].date <= date) cursor++
+      return cursor >= 0 ? rows[cursor].nav : null
+    })
+    map.set(series.strategyId, aligned)
+  }
+  return { dates, map }
+})
+const chartOption = computed(() => {
+  const { dates, map } = alignedSeriesMap.value
+  return {
+    animation: false,
+    legend: { type: 'scroll', top: 0, textStyle: { color: '#b4cbd6' }, selected: { [selectedSeries.value.name]: true } },
+    grid: { left: 52, right: 18, top: 45, bottom: 43 },
+    tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, backgroundColor: '#162b36', borderColor: '#365c70', textStyle: { color: '#eef0f2' }, formatter: formatNavTooltip },
+    xAxis: { type: 'category', boundaryGap: false, data: dates, axisLabel: { color: '#8da9b8', hideOverlap: true, margin: 16 }, axisLine: { lineStyle: { color: '#36505f' } } },
+    yAxis: { type: 'value', scale: true, axisLabel: { color: '#8da9b8', formatter: (value: number) => value.toFixed(3) }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.07)', type: 'dashed' } } },
+    series: allSeries.value.map(series => ({
+      id: series.strategyId,
+      name: series.name,
+      type: 'line',
+      showSymbol: false,
+      data: map.get(series.strategyId) || [],
+      lineStyle: { color: series.color, width: series.strategyId === selectedId.value ? 3 : 1.8, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
+      itemStyle: { color: series.color, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
+      z: series.strategyId === selectedId.value ? 3 : 2
+    }))
+  }
+})
 </script>
 
 <style scoped>
 .data-status { padding: 1rem; margin-bottom: 1rem; color: #f0c77a; border: 1px solid #665539; border-radius: 8px; }
 .data-status button, .bind-button { padding: 0.5rem 0.8rem; color: #d5d9dd; background: #162b36; border: 1px solid #365c70; border-radius: 7px; cursor: pointer; }
 .holding-asof { display: block; margin-top: 4px; color: #8da9b8; font-size: 0.7rem; font-weight: 400; }
-.page-wrapper { min-height: 100vh; padding: 3rem 1rem 4rem; box-sizing: border-box; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 14% 18%, rgb(83 151 181 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(62 112 145 / 16%), transparent 30%), #0f1820; }
+.page-wrapper { min-height: 100vh; padding: 3rem 1rem 4rem; box-sizing: border-box; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 14% 18%, rgb(94 181 216 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(62 112 145 / 16%), transparent 30%), #0f1820; }
 .main-container { max-width: 960px; margin: auto; }
 .page-header { text-align: center; margin-bottom: 3rem; }
 .back-button { display: inline-block; color: #b4cbd6; font-size: 0.9rem; text-decoration: none; margin-bottom: 1rem; }
 h1 { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font-size: 2.5rem; margin: 0 0 0.5rem; }
 .subtitle { color: #b4cbd6; font-size: 1.1rem; line-height: 1.7; margin: 0; }
-.content-card { min-width: 0; padding: 1.5rem; border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; background: rgb(83 151 181 / 7%); backdrop-filter: blur(10px); }
+.content-card { min-width: 0; padding: 1.5rem; border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; background: rgb(94 181 216 / 7%); backdrop-filter: blur(10px); }
 .section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 h2 { font-size: 1.15rem; margin: 0; }
 .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0; }
@@ -317,7 +340,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 .monthly-table td > span, .monthly-table .monthly-total { padding: 12px 2px; }
 .monthly-table button { display: block; width: 100%; padding: 12px 2px; border: 0; border-radius: 6px; background: transparent; color: #f3f8ff; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
 .monthly-table button:hover { background: rgb(255 255 255 / 8%); }
-.monthly-table button:focus-visible { outline: 2px solid #5397b5; outline-offset: 2px; }
+.monthly-table button:focus-visible { outline: 2px solid #5eb5d8; outline-offset: 2px; }
 @media (max-width: 800px) {
   .monthly-table, .monthly-table tbody { display: block; }
   .monthly-table thead { display: none; }
@@ -330,10 +353,10 @@ h2 { font-size: 1.15rem; margin: 0; }
 .allocation-content { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; }
 .allocation-chart { height: 250px; }
 .holding-replay { display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; }
-.play-button { min-width: 88px; padding: 0.6rem; color: #5397b5; border: 1px solid #365c70; border-radius: 7px; background: rgb(83 151 181 / 8%); cursor: pointer; }
+.play-button { min-width: 88px; padding: 0.6rem; color: #5eb5d8; border: 1px solid #365c70; border-radius: 7px; background: rgb(94 181 216 / 8%); cursor: pointer; }
 .play-button:disabled { opacity: 0.4; cursor: default; }
 .replay-track { flex: 1; min-width: 0; }
-.replay-track input { display: block; width: 100%; margin: 0; accent-color: #5397b5; cursor: pointer; }
+.replay-track input { display: block; width: 100%; margin: 0; accent-color: #5eb5d8; cursor: pointer; }
 .replay-dates { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: 0.7rem; color: #8da9b8; }
 .replay-dates strong { color: #dce0e4; }
 .holding-return { margin-top: 1.25rem; color: #8da9b8; font-size: 0.8rem; }
@@ -352,7 +375,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 .strategy-help { position: relative; display: inline-flex; }
 .strategy-help button { color: inherit; font-size: inherit; }
 .strategy-info button { display: inline-flex; align-items: center; gap: 6px; padding: 0; background: none; border: 0; font-family: inherit; cursor: help; text-align: left; }
-.strategy-info button:focus-visible { outline: 1px solid #5397b5; outline-offset: 4px; }
+.strategy-info button:focus-visible { outline: 1px solid #5eb5d8; outline-offset: 4px; }
 .strategy-intro { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: 230px; max-width: 65vw; padding: 12px; background: #162b36; border: 1px solid #365c70; border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 30%); color: #dce0e4; font-size: 0.8rem; line-height: 1.7; font-weight: 400; }
 .strategy-intro::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
 .strategy-help:hover .strategy-intro, .strategy-help:focus-within .strategy-intro { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -365,8 +388,8 @@ h2 { font-size: 1.15rem; margin: 0; }
 .nav-summary strong { font-size: 1.15rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 @media (max-width: 800px) { .chart-card .chart-header { grid-template-columns: 1fr auto; gap: 1rem; }.nav-summary { grid-column: 1 / -1; grid-row: 2; } }
 .holding-date { display: flex; align-items: center; }
-.holding-date input { color: #5397b5; background: rgb(0 0 0 / 24%); border: 1px solid rgb(83 151 181 / 22%); border-radius: 7px; padding: 0.4rem 0.65rem; font-family: inherit; font-size: 0.82rem; font-weight: 700; color-scheme: dark; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
-.holding-date input:hover { background: rgb(83 151 181 / 10%); border-color: rgb(83 151 181 / 48%); }
+.holding-date input { color: #5eb5d8; background: rgb(0 0 0 / 24%); border: 1px solid rgb(94 181 216 / 22%); border-radius: 7px; padding: 0.4rem 0.65rem; font-family: inherit; font-size: 0.82rem; font-weight: 700; color-scheme: dark; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
+.holding-date input:hover { background: rgb(94 181 216 / 10%); border-color: rgb(94 181 216 / 48%); }
 .empty-state { padding: 3rem 1rem; text-align: center; color: #8da9b8; }
 @media (max-width: 640px) { .allocation-content { grid-template-columns: 1fr; gap: 1rem; }.allocation-card .section-header { align-items: flex-start; flex-direction: column; } }
 .allocation-legend { display: grid; gap: 10px; font-size: 0.85rem; }
@@ -375,16 +398,16 @@ h2 { font-size: 1.15rem; margin: 0; }
 .profit-overview { margin-top: 1.5rem; }
 .strategy-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .strategy-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1rem; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #8da9b8; font: inherit; font-size: 0.85rem; cursor: pointer; }
-.strategy-switch button:hover { color: #fff; background: rgb(83 151 181 / 10%); }
-.strategy-switch button[aria-pressed="true"] { color: #eef0f2; border-color: var(--strategy-color); background: rgb(83 151 181 / 15%); }
-.strategy-switch button:focus-visible { outline: 2px solid #5397b5; outline-offset: 3px; }
+.strategy-switch button:hover { color: #fff; background: rgb(94 181 216 / 10%); }
+.strategy-switch button[aria-pressed="true"] { color: #eef0f2; border-color: var(--strategy-color); background: rgb(94 181 216 / 15%); }
+.strategy-switch button:focus-visible { outline: 2px solid #5eb5d8; outline-offset: 3px; }
 .selection-caption { color: #8da9b8; font-size: 0.8rem; margin: 0.85rem 0; }
 @media (max-width: 640px) { .strategy-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }.strategy-switch button { padding: 0.6rem 0.4rem; } }
 .profit-grid { margin-bottom: 1.25rem; }
 .profit-grid .metric-card { padding: 0.85rem 1.25rem; }
 .profit-grid .metric-card strong { margin: 0.4rem 0; font-size: clamp(1.15rem, 2.2vw, 1.6rem); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .metric-card span { display: block; color: #b4cbd6; font-size: 0.85rem; }.metric-card strong { display: block; font-size: 2rem; font-weight: 500; margin: 0.75rem 0; color: #e2e8f0; }.metric-card small { color: #8da9b8; font-size: 0.75rem; }
-.section-header h2 { padding-left: 12px; border-left: 3px solid #5397b5; }.section-hint { color: #8da9b8; font-size: 0.8rem; }
+.section-header h2 { padding-left: 12px; border-left: 3px solid #5eb5d8; }.section-hint { color: #8da9b8; font-size: 0.8rem; }
 .page-note { margin-top: 1.5rem; text-align: center; font-size: 0.8rem; color: #8da9b8; line-height: 1.8; }
 @media (max-width: 640px) { .page-wrapper { padding: 2rem 0.75rem; }h1 { font-size: 2rem; }.subtitle { font-size: 0.95rem; }.page-header { margin-bottom: 2rem; }.content-card { padding: 1.25rem; }.metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }.chart-card .section-header { align-items: flex-start; flex-direction: column; } }
 .nav-chart { height: 330px; margin-top: 1rem; }

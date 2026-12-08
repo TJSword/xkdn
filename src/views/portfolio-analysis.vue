@@ -68,7 +68,7 @@
                 >
                   {{ strat.name }}
                 </button>
-                <label v-else class="name strategy-name-label" :for="`strategy-${strat.id}`">
+                <label v-else class="name strategy-name-label" :for="`strategy-${strat.id}`" :title="strat.description">
                   {{ strat.name }}
                 </label>
                 <span
@@ -805,8 +805,9 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, onMounted, nextTick, watch } from 'vue'
-  import * as echarts from 'echarts'
+  import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import {
       calculateCorrelation as calculateStrategyCorrelation,
@@ -846,6 +847,7 @@
   const BONDS_ID = 'bonds'
   const JINGHONG_ID = 'jinghong'
   const RIGHTS_ID = 'rights_strategy'
+  const MARKET_DATA_FUNCTION = 'getPortfolioMarketData'
   const FINANCING_DAYS = 365
   const TRANSACTION_FEE_RATE = 0.1
   const PORTFOLIO_ANALYSIS_CACHE_KEY = 'portfolio-analysis:strategy-data:v1'
@@ -1030,6 +1032,26 @@
           color: '#ff4081', // 🎨 推荐色：荧光玫红。在深色背景极具穿透力，且与蓝/橙/黄形成完美互补。
           conservativeFactor: 0.6,
           functionName: 'getJinghongStrategyData'
+      },
+      {
+          id: 'nasdaq100',
+          name: '纳斯达克100',
+          description: '按国内交易日估值，取当日国内收盘前已知的最近一次纳指收盘点位，未折算汇率。',
+          weight: 0,
+          selected: false,
+          color: '#a78bfa',
+          conservativeFactor: 1,
+          functionName: MARKET_DATA_FUNCTION
+      },
+      {
+          id: 'gold_spot',
+          name: '现货黄金',
+          description: '上海黄金交易所 Au99.99 现货收盘价，人民币元/克。',
+          weight: 0,
+          selected: false,
+          color: '#dca43c',
+          conservativeFactor: 1,
+          functionName: MARKET_DATA_FUNCTION
       }
   ])
 
@@ -1682,7 +1704,8 @@
           throw new Error(`${strategy.id} has no cloud function configured`)
       }
 
-      const response: any = await callCloudFunction({ name: strategy.functionName, data: {} })
+      const data = strategy.functionName === MARKET_DATA_FUNCTION ? { strategyId: strategy.id } : {}
+      const response: any = await callCloudFunction({ name: strategy.functionName, data })
       const backendData = response.result?.data
       if (response.result?.success && isValidStrategyData(backendData)) {
           return backendData
@@ -1701,16 +1724,26 @@
   const loadStrategyDataBatch = async (targetStrategies: any[]) => {
       if (targetStrategies.length === 0) return
 
-      await assertPortfolioLogin()
-
       const cacheHitStrategies = loadCachedStrategyData(targetStrategies)
       const cacheHitIds = new Set(cacheHitStrategies.map(strategy => strategy.id))
-      const strategiesToFetch = targetStrategies.filter(strategy => !cacheHitIds.has(strategy.id))
+      const uncachedStrategies = targetStrategies.filter(strategy => !cacheHitIds.has(strategy.id))
+      const marketStrategies = uncachedStrategies.filter(strategy => strategy.functionName === MARKET_DATA_FUNCTION)
+      const strategiesToFetch = uncachedStrategies.filter(strategy => strategy.functionName !== MARKET_DATA_FUNCTION)
       debugPortfolioCache('batch', {
           targetIds: targetStrategies.map(strategy => strategy.id),
-          fetchIds: strategiesToFetch.map(strategy => strategy.id)
+          fetchIds: uncachedStrategies.map(strategy => strategy.id)
       })
-      if (strategiesToFetch.length === 0) return
+      if (uncachedStrategies.length === 0) {
+          await assertPortfolioLogin()
+          return
+      }
+      const marketTask = marketStrategies.length
+          ? Promise.all(marketStrategies.map(strategy => loadStrategyDataIntoMap(strategy))).then(() => writeStrategyDataCache())
+          : Promise.resolve()
+      if (strategiesToFetch.length === 0) {
+          await marketTask
+          return
+      }
 
       try {
           const response: any = await callCloudFunction({
@@ -1738,14 +1771,15 @@
               })
           }
 
+          await marketTask
           writeStrategyDataCache()
       } catch (error) {
           throwIfAuthExpired(error)
-        //   console.warn('getPortfolioAnalysisData failed, fallback to per-strategy requests:', error)
           const responses = await Promise.all(strategiesToFetch.map(strategy => loadStrategyData(strategy)))
           responses.forEach((data, index) => {
               rawDataMap.value[strategiesToFetch[index].id] = data
           })
+          await marketTask
           writeStrategyDataCache()
       }
   }
@@ -1766,7 +1800,16 @@
   // =======================================================
   // 1. 初始化：加载所有数据
   // =======================================================
+  let runAnalysisTimer: number | null = null
+  const handlePortfolioResize = () => {
+      myChart?.resize()
+      mcChart?.resize()
+      rollingVolatilityChart?.resize()
+      rollingCorrelationChart?.resize()
+  }
+
   onMounted(async () => {
+      window.addEventListener('resize', handlePortfolioResize)
       try {
           isLoading.value = true
           const cloudStrategies = strategies.value.filter(s => s.functionName && s.selected)
@@ -1774,20 +1817,29 @@
 
           dataReady.value = true
           updateDateRangeLimits() // 计算初始日期范围
-          isLoading.value = false
       } catch (error) {
           throwIfAuthExpired(error)
-        //   console.error('数据加载失败:', error)
-        //   alert('策略数据加载失败，请检查 static 文件是否存在。')
+          console.error('组合分析数据加载失败:', error)
+          dataReady.value = true
+      } finally {
           isLoading.value = false
       }
+  })
 
-      window.addEventListener('resize', () => {
-          myChart?.resize()
-          mcChart?.resize()
-          rollingVolatilityChart?.resize()
-          rollingCorrelationChart?.resize()
-      })
+  onUnmounted(() => {
+      window.removeEventListener('resize', handlePortfolioResize)
+      if (runAnalysisTimer !== null) {
+          window.clearTimeout(runAnalysisTimer)
+          runAnalysisTimer = null
+      }
+      myChart?.dispose()
+      mcChart?.dispose()
+      rollingVolatilityChart?.dispose()
+      rollingCorrelationChart?.dispose()
+      myChart = null
+      mcChart = null
+      rollingVolatilityChart = null
+      rollingCorrelationChart = null
   })
 
   const handleSelectionChange = async () => {
@@ -1797,8 +1849,7 @@
           updateDateRangeLimits()
       } catch (error) {
           throwIfAuthExpired(error)
-        //   console.error('策略数据加载失败:', error)
-        //   alert('所选策略数据加载失败，请稍后重试。')
+          console.error('所选策略数据加载失败:', error)
       } finally {
           isLoading.value = false
       }
@@ -1849,7 +1900,11 @@
 
       isLoading.value = true
 
-      setTimeout(() => {
+      if (runAnalysisTimer !== null) {
+          window.clearTimeout(runAnalysisTimer)
+      }
+      runAnalysisTimer = window.setTimeout(() => {
+          runAnalysisTimer = null
           calculateAllMetrics()
           analysisDone.value = true
 
@@ -2392,11 +2447,18 @@
           p05: [] as number[]
       }
 
+      const pickSortedPercentile = (sorted: number[], percentile: number) => {
+          if (sorted.length === 0) return 0
+          const index = (sorted.length - 1) * percentile
+          const lower = Math.floor(index)
+          const upper = Math.ceil(index)
+          return lower === upper ? sorted[lower] : sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower)
+      }
       for (let day = 0; day <= days; day++) {
-          const dayValues = paths.map(path => path[day])
-          percentilesData.p95.push(getPercentileValue(dayValues, 0.95))
-          percentilesData.p50.push(getPercentileValue(dayValues, 0.5))
-          percentilesData.p05.push(getPercentileValue(dayValues, 0.05))
+          const dayValues = paths.map(path => path[day]).sort((a, b) => a - b)
+          percentilesData.p95.push(pickSortedPercentile(dayValues, 0.95))
+          percentilesData.p50.push(pickSortedPercentile(dayValues, 0.5))
+          percentilesData.p05.push(pickSortedPercentile(dayValues, 0.05))
       }
 
       const final95 = percentilesData.p95[days]
@@ -2482,13 +2544,13 @@
       if (rollingVolatilityChart) rollingVolatilityChart.dispose()
       if (rollingCorrelationChart) rollingCorrelationChart.dispose()
       if (rollingVolatilityChartContainer.value) {
-          rollingVolatilityChart = echarts.init(rollingVolatilityChartContainer.value)
+          rollingVolatilityChart = echarts.init(rollingVolatilityChartContainer.value, XKDN_ECHARTS_THEME_NAME)
           rollingVolatilityChart.setOption(
               createOption('组合滚动年化波动率', data.volatility, '#ffb454', value => `${value.toFixed(1)}%`)
           )
       }
       if (rollingCorrelationChartContainer.value) {
-          rollingCorrelationChart = echarts.init(rollingCorrelationChartContainer.value)
+          rollingCorrelationChart = echarts.init(rollingCorrelationChartContainer.value, XKDN_ECHARTS_THEME_NAME)
           rollingCorrelationChart.setOption(
               createOption('策略间平均滚动相关性', data.correlation, '#818cf8', value => value.toFixed(2))
           )
@@ -2498,7 +2560,7 @@
   const initMonteCarloChart = (days: number, data: any) => {
       if (!mcChartContainer.value) return
       if (mcChart) mcChart.dispose()
-      mcChart = echarts.init(mcChartContainer.value)
+      mcChart = echarts.init(mcChartContainer.value, XKDN_ECHARTS_THEME_NAME)
 
       // 生成 X 轴标签 (未来第N天)
       const xData = Array.from({ length: days + 1 }, (_, i) => i)
@@ -2650,7 +2712,7 @@
   const initChart = () => {
       if (!chartContainer.value || !chartData.value) return
       if (myChart) myChart.dispose()
-      myChart = echarts.init(chartContainer.value)
+      myChart = echarts.init(chartContainer.value, XKDN_ECHARTS_THEME_NAME)
 
       const { dateList, portfolio, singles } = chartData.value
       const series = []
@@ -4517,7 +4579,7 @@
   }
 
   .stat-box .value.negative {
-      color: #ff5722;
+      color: var(--xk-color-down, #34d399);
   }
 
   .stat-box .sub {

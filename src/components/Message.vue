@@ -1,7 +1,8 @@
 <template>
-  <div class="message-container">
-    <transition-group name="message" tag="div">
+  <div class="message-container" role="status" aria-live="polite">
+    <transition-group name="message" tag="div" class="message-list">
       <div v-for="message in messages" :key="message.id" :class="['message-item', message.type]">
+        <span class="message-dot" aria-hidden="true"></span>
         <div class="message-content">{{ message.text }}</div>
       </div>
     </transition-group>
@@ -13,9 +14,8 @@
   import type { PropType } from 'vue'
   import type { Message } from '../composables/useMessage'
 
-  // 使用 defineComponent 创建一个带有明确 `export default` 的组件
   export default defineComponent({
-      name: 'MessageComponent', // 组件名
+      name: 'MessageComponent',
       props: {
           messages: {
               type: Array as PropType<Readonly<Message[]>>,
@@ -23,73 +23,130 @@
           }
       },
       setup() {
-          // 因为所有逻辑都在父组件和 Composable 中，所以 setup 是空的
           return {}
       }
   })
 </script>
 
 <style scoped>
-  /* 容器样式修改 */
   .message-container {
       position: fixed;
-      top: 30px;
-      right: 30px;
-      z-index: 9999;
+      top: 24px;
+      right: 24px;
+      z-index: 12000;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      /* gap: 15px;  <-- 移除这一行 */
+      max-width: calc(100vw - 32px);
+      pointer-events: none;
   }
 
-  /* 弹窗项目样式修改 */
+  .message-list {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      width: 100%;
+  }
+
   .message-item {
-      font-family: 'Noto Sans SC', sans-serif;
-      color: #ffffff;
-      padding: 16px 24px;
-      min-width: 280px;
+      --toast-accent: #38bdf8;
+
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.82rem 1.1rem;
+      margin-bottom: 12px;
+      min-width: 240px;
       max-width: 400px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #eef6ff;
+      background: linear-gradient(180deg, rgb(17 28 42 / 94%), rgb(10 17 28 / 96%));
+      border: 1px solid color-mix(in srgb, var(--toast-accent) 36%, rgb(148 180 210 / 22%));
+      border-left: 3px solid var(--toast-accent);
       border-radius: 12px;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-      border-left-width: 5px;
-      border-left-style: solid;
-      transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
-      margin-bottom: 15px; /* <-- 添加这一行 */
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 10%),
+          0 12px 32px rgb(0 0 0 / 48%),
+          0 0 18px color-mix(in srgb, var(--toast-accent) 16%, transparent);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: auto;
+      box-sizing: border-box;
   }
 
-  /* 为了避免最后一个弹窗下面有多余的间距，可以添加以下规则 */
   .message-item:last-child {
       margin-bottom: 0;
   }
 
+  .message-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--toast-accent);
+      box-shadow: 0 0 10px var(--toast-accent);
+      flex: 0 0 auto;
+  }
+
   .message-item.info {
-      border-left-color: #00aaff;
+      --toast-accent: #38bdf8;
   }
 
   .message-item.success {
-      border-left-color: #4caf50;
+      --toast-accent: #34d399;
+  }
+
+  .message-item.warning {
+      --toast-accent: #fbbf24;
   }
 
   .message-item.error {
-      border-left-color: #f44336;
+      --toast-accent: #f87171;
   }
 
   .message-content {
-      font-size: 1rem;
+      font-size: 0.9rem;
       font-weight: 500;
+      line-height: 1.45;
+      word-break: break-word;
   }
 
   .message-enter-active,
   .message-leave-active {
-      transition: all 0.4s ease-in-out;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   }
+
   .message-enter-from,
   .message-leave-to {
       opacity: 0;
-      transform: translateX(50px);
+      transform: translate3d(28px, 0, 0) scale(0.97);
+  }
+
+  @media (max-width: 640px) {
+      .message-container {
+          top: 16px;
+          right: 16px;
+          left: 16px;
+          align-items: center;
+          max-width: none;
+      }
+
+      .message-list {
+          align-items: center;
+      }
+
+      .message-item {
+          min-width: 0;
+          width: min(100%, 360px);
+          padding: 0.72rem 0.95rem;
+      }
+
+      .message-content {
+          font-size: 0.85rem;
+      }
+
+      .message-enter-from,
+      .message-leave-to {
+          transform: translate3d(0, -16px, 0) scale(0.97);
+      }
   }
 </style>

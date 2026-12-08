@@ -290,7 +290,7 @@
       margin-top: 0.75rem;
       width: min(280px, 72vw);
       font-size: 0.68rem;
-      color: #62778e;
+      color: #8ca3bc;
       letter-spacing: 0.04em;
   }
 

@@ -1,4 +1,5 @@
 <template>
+    <Teleport to="body">
     <Transition name="modal-fade">
         <div v-if="calendar" class="modal-backdrop monthly-calendar-backdrop" @click="$emit('close')">
             <div class="modal-content monthly-calendar-modal" :style="{ '--calendar-accent': accent }" @click.stop>
@@ -69,6 +70,7 @@
             </div>
         </div>
     </Transition>
+    </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -110,7 +112,7 @@ defineEmits<{
 
 .modal-backdrop {
     position: fixed;
-    z-index: 1000;
+    z-index: 2200;
     inset: 0;
     display: flex;
     justify-content: center;
@@ -261,7 +263,7 @@ defineEmits<{
     box-sizing: border-box;
     min-height: 68px;
     padding: 0.55rem;
-    color: #6f8094;
+    color: #8ea2b8;
     background: rgb(255 255 255 / 3%);
     border: 1px solid rgb(255 255 255 / 7%);
     border-radius: 8px;

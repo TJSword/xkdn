@@ -11,6 +11,8 @@ import type { App } from 'vue'
 import APP from './App.vue'
 
 import './style/common.scss'
+import 'element-plus/theme-chalk/dark/css-vars.css'
+import './style/terminal-theme.scss'
 import router from './router'
 import { install } from '@/components/loading'
 import 'element-plus/theme-chalk/el-message.css'
@@ -19,7 +21,14 @@ import { useUserStore } from '@/store/user'
 import {
   subscribeAuthSession
 } from '@/services/authSession'
+
+document.documentElement.classList.add('dark')
 const bootstrap = async (app: App) => {
+  if (app.config) {
+    app.config.errorHandler = (err, _instance, info) => {
+      console.error('[Vue Global Error]', info, err)
+    }
+  }
   install(app)
   const pinia = createPinia()
   app.use(pinia)

@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
+  import { ref, shallowRef, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
   import 'mapbox-gl/dist/mapbox-gl.css'
   import axios from 'axios'
 
@@ -120,9 +120,9 @@
   const sortedCities = ref<any[]>([])
   const cityDataMap = ref<Map<string, any>>(new Map())
   const mapContainer = ref<HTMLElement | null>(null)
-  const map: any = ref(null)
+  const map: any = shallowRef(null)
   const isHowToPlayVisible = ref(false)
-  const originalFeatures = ref<any[]>([])
+  const originalFeatures = shallowRef<any[]>([])
 
   // --- NEW: 动画相关状态 ---
   const isAnimating = ref(false)
@@ -304,7 +304,7 @@
       map.value.setPaintProperty('city-flash', 'fill-opacity', flashOpacityExpression)
   }
 
-  const setupMapInteractions = (mapboxgl: typeof import('mapbox-gl').default) => {
+  const setupMapInteractions = (mapboxgl: typeof import('mapbox-gl')) => {
       if (!map.value) return
       const popup = new mapboxgl.Popup({
           closeButton: false,
@@ -785,7 +785,7 @@
       border-bottom-color: #2c2c2e;
   }
 
-  :deep(.mapboxgl-popup-anchor-left .mapbox-popup-tip) {
+  :deep(.mapboxgl-popup-anchor-left .mapboxgl-popup-tip) {
       border-right-color: #2c2c2e;
   }
 

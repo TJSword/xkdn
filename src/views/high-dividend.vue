@@ -54,7 +54,22 @@
         <section v-if="canViewPremiumContent" class="content-card">
           <div class="card-header-row holdings-header">
             <h2 class="card-title">当前持仓与调仓安排</h2>
-            <div class="system-status"><span class="status-dot"></span>更新时间：{{ holdingsUpdatedAt || '--' }}</div>
+            <div class="holdings-actions">
+              <StrategyUpdateBadge accent="var(--accent)">更新时间：{{ holdingsUpdatedAt || '--' }}</StrategyUpdateBadge>
+              <button
+                v-if="isAdmin"
+                class="comparison-button"
+                type="button"
+                :disabled="comparisonStocks.length < 2"
+                :title="comparisonStocks.length < 2 ? '至少需要两只股票' : '分时对比'"
+                aria-label="分时对比"
+                @click="comparisonVisible = true"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 4v16h18M6 15l4-5 4 2 6-6" />
+                </svg>
+              </button>
+            </div>
           </div>
           <div class="holdings-note">
             <strong>前 5 买入，前 20 持有</strong>
@@ -240,6 +255,23 @@
 
       </div>
 
+      <el-dialog
+        v-if="isAdmin"
+        v-model="comparisonVisible"
+        class="high-dividend-comparison-dialog"
+        title="换仓分时对比"
+        width="min(1100px, 94vw)"
+        align-center
+        append-to-body
+        destroy-on-close
+      >
+        <RightsIntradayComparison
+          v-if="comparisonVisible"
+          :stocks="comparisonStocks"
+          :initial-pairs="initialComparisonPairs"
+        />
+      </el-dialog>
+
       <MonthlyReturnCalendarModal
         :calendar="selectedMonthlyCalendar"
         :has-previous="!!previousCalendarMonth"
@@ -262,7 +294,9 @@
   import VChart from 'vue-echarts'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
+  import RightsIntradayComparison from '@/components/RightsIntradayComparison.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import { alignHs300Closes, loadHs300Daily } from '@/services/hs300Benchmark'
@@ -312,7 +346,8 @@
   const userStore: any = useUserStore()
   const showMessage: any = inject('showMessage')
   const isLoading = ref(true)
-  const canViewPremiumContent = computed(() => userStore.isVip || userStore.userInfo?.admin === true)
+  const isAdmin = computed(() => userStore.userInfo?.admin === true)
+  const canViewPremiumContent = computed(() => userStore.isVip || isAdmin.value)
 
   const principles = [
       { step: '01', title: '连续增长', description: '要求公司股息连续五年保持增长。' },
@@ -328,6 +363,15 @@
   const effectiveTradeDate = ref('')
   const rebalanceOut = ref<HighDividendHolding[]>([])
   const rebalanceIn = ref<HighDividendHolding[]>([])
+  const comparisonVisible = ref(false)
+  const comparisonStocks = computed(() => [...new Map(
+      [...rebalanceOut.value, ...rebalanceIn.value, ...portfolio.value, ...rankings.value]
+          .map(row => [row.stockCode, row])
+  ).values()])
+  const initialComparisonPairs = computed(() => {
+      if (rebalanceOut.value.length !== 1 || rebalanceIn.value.length !== 1) return []
+      return [{ sell: rebalanceOut.value[0].stockCode, buy: rebalanceIn.value[0].stockCode }]
+  })
   const portfolioView = ref<'holdings' | 'ranking'>('holdings')
   const portfolioCodes = computed(() => new Set(portfolio.value.map(row => row.stockCode)))
   const portfolioByCode = computed(() => new Map(portfolio.value.map(row => [row.stockCode, row])))
@@ -509,7 +553,8 @@
   .card-description { margin: 0 0 1rem; font-size: 0.95rem; color: #b0c4de; line-height: 1.75; }
   .card-header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
   .holdings-header .card-title, .chart-title-row .card-title { margin-bottom: 0; }
-  .holdings-header { margin-bottom: 1rem; }
+  .holdings-header { align-items: center; margin-bottom: 1rem; }
+  .holdings-actions { display: flex; align-items: center; gap: 0.45rem; }
 
   .principle-grid { display: grid; margin-top: 0.4rem; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; }
   .principle-grid article { padding: 1rem; background: rgb(0 0 0 / 20%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 9px; }
@@ -520,8 +565,7 @@
   .formula-card span { font-size: 0.75rem; color: #9fb2cc; }
   .formula-card strong { color: #f4dda0; }
 
-  .system-status, .watch-badge { padding: 0.28rem 0.65rem; font-size: 0.78rem; white-space: nowrap; color: #f4dda0; background: rgb(212 175 55 / 10%); border: 1px solid rgb(212 175 55 / 28%); border-radius: 999px; }
-  .status-dot { display: inline-block; margin-right: 0.4rem; width: 6px; height: 6px; background: var(--theme-bright); border-radius: 50%; box-shadow: 0 0 6px var(--theme-bright); }
+  .watch-badge { padding: 0.28rem 0.65rem; font-size: 0.78rem; white-space: nowrap; color: #f4dda0; background: rgb(212 175 55 / 10%); border: 1px solid rgb(212 175 55 / 28%); border-radius: 999px; }
   .stats-bar, .risk-summary-grid { display: grid; gap: 1rem; }
   .stats-bar div, .risk-summary-grid div { text-align: center; }
   .stats-bar span, .risk-summary-grid span { display: block; margin-bottom: 0.35rem; font-size: 0.78rem; color: #8392a5; }
@@ -593,6 +637,19 @@
 
   .card-subtitle, .risk-sub-title { padding-bottom: 0.55rem; margin: 1.8rem 0 1rem; font-size: 1.05rem; color: #fff; border-bottom: 1px solid rgb(255 255 255 / 10%); }
   .card-subtitle { border-bottom: 0; }
+  .comparison-button { display: grid; width: 26px; height: 26px; padding: 0; color: #b0c4de; background: rgb(0 0 0 / 16%); border: 1px solid rgb(255 255 255 / 10%); border-radius: 4px; cursor: pointer; place-items: center; }
+  .comparison-button:hover:not(:disabled), .comparison-button:focus-visible { color: var(--accent); border-color: var(--accent); }
+  .comparison-button:disabled { opacity: 0.5; cursor: default; }
+  :global(.el-dialog.high-dividend-comparison-dialog) {
+      --el-dialog-bg-color: #1b2233;
+      --el-dialog-padding-primary: clamp(1rem, 3vw, 2rem);
+      --el-text-color-primary: #eef2f8;
+      --el-text-color-regular: #b0c4de;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      border: 1px solid rgb(212 175 55 / 28%);
+      border-radius: 12px;
+  }
 
   .nav-chart-header { align-items: flex-end; }
   .chart-title-row { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
@@ -636,6 +693,7 @@
       .main-title { font-size: 2rem; }
       .content-card { padding: 1.25rem 1rem; }
       .card-header-row, .nav-chart-header { align-items: flex-start; flex-direction: column; }
+      .holdings-actions { align-self: flex-end; }
       .principle-grid { grid-template-columns: repeat(2, 1fr); }
       .holdings-note { align-items: flex-start; flex-direction: column; gap: 0.3rem; }
       .rank-rule-strip { grid-template-columns: 1fr; }

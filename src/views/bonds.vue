@@ -156,7 +156,7 @@
         <div v-if="canViewPremiumContent" class="content-card">
           <div class="card-header-row holdings-header">
             <h2 class="card-title">最新持仓与调仓建议</h2>
-            <div class="system-status"><span class="status-dot"></span>更新时间：{{ formattedDate }} 14:40</div>
+            <StrategyUpdateBadge accent="#add8e6">更新时间：{{ formattedDate }} 14:40</StrategyUpdateBadge>
           </div>
           <div class="position-rule-note">
             <strong>持仓执行规则</strong>
@@ -417,12 +417,14 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
+  import { computed, inject, nextTick, onMounted, ref, watch , onUnmounted } from 'vue'
   import { useRouter } from 'vue-router'
-  import * as echarts from 'echarts'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import { auth } from '@/lib/cloudbase'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
@@ -436,7 +438,7 @@
       formatBacktestPeriod,
       prepareStrategySeries
   } from '@/utils/strategyMetrics'
-  import type { MonthlySummary, StrategyStats } from '@/utils/strategyMetrics'
+  import type { DrawdownEvent, MonthlySummary, StrategyStats } from '@/utils/strategyMetrics'
 
   const router = useRouter()
   const showMessage: any = inject('showMessage')
@@ -604,157 +606,6 @@
 
   // 1. 热力图数据 (模拟)
   const monthlyReturns: any = ref([])
-  const generateMockHeatmap = () => {
-      // 模拟转债策略数据：收益比纯债高，比股票稳
-      monthlyReturns.value = [
-    {
-        "year": 2025,
-        "months": [
-            "2.37",
-            "8.19",
-            "1.97",
-            "1.81",
-            "3.13",
-            "5.12",
-            "5.37",
-            "3.03",
-            "3.82",
-            "-0.53",
-            "-0.70",
-            "2.53"
-        ],
-        "total": "42.28"
-    },
-    {
-        "year": 2024,
-        "months": [
-            "-4.81",
-            "3.86",
-            "2.12",
-            "5.56",
-            "1.55",
-            "-2.32",
-            "-3.28",
-            "2.80",
-            "12.62",
-            "12.61",
-            "8.62",
-            "6.18"
-        ],
-        "total": "53.74"
-    },
-    {
-        "year": 2023,
-        "months": [
-            "7.98",
-            "2.58",
-            "5.26",
-            "1.01",
-            "0.15",
-            "5.17",
-            "5.82",
-            "4.17",
-            "2.11",
-            "3.69",
-            "2.57",
-            "-0.80"
-        ],
-        "total": "47.31"
-    },
-    {
-        "year": 2022,
-        "months": [
-            "5.40",
-            "5.32",
-            "1.20",
-            "-1.31",
-            "9.97",
-            "4.57",
-            "6.13",
-            "1.98",
-            "-5.19",
-            "4.47",
-            "8.59",
-            "0.11"
-        ],
-        "total": "48.58"
-    },
-    {
-        "year": 2021,
-        "months": [
-            "1.30",
-            "-1.12",
-            "5.02",
-            "5.00",
-            "9.31",
-            "5.34",
-            "6.06",
-            "9.19",
-            "1.86",
-            "0.53",
-            "11.04",
-            "0.47"
-        ],
-        "total": "68.26"
-    },
-    {
-        "year": 2020,
-        "months": [
-            "7.95",
-            "11.34",
-            "13.65",
-            "3.65",
-            "-4.34",
-            "2.00",
-            "11.40",
-            "5.87",
-            "-4.72",
-            "12.20",
-            "2.52",
-            "-2.83"
-        ],
-        "total": "73.51"
-    },
-    {
-        "year": 2019,
-        "months": [
-            "4.85",
-            "11.85",
-            "8.04",
-            "-2.83",
-            "-2.41",
-            "0.50",
-            "3.60",
-            "1.73",
-            "0.29",
-            "0.05",
-            "1.27",
-            "5.36"
-        ],
-        "total": "36.25"
-    },
-    {
-        "year": 2018,
-        "months": [
-            "3.11",
-            "-1.01",
-            "-0.57",
-            "-1.19",
-            "-4.04",
-            "-6.60",
-            "2.23",
-            "-5.08",
-            "-3.33",
-            "-5.04",
-            "2.00",
-            "-2.24"
-        ],
-        "total": "-20.17"
-    }
-]
-  }
-
-  // 热力图样式：使用红绿配色，但透明度逻辑保持一致
   const getHeatmapStyle = (value: number | null) => {
       if (value === null || value === undefined) return {}
       if (value === 0) return { backgroundColor: 'transparent' }
@@ -784,7 +635,7 @@
       { range: '> 20%', count: 1 }
   ])
 
-  const topDrawdowns = ref([
+  const topDrawdowns = ref<DrawdownEvent[]>([
     {
         "startDate": "2018-01-26",
         "troughDate": "2018-10-19",
@@ -1124,7 +975,7 @@
 
       const initialStrategyDisplayData = getChartDisplayData(rebaseSeries(chartStrategyValues.value, 0))
       const initialBenchmarkDisplayData = getChartDisplayData(rebaseSeries(chartBenchmarkValues.value, 0))
-      myChart = echarts.init(chartContainer.value)
+      myChart = echarts.init(chartContainer.value, XKDN_ECHARTS_THEME_NAME)
 
       const option = {
           backgroundColor: 'transparent',
@@ -1214,13 +1065,20 @@
           isLoading.value = false
       }
   }
+  const handleResize = () => {
+      myChart?.resize()
+      myChart?.setOption({ grid: getChartGridOption() })
+  }
+
   onMounted(() => {
       getlocalData()
+      window.addEventListener('resize', handleResize)
+  })
 
-      window.addEventListener('resize', () => {
-          myChart?.resize()
-          myChart?.setOption({ grid: getChartGridOption() })
-      })
+  onUnmounted(() => {
+      window.removeEventListener('resize', handleResize)
+      myChart?.dispose()
+      myChart = null
   })
 </script>
 
@@ -1524,11 +1382,11 @@
   }
 
   .stat-change.positive {
-      color: #5cb85c;
+      color: var(--xk-color-up, #f87171);
   }
 
   .stat-change.negative {
-      color: #d9534f;
+      color: var(--xk-color-down, #34d399);
   }
 
   .stat-label {
@@ -1798,32 +1656,11 @@
   }
 
   .holdings-header {
-      align-items: flex-start;
       margin-bottom: 1rem;
   }
 
   .holdings-header .card-title {
       margin-bottom: 0;
-  }
-
-  .system-status {
-      padding: 0.28rem 0.65rem;
-      font-size: 0.78rem;
-      white-space: nowrap;
-      color: #add8e6;
-      background: rgb(173 216 230 / 10%);
-      border: 1px solid rgb(173 216 230 / 28%);
-      border-radius: 999px;
-  }
-
-  .status-dot {
-      display: inline-block;
-      margin-right: 0.4rem;
-      width: 6px;
-      height: 6px;
-      background: #add8e6;
-      border-radius: 50%;
-      box-shadow: 0 0 6px #add8e6;
   }
 
   .card-title.no-margin {
@@ -2138,6 +1975,8 @@
           flex-direction: column;
           align-items: flex-start;
       }
+
+      .holdings-header .strategy-update-badge { align-self: flex-end; }
 
   }
 

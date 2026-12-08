@@ -34,7 +34,13 @@
       "timeout": 30,
       "memorySize": 256,
       "description": "纳斯达克ETF固定阈值自动轮动参考持仓",
-      "triggers": [{ "name": "nasdaqRotationMinute", "type": "timer", "config": "0 * 9-15 * * MON-FRI *" }]
+      "triggers": [
+        {
+          "name": "nasdaqRotationMinute",
+          "type": "timer",
+          "config": "0 * 9-15 * * MON-FRI *"
+        }
+      ]
     },
     {
       "name": "liveAccount",
@@ -204,6 +210,14 @@
       "timeout": 10,
       "memorySize": 256,
       "description": "组合实验室多策略历史序列批量查询（无定时刷新）"
+    },
+    {
+      "name": "getPortfolioMarketData",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 25,
+      "memorySize": 256,
+      "description": "组合实验室纳斯达克100与Au99.99黄金现货日线查询"
     },
     {
       "name": "getHighDividendRealtimeInfo",
@@ -887,6 +901,38 @@
           "config": "0 0 8 * * MON-FRI *"
         }
       ]
+    },
+    {
+      "name": "createAlipayOrder",
+      "runtime": "Nodejs18.15",
+      "handler": "index.main",
+      "timeout": 15,
+      "memorySize": 256,
+      "description": "支付宝会员充值下单与收款二维码生成"
+    },
+    {
+      "name": "checkAlipayStatus",
+      "runtime": "Nodejs18.15",
+      "handler": "index.main",
+      "timeout": 15,
+      "memorySize": 256,
+      "description": "支付宝订单状态查验与会员权益事务回写"
+    },
+    {
+      "name": "getMicroCapData10",
+      "runtime": "Nodejs18.15",
+      "handler": "index.main",
+      "timeout": 3,
+      "memorySize": 256,
+      "description": "微盘股10策略最新结果查询"
+    },
+    {
+      "name": "updateUserHoldings",
+      "runtime": "Nodejs18.15",
+      "handler": "index.main",
+      "timeout": 15,
+      "memorySize": 256,
+      "description": "更新当前登录用户的个人持仓配置"
     }
   ]
 }

@@ -26,9 +26,16 @@ yarn-error.log*
  
 # System Files
 Thumbs.db
-package-lock.json
+
+# Diagnostic logs and agent artifacts
+.codex/
+.codex-*.log
+err.txt
+out.txt
+npminstall-debug.log
 
 # CloudBase functions are deployed separately and may contain credentials.
 /functions/*
 !/functions/getHs300Benchmark/
+!/functions/getPortfolioMarketData/
 /.codex-cloud-functions/

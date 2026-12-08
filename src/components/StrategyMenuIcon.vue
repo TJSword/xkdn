@@ -106,7 +106,7 @@
       <path class="micro-cap-frame" d="M9 17v-6h6M33 11h6v6M39 31v6h-6M15 37H9v-6" />
       <circle
         v-for="(point, index) in microCapPoints"
-        :key="point"
+        :key="index"
         :class="['micro-cap-node', { selected: [1, 3, 4, 6, 8].includes(index) }]"
         :cx="point[0]"
         :cy="point[1]"

@@ -45,10 +45,9 @@
           <div class="card-header-row holdings-header">
             <h2 class="card-title">最新持仓与调仓建议</h2>
             <div class="holdings-actions">
-              <div class="system-status">
-                <span :class="['status-dot', realtimeStale && realtimeRows.length ? 'stale' : '']"></span>
-                <span class="status-text">数据更新: {{ latestPortfolioTimeText }}</span>
-              </div>
+              <StrategyUpdateBadge accent="var(--rights-theme)" :stale="realtimeStale && realtimeRows.length > 0">
+                数据更新：{{ latestPortfolioTimeText }}
+              </StrategyUpdateBadge>
               <button v-if="canForceRefresh" class="icon-refresh-button" title="查看实时含权排名前10名" aria-label="查看实时含权排名前10名" @click="openRanking">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M3 20h18" /></svg>
               </button>
@@ -343,7 +342,7 @@
         <div v-if="rankingRows.length" v-loading="rankingLoading" class="table-wrapper ranking-table-wrapper">
           <table class="portfolio-table ranking-table">
             <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>最新价</th><th>当日涨跌幅</th><th>动态含权量</th><th>当前状态</th></tr></thead>
-            <tbody><tr v-for="row in rankingRows" :key="row.stockCode + row.bondName" :class="{ 'ranking-held': row.isHolding }"><td>{{ row.currentRank }}</td><td>{{ row.stockCode }}</td><td>{{ row.stockName }}</td><td>{{ formatNumber(row.latestPrice, 2) }}<small v-if="row.source === 'jisilu'" title="未取得完整实时行情，使用集思录可用字段"> *</small></td><td><span :class="{ 'text-red': (row.changePct ?? 0) > 0, 'text-green': (row.changePct ?? 0) < 0 }">{{ formatChangePct(row.changePct) }}</span></td><td>{{ formatNumber(row.dynamicRights, 2) }}</td><td><span v-if="row.isHolding" class="ranking-holding-badge">持仓中</span><span v-else>候选</span></td></tr></tbody>
+            <tbody><tr v-for="row in rankingRows" :key="row.stockCode + row.bondName" :class="{ 'ranking-held': row.isHolding }"><td>{{ row.currentRank }}</td><td>{{ row.stockCode }}</td><td>{{ row.stockName }}</td><td>{{ formatNumber(row.latestPrice, 2) }}<small v-if="row.source === 'jisilu'" title="未取得完整实时行情，使用集思录可用字段"> *</small></td><td><span :class="{ 'text-red': (row.changePct ?? 0) > 0, 'text-green': (row.changePct ?? 0) < 0 }">{{ formatChangePct(row.changePct) }}</span></td><td>{{ formatNumber(row.dynamicRights, 2) }}</td><td><span class="ranking-status-badge" :class="{ 'ranking-holding-badge': row.isHolding }">{{ row.isHolding ? '持仓中' : '候选' }}</span></td></tr></tbody>
           </table>
         </div>
         <p v-else-if="rankingLoading" role="status">正在加载排名…</p>
@@ -369,6 +368,7 @@
   import { computed, inject, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
+  import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import { alignHs300Closes, loadHs300Daily } from '@/services/hs300Benchmark'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
@@ -1004,12 +1004,13 @@
 
   onMounted(async () => {
       window.addEventListener('resize', updateChartViewport)
+      const realtimeTask = canViewPremiumContent.value ? loadRealtime() : Promise.resolve()
       try {
           await loadStrategyData()
       } finally {
           isLoading.value = false
       }
-      if (canViewPremiumContent.value) loadRealtime()
+      await realtimeTask
   })
 
   onUnmounted(() => window.removeEventListener('resize', updateChartViewport))
@@ -1162,32 +1163,6 @@
       display: flex;
       align-items: center;
       gap: 0.45rem;
-  }
-
-  .system-status {
-      display: flex;
-      align-items: center;
-      padding: 0.2rem 0.6rem;
-      font-size: 0.75rem;
-      white-space: nowrap;
-      color: #8392a5;
-      background: rgb(0 0 0 / 20%);
-      border: 1px solid rgb(255 255 255 / 5%);
-      border-radius: 4px;
-  }
-
-  .status-dot {
-      margin-right: 6px;
-      width: 6px;
-      height: 6px;
-      background: #00c497;
-      border-radius: 50%;
-      box-shadow: 0 0 5px #00c497;
-  }
-
-  .status-dot.stale {
-      background: var(--rights-accent);
-      box-shadow: 0 0 5px var(--rights-accent);
   }
 
   .icon-refresh-button {
@@ -1442,8 +1417,9 @@
   .ranking-table tbody tr:last-child td { border-bottom: 0; }
   .ranking-table th { color: #fff; }
   .ranking-table td { color: #b0c4de; }
-  .ranking-held { background: rgb(248 113 113 / 5%); }
-  .ranking-holding-badge { display: inline-block; padding: 2px 8px; border: 1px solid rgb(248 113 113 / 25%); border-radius: 12px; color: #fca5a5; background: rgb(248 113 113 / 10%); font-size: 0.75rem; }
+  .ranking-held { background: rgb(248 113 113 / 10%); }
+  .ranking-status-badge { display: inline-block; box-sizing: content-box; width: 3em; padding: 2px 8px; border: 1px solid rgb(176 196 222 / 24%); border-radius: 12px; color: #b0c4de; background: rgb(176 196 222 / 8%); font-size: 0.75rem; text-align: center; }
+  .ranking-holding-badge { border-color: rgb(248 113 113 / 25%); color: #fca5a5; background: rgb(248 113 113 / 10%); }
   @media (max-width: 640px) { :global(.rights-ranking-dialog .el-dialog__header) { padding: 1.25rem 1rem 0; } :global(.rights-ranking-dialog .el-dialog__body) { padding: 1.25rem 1rem; } }
 
   .rights-sort-button {
@@ -1956,6 +1932,8 @@
           flex-direction: column;
       }
 
+      .holdings-actions { align-self: flex-end; max-width: 100%; }
+
   }
 
   @media (max-width: 560px) {
@@ -1987,11 +1965,6 @@
 
       .stat-value-small {
           font-size: 1rem;
-      }
-
-      .holdings-actions {
-          align-self: stretch;
-          justify-content: space-between;
       }
 
       .rotation-watch {

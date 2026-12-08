@@ -6,6 +6,12 @@
       'intro-active': shouldPlayHomeIntro
     }"
   >
+    <div class="home-tech-backdrop" aria-hidden="true">
+      <div class="home-tech-grid"></div>
+      <div class="home-tech-aurora home-tech-aurora-primary"></div>
+      <div class="home-tech-aurora home-tech-aurora-secondary"></div>
+      <div class="home-tech-vignette"></div>
+    </div>
     <div v-if="isAdminScanVisible" class="admin-access-scan" aria-hidden="true"></div>
     <div class="main-container">
       <header class="home-masthead">
@@ -17,16 +23,21 @@
 
       <section class="status-overview-strip" aria-label="市场与策略状态">
         <article
-          :class="['status-overview-card', 'market-thermometer-container', { 'is-interactive': isMarketSummaryReady }]"
+          :class="['status-overview-card', 'tech-interactive-card', 'market-thermometer-container', { 'is-interactive': isMarketSummaryReady }]"
+          :style="{ '--temp-glow': marketTemperatureGlow }"
           :aria-busy="!isMarketSummaryReady"
           :aria-disabled="!isMarketSummaryReady && !marketDataLoadFailed"
           role="button"
           :tabindex="isMarketSummaryReady ? 0 : -1"
           :title="isMarketSummaryReady ? '点击查看详细图表' : undefined"
+          @pointermove="handleTechCardMove($event, 2.2)"
+          @pointerleave="handleTechCardLeave"
           @click="openModal"
           @keydown.enter="openModal"
           @keydown.space.prevent="openModal"
         >
+          <span class="tech-card-spotlight" aria-hidden="true"></span>
+          <span class="tech-card-border-beam" aria-hidden="true"></span>
           <div class="status-overview-head">
             <div class="status-overview-heading">
               <h2 class="status-overview-title">市场温度</h2>
@@ -45,12 +56,13 @@
 
           <div class="market-overview-body">
             <div class="market-temperature-value">
-              <strong>{{ latestTemperature.toFixed(2) }}<small>°C</small></strong>
+              <strong>{{ animatedTemperature.toFixed(2) }}<small>°C</small></strong>
             </div>
             <div class="market-temperature-scale">
               <div class="thermometer-gauge">
                 <span class="label cheap">冷</span>
                 <div class="gauge-bar">
+                  <div class="gauge-ticks" aria-hidden="true"></div>
                   <div class="indicator" :style="{ left: marketTemperaturePercent }">
                     <div class="indicator-head"></div>
                     <div class="indicator-line"></div>
@@ -63,16 +75,20 @@
         </article>
 
         <article
-          :class="['status-overview-card', 'strategy-observation-card', { 'is-interactive': isStrategyObservationReady }]"
+          :class="['status-overview-card', 'tech-interactive-card', 'strategy-observation-card', { 'is-interactive': isStrategyObservationReady }]"
           :aria-busy="!isStrategyObservationReady"
           :aria-disabled="!isStrategyObservationReady"
           role="button"
           :tabindex="isStrategyObservationReady ? 0 : -1"
           :title="isStrategyObservationReady ? '点击查看策略横向观察' : undefined"
+          @pointermove="handleTechCardMove($event, 2.2)"
+          @pointerleave="handleTechCardLeave"
           @click="openStrategyObservationModal"
           @keydown.enter="openStrategyObservationModal"
           @keydown.space.prevent="openStrategyObservationModal"
         >
+          <span class="tech-card-spotlight" aria-hidden="true"></span>
+          <span class="tech-card-border-beam" aria-hidden="true"></span>
           <div class="status-overview-head">
             <div class="status-overview-heading">
               <h2 class="status-overview-title">策略状态</h2>
@@ -98,6 +114,7 @@
                 </em>
               </span>
               <strong>{{ item.displayValue }}</strong>
+              <span class="strategy-status-rail" aria-hidden="true"></span>
             </span>
           </div>
           <div v-else class="strategy-status-list strategy-status-list-loading" aria-label="策略状态加载中">
@@ -115,7 +132,14 @@
         :aria-busy="homeRealtimeRefreshState === 'refreshing'"
       >
         <span class="realtime-refresh-live" aria-live="polite">{{ homeRealtimeRefreshLiveMessage }}</span>
-        <h2 class="home-section-title">策略表现</h2>
+        <div class="home-section-head">
+          <h2 class="home-section-title">
+            <span class="section-accent-bar" aria-hidden="true"></span>
+            <span>策略表现</span>
+            <small class="section-en-tag" aria-hidden="true">REALTIME NAV</small>
+          </h2>
+          <span class="section-divider-line" aria-hidden="true"></span>
+        </div>
         <div class="realtime-nav-grid realtime-six-grid">
           <article
             v-for="item in displayStrategyRealtimeNavs"
@@ -123,18 +147,23 @@
             :class="[
               'realtime-nav-card',
               'realtime-six-card',
+              'tech-interactive-card',
               {
                 'is-refreshing': homeRealtimeRefreshState === 'refreshing',
                 'is-interactive': item.isLoaded
               }
             ]"
-            :style="{ '--accent-color': item.accent }"
+            :style="{ '--accent-color': item.accent, '--card-beam-color': item.accent }"
             :aria-disabled="!item.isLoaded"
             role="button"
             :tabindex="item.isLoaded ? 0 : -1"
+            @pointermove="handleTechCardMove($event, 3.4)"
+            @pointerleave="handleTechCardLeave"
             @click="openRealtimeChartModal(item)"
             @keydown.enter="openRealtimeChartModal(item)"
           >
+            <span class="tech-card-spotlight" aria-hidden="true"></span>
+            <span class="tech-card-border-beam" aria-hidden="true"></span>
             <div class="realtime-card-top">
               <span class="strategy-name">{{ item.name }}</span>
               <span
@@ -149,15 +178,31 @@
             <div class="realtime-card-value">
               <span>当日涨幅</span>
               <strong :class="getRealtimeTone(item.dailyReturn, item.isLoaded)">
-                {{ formatRealtimePercent(item.dailyReturn, item.isLoaded) }}
+                {{ formatAnimatedRealtimePercent(item) }}
               </strong>
             </div>
             <div class="realtime-card-chart">
               <svg viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient :id="`spark-grad-${item.id}`" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" :stop-color="item.accent" stop-opacity="0.34" />
+                    <stop offset="72%" :stop-color="item.accent" stop-opacity="0.06" />
+                    <stop offset="100%" :stop-color="item.accent" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <line
+                  v-if="item.isLoaded"
+                  class="realtime-chart-zero-line"
+                  x1="0"
+                  x2="120"
+                  :y1="sparklineZeroY(item)"
+                  :y2="sparklineZeroY(item)"
+                />
                 <polygon
                   v-if="item.isLoaded"
                   :key="`${item.id}-preview-spark-area-${item.updatedAt}-${item.intraday.length}`"
                   class="realtime-chart-area"
+                  :style="{ fill: `url(#spark-grad-${item.id})` }"
                   :points="sparklineAreaPoints(item)"
                 />
                 <polyline
@@ -175,72 +220,15 @@
                   pathLength="1"
                 />
               </svg>
-            </div>
-            <div class="realtime-return-grid">
-              <span>
-                <em>本月</em>
-                <strong :class="getRealtimeTone(item.monthReturn, item.isLoaded)">
-                  {{ formatRealtimePercent(item.monthReturn, item.isLoaded) }}
-                </strong>
-              </span>
-              <span>
-                <em>今年</em>
-                <strong :class="getRealtimeTone(item.yearReturn, item.isLoaded)">
-                  {{ formatRealtimePercent(item.yearReturn, item.isLoaded) }}
-                </strong>
-              </span>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <!-- 原实时卡片布局保留；删除预览区并移除 v-if="false" 即可恢复。 -->
-      <section v-if="false" class="realtime-nav-panel" aria-label="策略实时净值">
-        <div class="realtime-nav-grid">
-          <article
-            v-for="item in strategyRealtimeNavs"
-            :key="item.id"
-            class="realtime-nav-card"
-            :class="{ 'discipline-cash-card': item.isDisciplineCash }"
-            :style="{ '--accent-color': item.accent }"
-            role="button"
-            tabindex="0"
-            @click="openRealtimeChartModal(item)"
-            @keydown.enter="openRealtimeChartModal(item)"
-          >
-            <div class="realtime-card-top">
-              <span class="strategy-name">{{ item.name }}</span>
-              <span class="realtime-card-time">{{ item.isLoaded ? item.updatedAt : '--' }}</span>
-            </div>
-            <div class="realtime-card-value">
-              <span>当日涨幅</span>
-              <strong :class="getRealtimeTone(item.dailyReturn, item.isLoaded)">
-                {{ formatRealtimePercent(item.dailyReturn, item.isLoaded) }}
-              </strong>
-            </div>
-            <div class="realtime-card-chart">
-              <svg viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true">
-                <polygon
-                  v-if="item.isLoaded"
-                  :key="`${item.id}-spark-area-${item.updatedAt}-${item.intraday.length}`"
-                  class="realtime-chart-area"
-                  :points="sparklineAreaPoints(item)"
-                />
-                <polyline
-                  v-if="item.isLoaded"
-                  :key="`${item.id}-spark-glow-${item.updatedAt}-${item.intraday.length}`"
-                  class="realtime-chart-line-glow"
-                  :points="sparklinePoints(item)"
-                  pathLength="1"
-                />
-                <polyline
-                  v-if="item.isLoaded"
-                  :key="`${item.id}-spark-line-${item.updatedAt}-${item.intraday.length}`"
-                  class="realtime-chart-line"
-                  :points="sparklinePoints(item)"
-                  pathLength="1"
-                />
-              </svg>
+              <span
+                v-if="item.isLoaded && sparklineEndCoords(item)"
+                class="sparkline-live-beacon"
+                :style="{
+                  left: `${sparklineEndCoords(item)!.xPercent}%`,
+                  top: `${sparklineEndCoords(item)!.yPercent}%`
+                }"
+                aria-hidden="true"
+              ></span>
             </div>
             <div class="realtime-return-grid">
               <span>
@@ -261,19 +249,44 @@
       </section>
 
       <section class="home-tools-section" aria-labelledby="home-tools-title">
-        <h2 id="home-tools-title" class="home-section-title">策略与工具</h2>
+        <div class="home-section-head">
+          <h2 id="home-tools-title" class="home-section-title">
+            <span class="section-accent-bar" aria-hidden="true"></span>
+            <span>策略与工具</span>
+            <small class="section-en-tag" aria-hidden="true">QUANT MODULES</small>
+          </h2>
+          <span class="section-divider-line" aria-hidden="true"></span>
+        </div>
         <nav class="quick-menu-grid" aria-label="策略菜单">
           <button
             v-for="card in visibleFeatureCards"
             :key="card.id"
             type="button"
-            :class="['quick-menu-card', card.cssClass, { 'disabled-card': card.vipOnly && !userStore.isVip }]"
+            :class="['quick-menu-card', 'tech-interactive-card', card.cssClass, { 'disabled-card': card.vipOnly && !userStore.isVip }]"
+            @pointermove="handleTechCardMove($event, 2.8)"
+            @pointerleave="handleTechCardLeave"
             @click="handleCardClick(card)"
           >
+            <span class="tech-card-spotlight" aria-hidden="true"></span>
+            <span class="tech-card-border-beam" aria-hidden="true"></span>
+            <span v-if="!(card.vipOnly && !userStore.isVip)" class="quick-menu-arrow" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none">
+                <path d="M4.5 11.5L11.5 4.5M11.5 4.5H6M11.5 4.5V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span v-if="card.vipOnly && !userStore.isVip" class="quick-menu-lock-overlay" aria-hidden="true">
+              <span class="quick-menu-lock-badge">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="5" y="11" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.7" />
+                  <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                  <circle cx="12" cy="16" r="1.25" fill="currentColor" />
+                </svg>
+                <span>PRO 专属</span>
+              </span>
+            </span>
             <span class="quick-menu-head">
               <span class="quick-menu-icon">
-                <AllWeatherMenuIcon v-if="card.iconType === 'all-weather'" />
-                <StrategyMenuIcon v-else :type="card.iconType" />
+                <HomeTerminalIcon :type="card.iconType" />
               </span>
               <span class="quick-menu-title-wrap">
                 <strong>{{ card.title }}</strong>
@@ -285,28 +298,34 @@
         </nav>
       </section>
 
-      <div class="user-actions-footer">
-        <span class="membership-status">
-          <span class="membership-icon">👑</span>
-          <span>{{ membershipStatusText }}</span>
-        </span>
-        <span class="separator status-separator">|</span>
-        <div class="actions-wrapper">
-          <div href="#" @click.prevent="openRechargeModal" class="action-link">会员充值</div>
-          <span class="separator">|</span>
-          <div href="#" @click.prevent="openPasswordModal" class="action-link">修改密码</div>
-          <span class="separator">|</span>
-          <div href="#" @click.prevent="openNotificationModal" class="action-link">通知设置</div>
-          <span class="separator">|</span>
-          <button type="button" class="action-link action-button" @click="openContactModal">
-            关注与交流
-          </button>
-          <span class="separator">|</span>
-          <button type="button" class="action-link action-button" :disabled="isLoggingOut" @click="isLogoutModalVisible = true">
-            {{ isLoggingOut ? '正在退出…' : '退出登录' }}
-          </button>
+      <footer class="user-actions-footer">
+        <div class="command-dock">
+          <span class="membership-status">
+            <span class="membership-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path
+                  d="M3.2 14.2L2.2 6.6L6.6 9.8L10 4.2L13.4 9.8L17.8 6.6L16.8 14.2H3.2Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M4.2 16.5H15.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span>{{ membershipStatusText }}</span>
+          </span>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <div class="actions-wrapper">
+            <button type="button" class="action-link action-button" @click="openRechargeModal">会员充值</button>
+            <button type="button" class="action-link action-button" @click="openPasswordModal">修改密码</button>
+            <button type="button" class="action-link action-button" @click="openNotificationModal">通知设置</button>
+            <button type="button" class="action-link action-button" @click="openContactModal">关注与交流</button>
+            <button type="button" class="action-link action-button action-button-danger" :disabled="isLoggingOut" @click="isLogoutModalVisible = true">
+              {{ isLoggingOut ? '正在退出…' : '退出登录' }}
+            </button>
+          </div>
         </div>
-      </div>
+      </footer>
     </div>
 
     <Transition name="modal-fade">
@@ -1077,12 +1096,12 @@
   import { auth } from '@/lib/cloudbase'
   import { invalidateAuthSession } from '@/services/authSession'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
-  import * as echarts from 'echarts'
+  import * as echarts from '@/plugins/echarts/core'
+  import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import VChart from 'vue-echarts'
   import { prepareStrategySeries, type StrategySeries } from '@/utils/strategyMetrics'
   import { useUserStore } from '@/store/user'
-  import StrategyMenuIcon from '@/components/StrategyMenuIcon.vue'
-  import AllWeatherMenuIcon from '@/components/AllWeatherMenuIcon.vue'
+  import HomeTerminalIcon from '@/components/HomeTerminalIcon.vue'
   import wechatQrCode from '@/assets/images/wechat-qrcode.jpg'
   import officialAccountQrCode from '@/assets/images/wechat-official-account-qrcode.jpg'
 
@@ -1737,7 +1756,7 @@
           grid: { top: 14, right: 14, bottom: 10, left: 8, containLabel: true },
           tooltip: {
               trigger: 'axis',
-              valueFormatter: value => formatRealtimePercent(Number(value))
+              valueFormatter: (value: any) => formatRealtimePercent(Number(value))
           },
           xAxis: {
               type: 'category',
@@ -2757,6 +2776,88 @@
       }
   }
 
+  const HOME_DASHBOARD_CACHE_KEY = 'xkdn:home-dashboard-snapshot:v1'
+  const HOME_DASHBOARD_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+
+  const getHomeDashboardCacheUid = () => String(userStore.userInfo?.uid || '').trim()
+
+  const applyHomeDashboardPayload = async (payload: any, options: { fromCache?: boolean } = {}) => {
+      if (!payload) return
+      if (payload.market) {
+          applyMarketData(payload.market)
+          if (!options.fromCache) {
+              marketDataLoadFailed.value = !payload.market?.today?.result
+          }
+      }
+      if (!options.fromCache) {
+          applyHomeTradingDay(payload.tradingDay)
+      }
+      if (payload.strategyObservation) {
+          applyStrategyObservation(payload.strategyObservation)
+      }
+
+      const realtime = payload.realtime || {}
+      const runSlot = (slotData: any, runner: (source?: any) => Promise<void>) => {
+          if (options.fromCache && !slotData) return Promise.resolve()
+          return runner(slotData)
+      }
+      await Promise.all([
+          runSlot(realtime.allWeather, fetchAllWeatherRealtime),
+          runSlot(realtime.bond, fetchBondRealtime),
+          runSlot(realtime.highDividend, fetchHighDividendRealtime),
+          runSlot(realtime.rights, fetchRightsRealtime),
+          runSlot(realtime.momentum, fetchMomentumRealtime),
+          runSlot(realtime.microCap, fetchMicroCapRealtime)
+      ])
+  }
+
+  const readHomeDashboardSnapshot = () => {
+      try {
+          if (typeof window === 'undefined' || !window.localStorage) return null
+          const raw = window.localStorage.getItem(HOME_DASHBOARD_CACHE_KEY)
+          if (!raw) return null
+          const cached = JSON.parse(raw)
+          const currentUid = getHomeDashboardCacheUid()
+          if (!cached || !cached.payload || typeof cached.savedAt !== 'number') return null
+          if (currentUid && cached.uid && cached.uid !== currentUid) return null
+          if (Date.now() - cached.savedAt > HOME_DASHBOARD_CACHE_TTL_MS) return null
+          return cached.payload
+      } catch {
+          return null
+      }
+  }
+
+  const writeHomeDashboardSnapshot = (payload: any) => {
+      try {
+          if (typeof window === 'undefined' || !window.localStorage || !payload) return
+          const uid = getHomeDashboardCacheUid()
+          window.localStorage.setItem(
+              HOME_DASHBOARD_CACHE_KEY,
+              JSON.stringify({
+                  uid,
+                  savedAt: Date.now(),
+                  payload: {
+                      market: payload.market || null,
+                      realtime: payload.realtime || null,
+                      strategyObservation: payload.strategyObservation || null
+                  }
+              })
+          )
+      } catch {
+          // 本地存储受限时忽略快照写入
+      }
+  }
+
+  const hydrateHomeDashboardFromCache = async () => {
+      const cachedPayload = readHomeDashboardSnapshot()
+      if (!cachedPayload) return
+      try {
+          await applyHomeDashboardPayload(cachedPayload, { fromCache: true })
+      } catch (error) {
+          console.warn('hydrate home dashboard snapshot failed:', error)
+      }
+  }
+
   const fetchHomeDashboardData = async () => {
       try {
           const response: any = await callCloudFunction({
@@ -2768,20 +2869,8 @@
               throw new Error(response.result?.message || 'getHomeDashboardData returned no data')
           }
 
-           applyMarketData(payload.market)
-           applyHomeTradingDay(payload.tradingDay)
-           marketDataLoadFailed.value = !payload.market?.today?.result
-           applyStrategyObservation(payload.strategyObservation)
-
-          const realtime = payload.realtime || {}
-          await Promise.all([
-              fetchAllWeatherRealtime(realtime.allWeather),
-              fetchBondRealtime(realtime.bond),
-              fetchHighDividendRealtime(realtime.highDividend),
-              fetchRightsRealtime(realtime.rights),
-              fetchMomentumRealtime(realtime.momentum),
-              fetchMicroCapRealtime(realtime.microCap)
-          ])
+          await applyHomeDashboardPayload(payload)
+          writeHomeDashboardSnapshot(payload)
       } catch (error) {
           throwIfAuthExpired(error)
           console.warn('getHomeDashboardData failed, fallback to split requests:', error)
@@ -3077,12 +3166,26 @@
 
       // 【核心修改】直接自动触发支付生成逻辑！
       // 建议加一个小延迟，防止弹窗还没渲染完就请求，体验更好
-      setTimeout(() => {
+      if (rechargeOpenTimer !== null) {
+          window.clearTimeout(rechargeOpenTimer)
+      }
+      rechargeOpenTimer = window.setTimeout(() => {
+          rechargeOpenTimer = null
+          if (!isRechargeModalVisible.value) return
           handleGeneratePayment()
       }, 300)
   }
 
+  let rechargeOpenTimer: number | null = null
+  let isCheckingPaymentStatus = false
+  let paymentPollCount = 0
+  const MAX_PAYMENT_POLL_COUNT = 100
+
   const closeRechargeModal = () => {
+      if (rechargeOpenTimer !== null) {
+          window.clearTimeout(rechargeOpenTimer)
+          rechargeOpenTimer = null
+      }
       stopPolling()
       isRechargeModalVisible.value = false
   }
@@ -3092,6 +3195,8 @@
           clearInterval(pollTimer)
           pollTimer = null
       }
+      paymentPollCount = 0
+      isCheckingPaymentStatus = false
   }
 
   const resetRecharge = () => {
@@ -3155,7 +3260,14 @@
   // -----------------------------------------------------
   // 新增：检查支付状态函数
   const checkPaymentStatus = async () => {
-      if (!currentOutTradeNo.value) return
+      if (!currentOutTradeNo.value || isCheckingPaymentStatus || !isRechargeModalVisible.value) return
+      paymentPollCount += 1
+      if (paymentPollCount > MAX_PAYMENT_POLL_COUNT) {
+          stopPolling()
+          showMessage('支付状态查询已超时，如已支付请刷新页面确认', 'warning')
+          return
+      }
+      isCheckingPaymentStatus = true
 
       try {
           // 调用刚才新建的 checkAlipayStatus 云函数
@@ -3175,13 +3287,7 @@
                   closeRechargeModal()
 
                   // 3. 刷新用户信息 (非常重要，否则看不到会员状态变化)
-                  // 假设 userStore 有一个 getUerInfo 或 refresh 方法
-                  // await userStore.getUserInfo()
-                  // 如果没有专门的方法，可以重新加载页面或者手动更新 store 状态
                   await userStore.refreshUserInfo()
-                  // setTimeout(() => {
-                  //     window.location.reload() // 简单粗暴刷新页面，或者调用获取用户信息的接口
-                  // }, 1500)
               }
               // 如果是 PENDING，什么都不做，继续等下一次轮询
           }
@@ -3189,6 +3295,8 @@
           throwIfAuthExpired(err)
           console.error('查询订单状态失败', err)
           // 查询失败不一定要停止轮询，可能是网络波动
+      } finally {
+          isCheckingPaymentStatus = false
       }
   }
 
@@ -3211,7 +3319,6 @@
       // 2. 记录按键：只记录单个字母按键，并转为小写
       if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
           keyBuffer += e.key.toLowerCase()
-          console.log(keyBuffer)
           // 保持缓存区短小精悍，只保留最后 5 个字符即可
           // (因为你的指令只有2位，保留5位足够容错)
           if (keyBuffer.length > 3) {
@@ -3242,23 +3349,38 @@
       }
   }
 
+  const handleMarketModalChartResize = () => {
+      if (isModalVisible.value) myChart?.resize()
+  }
+
+  let welcomeModalTimer: number | null = null
+  let isHomeMounted = false
+
   onMounted(async () => {
+      isHomeMounted = true
       // 页面一挂载就注册入口，避免主页数据请求期间快捷键失效
       window.addEventListener('keydown', handleSecretKeydown)
       window.addEventListener('keydown', handleHomeRealtimeRefreshKeydown)
       window.addEventListener('keydown', handleStrategyObservationEscape)
       window.addEventListener('scroll', hideStrategyObservationTooltip, true)
+      window.addEventListener('resize', handleMarketModalChartResize)
       document.addEventListener('click', hideStrategyObservationTooltip)
       document.addEventListener('visibilitychange', handleHomeVisibilityChange)
+      document.addEventListener('visibilitychange', handleForegroundRealtimeScheduleVisibility)
 
-      // 现在我们并行获取会员信息和所有的市场数据
+      // 先用本地快照秒开渲染，再拉取最新首页数据无感覆盖
+      await hydrateHomeDashboardFromCache()
       await fetchHomeDashboardData()
       lastHomeRealtimeRefreshAt = Date.now()
+      if (isHomeMounted) {
+          scheduleForegroundRealtimeSync()
+      }
 
       // --- 您 onMounted 中的其余逻辑保持不变 ---
-      if (window.history.state && window.history.state.newUser) {
-          setTimeout(() => {
-              isWelcomeModalVisible.value = true
+      if (isHomeMounted && window.history.state && window.history.state.newUser) {
+          welcomeModalTimer = window.setTimeout(() => {
+              welcomeModalTimer = null
+              if (isHomeMounted) isWelcomeModalVisible.value = true
           }, 500)
 
           const newState = { ...window.history.state, newUser: false }
@@ -3266,6 +3388,7 @@
       }
   })
   onUnmounted(() => {
+      isHomeMounted = false
       if (isContactModalVisible.value) {
           setContactBackgroundScrollLock(false)
       }
@@ -3274,6 +3397,15 @@
       }
       if (myChart) {
           myChart.dispose()
+          myChart = null
+      }
+      if (rechargeOpenTimer !== null) {
+          window.clearTimeout(rechargeOpenTimer)
+          rechargeOpenTimer = null
+      }
+      if (welcomeModalTimer !== null) {
+          window.clearTimeout(welcomeModalTimer)
+          welcomeModalTimer = null
       }
       stopPolling()
 
@@ -3282,8 +3414,11 @@
       window.removeEventListener('keydown', handleHomeRealtimeRefreshKeydown)
       window.removeEventListener('keydown', handleStrategyObservationEscape)
       window.removeEventListener('scroll', hideStrategyObservationTooltip, true)
+      window.removeEventListener('resize', handleMarketModalChartResize)
       document.removeEventListener('click', hideStrategyObservationTooltip)
       document.removeEventListener('visibilitychange', handleHomeVisibilityChange)
+      document.removeEventListener('visibilitychange', handleForegroundRealtimeScheduleVisibility)
+      clearForegroundRealtimeSyncTimer()
       homeRealtimeCalendarController?.abort()
       if (adminScanTimer !== null) {
           window.clearTimeout(adminScanTimer)
@@ -3297,11 +3432,361 @@
           window.clearTimeout(homeRealtimeRefreshFeedbackTimer)
           homeRealtimeRefreshFeedbackTimer = null
       }
+      cancelHomeVisualAnimations()
   })
 
   watch(latestStar, newStar => {
       updateLatestTemperature(newStar)
   })
+
+  // --- 前台整分钟 +8 秒精准自动同步走势（与 6 个实时云函数 cron 触发点对齐） ---
+  const FOREGROUND_SYNC_OFFSET_SECONDS = 8
+  let foregroundRealtimeSyncTimer: number | null = null
+  let lastForegroundSyncSlotKey = ''
+
+  const clearForegroundRealtimeSyncTimer = () => {
+      if (foregroundRealtimeSyncTimer !== null) {
+          window.clearTimeout(foregroundRealtimeSyncTimer)
+          foregroundRealtimeSyncTimer = null
+      }
+  }
+
+  const getShanghaiClockWithSeconds = (nowMs = Date.now()) => {
+      const date = new Date(nowMs)
+      const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hourCycle: 'h23'
+      }).formatToParts(date)
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+      const hour = Number(values.hour === '24' ? '0' : values.hour)
+      const minute = Number(values.minute)
+      const second = Number(values.second)
+      const millisecond = nowMs % 1000
+      return {
+          weekday: values.weekday,
+          dateKey: `${values.year}-${values.month}-${values.day}`,
+          secOfDay: hour * 3600 + minute * 60 + second + millisecond / 1000
+      }
+  }
+
+  const getNextForegroundRealtimeSyncTarget = (nowMs = Date.now()) => {
+      const { weekday, dateKey, secOfDay } = getShanghaiClockWithSeconds(nowMs)
+      if (!['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(weekday)) return null
+
+      // 云函数在交易时段每分钟 :00 触发（14:40-14:59 含权/可转债/动量在 :30 错峰触发），+8 秒等待入库完成后拉取
+      const offset = FOREGROUND_SYNC_OFFSET_SECONDS
+      const morningStart = 9 * 3600 + 30 * 60 + offset
+      const morningEnd = 11 * 3600 + 30 * 60 + offset
+      const afternoonStart = 13 * 3600 + offset
+      const staggerStart = 14 * 3600 + 40 * 60 + offset
+      const afternoonLastStagger = 14 * 3600 + 59 * 60 + 30 + offset
+      const closeMain = 15 * 3600 + offset
+      const closeCorrection = 15 * 3600 + 2 * 60 + offset
+
+      const minNextSec = secOfDay + 1.2
+      let nextSec: number | null = null
+
+      if (minNextSec <= morningStart) {
+          nextSec = morningStart
+      } else if (minNextSec <= morningEnd) {
+          const minutesFromStart = Math.ceil((minNextSec - morningStart) / 60)
+          nextSec = morningStart + minutesFromStart * 60
+      } else if (minNextSec <= afternoonStart) {
+          nextSec = afternoonStart
+      } else if (minNextSec <= staggerStart) {
+          const minutesFromAfternoon = Math.ceil((minNextSec - afternoonStart) / 60)
+          nextSec = afternoonStart + minutesFromAfternoon * 60
+      } else if (minNextSec <= afternoonLastStagger) {
+          const halfMinutesFromStagger = Math.ceil((minNextSec - staggerStart) / 30)
+          nextSec = staggerStart + halfMinutesFromStagger * 30
+      } else if (minNextSec <= closeMain) {
+          nextSec = closeMain
+      } else if (minNextSec <= closeCorrection) {
+          nextSec = closeCorrection
+      }
+
+      if (nextSec === null) return null
+      const delayMs = Math.max(1000, Math.round((nextSec - secOfDay) * 1000))
+      const slotKey = `${dateKey}-${Math.round(nextSec)}`
+      return { dateKey, delayMs, slotKey }
+  }
+
+  const runForegroundRealtimeSync = async (expectedDateKey: string, slotKey: string) => {
+      if (!isHomeMounted || document.visibilityState !== 'visible') return
+      if (slotKey === lastForegroundSyncSlotKey) {
+          scheduleForegroundRealtimeSync()
+          return
+      }
+
+      try {
+          const isOpen = await isHomeTradingDay(expectedDateKey)
+          if (!isOpen) return // 非交易日当天不再继续调度
+      } catch (error) {
+          try {
+              throwIfAuthExpired(error)
+          } catch {
+              return
+          }
+          console.warn('Foreground realtime trading-day check failed:', error)
+          scheduleForegroundRealtimeSync()
+          return
+      }
+
+      if (!isHomeMounted || document.visibilityState !== 'visible') return
+      if (homeRealtimeRefreshPromise) {
+          scheduleForegroundRealtimeSync()
+          return
+      }
+
+      lastForegroundSyncSlotKey = slotKey
+      lastHomeRealtimeRefreshAt = Date.now()
+      setHomeRealtimeRefreshState('refreshing')
+      homeRealtimeRefreshPromise = fetchHomeRealtimeData()
+          .then(() => {
+              setHomeRealtimeRefreshState('success')
+          })
+          .catch(error => {
+              setHomeRealtimeRefreshState('error')
+              try {
+                  throwIfAuthExpired(error)
+              } catch {
+                  return
+              }
+              console.warn('Foreground realtime scheduled refresh failed; keeping existing data:', error)
+          })
+          .finally(() => {
+              homeRealtimeRefreshPromise = null
+              if (isHomeMounted && document.visibilityState === 'visible') {
+                  scheduleForegroundRealtimeSync()
+              }
+          })
+  }
+
+  const scheduleForegroundRealtimeSync = () => {
+      clearForegroundRealtimeSyncTimer()
+      if (!isHomeMounted || document.visibilityState !== 'visible') return
+
+      const target = getNextForegroundRealtimeSyncTarget()
+      if (!target) return
+
+      // 若已缓存确认今天是非交易日，直接不挂定时器
+      if (homeTradingDay?.date === target.dateKey && !homeTradingDay.isOpen) return
+
+      foregroundRealtimeSyncTimer = window.setTimeout(() => {
+          foregroundRealtimeSyncTimer = null
+          void runForegroundRealtimeSync(target.dateKey, target.slotKey)
+      }, target.delayMs)
+  }
+
+  const handleForegroundRealtimeScheduleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+          scheduleForegroundRealtimeSync()
+      } else {
+          clearForegroundRealtimeSyncTimer()
+      }
+  }
+
+  // --- 首页科技终端追光微倾与数字滚跳动效 ---
+  const prefersReducedMotion = () => {
+      return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  const canUseFinePointerEffects = () => {
+      return (
+          typeof window !== 'undefined' &&
+          !prefersReducedMotion() &&
+          window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      )
+  }
+
+  const techCardRafMap = new WeakMap<HTMLElement, number>()
+  const handleTechCardMove = (event: PointerEvent, maxTilt = 3) => {
+      if (event.pointerType !== 'mouse' || !canUseFinePointerEffects()) return
+      const card = event.currentTarget as HTMLElement | null
+      if (!card) return
+
+      const clientX = event.clientX
+      const clientY = event.clientY
+      const prevRaf = techCardRafMap.get(card)
+      if (prevRaf) window.cancelAnimationFrame(prevRaf)
+
+      const rafId = window.requestAnimationFrame(() => {
+          techCardRafMap.delete(card)
+          const rect = card.getBoundingClientRect()
+          if (!rect.width || !rect.height) return
+          const relX = Math.max(0, Math.min(rect.width, clientX - rect.left))
+          const relY = Math.max(0, Math.min(rect.height, clientY - rect.top))
+          const normX = (relX / rect.width - 0.5) * 2
+          const normY = (relY / rect.height - 0.5) * 2
+
+          card.style.setProperty('--mx', `${relX.toFixed(1)}px`)
+          card.style.setProperty('--my', `${relY.toFixed(1)}px`)
+          card.style.setProperty('--tilt-x', `${(-normY * maxTilt).toFixed(2)}deg`)
+          card.style.setProperty('--tilt-y', `${(normX * maxTilt).toFixed(2)}deg`)
+          card.style.setProperty('--spot-opacity', '1')
+      })
+      techCardRafMap.set(card, rafId)
+  }
+
+  const handleTechCardLeave = (event: PointerEvent) => {
+      const card = event.currentTarget as HTMLElement | null
+      if (!card) return
+      const prevRaf = techCardRafMap.get(card)
+      if (prevRaf) {
+          window.cancelAnimationFrame(prevRaf)
+          techCardRafMap.delete(card)
+      }
+      card.style.setProperty('--tilt-x', '0deg')
+      card.style.setProperty('--tilt-y', '0deg')
+      card.style.setProperty('--spot-opacity', '0')
+  }
+
+  const animatedTemperature = ref(latestTemperature.value)
+  let temperatureCountRaf: number | null = null
+  const animatedRealtimeReturns = ref<Record<string, number>>({})
+  const realtimeCountRafMap = new Map<string, number>()
+
+  const cancelHomeVisualAnimations = () => {
+      if (temperatureCountRaf !== null) {
+          window.cancelAnimationFrame(temperatureCountRaf)
+          temperatureCountRaf = null
+      }
+      realtimeCountRafMap.forEach(rafId => window.cancelAnimationFrame(rafId))
+      realtimeCountRafMap.clear()
+  }
+
+  const animateNumericValue = (
+      from: number,
+      to: number,
+      durationMs: number,
+      onUpdate: (value: number) => void,
+      onRegisterRaf: (id: number | null) => void
+  ) => {
+      if (!Number.isFinite(to) || prefersReducedMotion() || Math.abs(to - from) < 0.005) {
+          onUpdate(to)
+          onRegisterRaf(null)
+          return
+      }
+      const startTime = performance.now()
+      const delta = to - from
+      const tick = (now: number) => {
+          const progress = Math.min(1, (now - startTime) / durationMs)
+          const eased = 1 - Math.pow(2, -10 * progress)
+          onUpdate(progress >= 1 ? to : from + delta * eased)
+          if (progress < 1) {
+              onRegisterRaf(window.requestAnimationFrame(tick))
+          } else {
+              onRegisterRaf(null)
+          }
+      }
+      onRegisterRaf(window.requestAnimationFrame(tick))
+  }
+
+  watch(latestTemperature, nextTemp => {
+      if (temperatureCountRaf !== null) {
+          window.cancelAnimationFrame(temperatureCountRaf)
+          temperatureCountRaf = null
+      }
+      const start = Number.isFinite(animatedTemperature.value) ? animatedTemperature.value : 0
+      animateNumericValue(
+          start,
+          nextTemp,
+          620,
+          value => {
+              animatedTemperature.value = value
+          },
+          id => {
+              temperatureCountRaf = id
+          }
+      )
+  })
+
+  watch(
+      () => strategyRealtimeNavs.value.map(item => `${item.id}:${item.isLoaded ? item.dailyReturn : 'unloaded'}`),
+      () => {
+          strategyRealtimeNavs.value.forEach(item => {
+              if (!item.isLoaded || !Number.isFinite(item.dailyReturn)) return
+              const prevRaf = realtimeCountRafMap.get(item.id)
+              if (prevRaf) {
+                  window.cancelAnimationFrame(prevRaf)
+                  realtimeCountRafMap.delete(item.id)
+              }
+              const current = animatedRealtimeReturns.value[item.id]
+              const from = Number.isFinite(current) ? current : 0
+              animateNumericValue(
+                  from,
+                  item.dailyReturn,
+                  560,
+                  value => {
+                      animatedRealtimeReturns.value = {
+                          ...animatedRealtimeReturns.value,
+                          [item.id]: value
+                      }
+                  },
+                  id => {
+                      if (id === null) {
+                          realtimeCountRafMap.delete(item.id)
+                      } else {
+                          realtimeCountRafMap.set(item.id, id)
+                      }
+                  }
+              )
+          })
+      },
+      { immediate: true }
+  )
+
+  const formatAnimatedRealtimePercent = (item: StrategyRealtimeNav) => {
+      if (!item.isLoaded || !Number.isFinite(item.dailyReturn)) return '--'
+      const displayVal = animatedRealtimeReturns.value[item.id]
+      const value = Number.isFinite(displayVal) ? displayVal : item.dailyReturn
+      return formatRealtimePercent(value, true)
+  }
+
+  const marketTemperatureGlow = computed(() => {
+      const value = latestTemperature.value
+      if (value < 35) return '#2dd4bf'
+      if (value < 65) return '#fbbf24'
+      return '#fb7185'
+  })
+
+  const sparklineZeroY = (item: StrategyRealtimeNav) => {
+      const values = getRealtimeChartValues(item)
+      if (values.length === 0) return 22
+      const scaleValues = item.id === 'momentum' ? getLargeChartScaleValues(item) : values
+      const min = Math.min(...scaleValues)
+      const max = Math.max(...scaleValues)
+      const range = max - min || 1
+      const baseAmount = getRealtimeBaseAmount(item) || values[0]
+      const y = 44 - 4 - ((baseAmount - min) / range) * (44 - 8)
+      return Number(Math.max(4, Math.min(40, y)).toFixed(2))
+  }
+
+  const sparklineEndCoords = (item: StrategyRealtimeNav) => {
+      const values = getRealtimeChartValues(item)
+      if (values.length === 0) return null
+      const points = buildChartPointList(
+          values,
+          120,
+          44,
+          4,
+          getRealtimeChartTimes(item),
+          item.id === 'momentum' ? getLargeChartScaleValues(item) : undefined
+      )
+      const lastPoint = points[points.length - 1]
+      if (!lastPoint) return null
+      return {
+          xPercent: Number(((lastPoint.x / 120) * 100).toFixed(2)),
+          yPercent: Number(((lastPoint.y / 44) * 100).toFixed(2))
+      }
+  }
 
   const marketTemperaturePercent = computed(() => {
       return `${Math.max(0, Math.min(100, latestTemperature.value))}%`
@@ -3383,7 +3868,7 @@
       if (isVisible && historyState === 'loaded' && processedMarketData.value.length > 0) {
           nextTick(() => {
               if (echartContainer.value) {
-                  myChart = echarts.init(echartContainer.value)
+                  myChart = echarts.init(echartContainer.value, XKDN_ECHARTS_THEME_NAME)
                   const dates = processedMarketData.value.map(item => item.day)
                   const temperatureValues = processedMarketData.value.map(item =>
                       item.temperature.toFixed(2)
@@ -3805,7 +4290,7 @@
   .realtime-detail-link { padding: .5rem .7rem; color: #8bd8ff; font-size: .85rem; text-decoration: none; border: 1px solid rgb(0 170 255 / 35%); border-radius: 6px; background: rgb(0 170 255 / 8%); white-space: nowrap; }
   .realtime-detail-link:hover { background: rgb(0 170 255 / 16%); }
   .quick-menu-card.nasdaq-premium {
-      --menu-accent: #fb923c;
+      --menu-accent: #60a5fa;
   }
   .admin-access-scan {
       position: fixed;
@@ -4577,7 +5062,7 @@
       animation: realtime-card-refresh-sweep 1.35s ease-in-out infinite;
   }
 
-  .realtime-nav-card.is-refreshing > * {
+  .realtime-nav-card.is-refreshing > :not(.tech-card-spotlight, .tech-card-border-beam) {
       position: relative;
       z-index: 1;
   }
@@ -5075,7 +5560,7 @@
   }
 
   .quick-menu-card.all-weather {
-      --menu-accent: #0af;
+      --menu-accent: #38bdf8;
   }
 
   .quick-menu-card.convertible-bond {
@@ -5113,24 +5598,23 @@
   }
 
   .quick-menu-card.live-account {
-      --menu-accent: #5397b5;
+      --menu-accent: #5eb5d8;
   }
 
-
   .quick-menu-card.portfolio-lab {
-      --menu-accent: #6366f1;
+      --menu-accent: #818cf8;
   }
 
   .quick-menu-card.handy-tools {
-      --menu-accent: #8a2be2;
+      --menu-accent: #c084fc;
   }
 
   .quick-menu-card.lof-monitor {
-      --menu-accent: #0af;
+      --menu-accent: #22d3ee;
   }
 
   .quick-menu-card.about-us {
-      --menu-accent: #ffc107;
+      --menu-accent: #cbd5e1;
   }
 
   .quick-menu-card.wealth-map {
@@ -5138,7 +5622,7 @@
   }
 
   .quick-menu-card.investment-ledger {
-      --menu-accent: #4ecdc4;
+      --menu-accent: #2dd4bf;
   }
 
   .features-grid {
@@ -8804,6 +9288,971 @@
           top: -1rem;
           padding: 0.75rem 1rem;
           margin: -1rem -1rem 0.9rem;
+      }
+  }
+
+  /* =========================================================================
+     方案 C：量化终端 × Linear 暗黑玻璃光影（含移动端自适应与静谧模式降级）
+     ========================================================================= */
+
+  .home-page-wrapper {
+      position: relative;
+      isolation: isolate;
+      background: #060a10;
+      background-color: #060a10;
+  }
+
+  .home-tech-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+  }
+
+  .home-tech-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+          linear-gradient(to right, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
+          linear-gradient(to bottom, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
+          radial-gradient(circle at 1px 1px, rgb(125 211 252 / 14%) 1px, transparent 0);
+      background-size: 36px 36px, 36px 36px, 36px 36px;
+      mask-image: radial-gradient(ellipse 84% 70% at 50% 18%, #000 18%, rgb(0 0 0 / 55%) 56%, transparent 92%);
+      -webkit-mask-image: radial-gradient(ellipse 84% 70% at 50% 18%, #000 18%, rgb(0 0 0 / 55%) 56%, transparent 92%);
+      opacity: 0.9;
+      transition: opacity 0.35s ease;
+  }
+
+  .home-tech-aurora {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(78px);
+      will-change: transform, opacity;
+      transition: opacity 0.35s ease;
+  }
+
+  .home-tech-aurora-primary {
+      top: -18vh;
+      left: 16%;
+      width: min(68vw, 760px);
+      height: min(42vh, 380px);
+      background: radial-gradient(circle, rgb(14 165 233 / 22%) 0%, rgb(45 212 191 / 10%) 45%, transparent 74%);
+      animation: home-aurora-drift 14s ease-in-out infinite alternate;
+  }
+
+  .home-tech-aurora-secondary {
+      top: 10vh;
+      right: 8%;
+      width: min(52vw, 560px);
+      height: min(38vh, 340px);
+      background: radial-gradient(circle, rgb(99 102 241 / 16%) 0%, rgb(56 189 248 / 8%) 48%, transparent 74%);
+      animation: home-aurora-drift 18s ease-in-out infinite alternate-reverse;
+  }
+
+  .home-tech-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 92% 84% at 50% 42%, transparent 52%, rgb(2 6 12 / 72%) 100%);
+  }
+
+  @keyframes home-aurora-drift {
+      0% {
+          opacity: 0.78;
+          transform: translate3d(-16px, 0, 0) scale(1);
+      }
+
+      100% {
+          opacity: 1;
+          transform: translate3d(20px, 14px, 0) scale(1.06);
+      }
+  }
+
+  .main-container {
+      position: relative;
+      z-index: 1;
+      box-sizing: border-box;
+  }
+
+  /* 顶部 Masthead：极简金属质感品牌 */
+  .home-brand .main-title {
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 22px rgb(56 189 248 / 12%);
+  }
+
+  .brand-signature {
+      color: #38bdf8;
+      font-weight: inherit;
+      line-height: inherit;
+      text-shadow: 0 0 14px rgb(56 189 248 / 36%);
+  }
+
+  /* 区块标题：光柱 + 英文等宽编号 + 渐隐激光分隔线 */
+  .home-section-head {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      margin: 1.25rem 0 0.78rem;
+  }
+
+  .home-section-head .home-section-title {
+      margin: 0;
+      gap: 0.55rem;
+      flex: 0 0 auto;
+  }
+
+  .section-accent-bar {
+      width: 3px;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #67e8f9 0%, #38bdf8 55%, rgb(56 189 248 / 20%) 100%);
+      box-shadow: 0 0 10px rgb(56 189 248 / 65%);
+      flex: 0 0 auto;
+  }
+
+  .section-en-tag {
+      font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: rgb(148 180 210 / 52%);
+      line-height: 1;
+      transform: translateY(0.5px);
+  }
+
+  .section-divider-line {
+      height: 1px;
+      flex: 1 1 auto;
+      background: linear-gradient(90deg, rgb(56 189 248 / 32%) 0%, rgb(148 180 210 / 12%) 35%, transparent 100%);
+  }
+
+  /* 核心交互特效：探照光玻璃边框 + 3D 微倾视差 */
+  .tech-interactive-card {
+      --mx: 50%;
+      --my: 50%;
+      --tilt-x: 0deg;
+      --tilt-y: 0deg;
+      --spot-opacity: 0;
+
+      position: relative;
+      transform: perspective(920px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, 0, 0);
+      transition:
+          transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+          border-color 0.22s ease,
+          background 0.22s ease,
+          box-shadow 0.25s ease;
+      will-change: transform;
+  }
+
+  .tech-interactive-card:hover {
+      transition:
+          transform 0.09s linear,
+          border-color 0.22s ease,
+          background 0.22s ease,
+          box-shadow 0.25s ease;
+  }
+
+  .tech-card-spotlight,
+  .tech-card-border-beam {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: var(--spot-opacity);
+      transition: opacity 0.28s ease;
+  }
+
+  .tech-card-spotlight {
+      z-index: 1;
+      background: radial-gradient(
+          260px circle at var(--mx) var(--my),
+          color-mix(in srgb, var(--card-beam-color, var(--overview-accent, var(--menu-accent, #38bdf8))) 14%, transparent),
+          transparent 68%
+      );
+  }
+
+  .tech-card-border-beam {
+      z-index: 4;
+      padding: 1px;
+      background: radial-gradient(
+          220px circle at var(--mx) var(--my),
+          color-mix(in srgb, var(--card-beam-color, var(--overview-accent, var(--menu-accent, #38bdf8))) 88%, #fff 12%),
+          transparent 68%
+      );
+      mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+      -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      -webkit-mask-composite: xor;
+  }
+
+  .tech-interactive-card > :not(.tech-card-spotlight, .tech-card-border-beam, .quick-menu-lock-overlay, .quick-menu-arrow) {
+      position: relative;
+      z-index: 2;
+  }
+
+  /* 顶部双状态卡玻璃质感与精密温度计重构 */
+  .status-overview-card {
+      background:
+          linear-gradient(135deg, rgb(126 195 231 / 7%), transparent 56%),
+          linear-gradient(180deg, rgb(17 27 40 / 88%), rgb(11 18 28 / 92%));
+      border-color: rgb(148 180 210 / 16%);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 8%),
+          0 10px 28px rgb(0 0 0 / 28%);
+      backdrop-filter: blur(12px);
+  }
+
+  .status-overview-card.is-interactive:hover {
+      transform: perspective(920px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, -2px, 0);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 12%),
+          0 14px 34px rgb(0 0 0 / 36%),
+          0 0 24px color-mix(in srgb, var(--overview-accent) 14%, transparent);
+  }
+
+  .market-temperature-value strong {
+      font-family: ui-monospace, 'DIN Alternate', 'Cascadia Code', 'Segoe UI', sans-serif;
+      color: #f8fafc;
+      text-shadow: 0 0 18px color-mix(in srgb, var(--temp-glow, #38bdf8) 42%, transparent);
+  }
+
+  .thermometer-gauge .label.cheap {
+      color: #2dd4bf;
+  }
+
+  .thermometer-gauge .label.expensive {
+      color: #fb7185;
+  }
+
+  .gauge-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9 0%, #2dd4bf 26%, #fbbf24 58%, #f97316 80%, #fb7185 100%);
+      box-shadow:
+          inset 0 1px 2px rgb(0 0 0 / 45%),
+          0 0 14px color-mix(in srgb, var(--temp-glow, #38bdf8) 28%, transparent);
+  }
+
+  .gauge-ticks {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent calc(5% - 1px),
+          rgb(6 10 16 / 46%) calc(5% - 1px),
+          rgb(6 10 16 / 46%) 5%
+      );
+      pointer-events: none;
+  }
+
+  .indicator-head {
+      top: -17px;
+      width: 11px;
+      height: 11px;
+      background-color: #f8fafc;
+      border: 2px solid #09111a;
+      box-shadow:
+          0 0 0 2px color-mix(in srgb, var(--temp-glow, #38bdf8) 45%, transparent),
+          0 0 12px var(--temp-glow, #38bdf8);
+  }
+
+  .indicator-line {
+      top: -9px;
+      width: 2px;
+      height: 20px;
+      background: linear-gradient(180deg, #fff 0%, var(--temp-glow, #38bdf8) 100%);
+      box-shadow: 0 0 8px var(--temp-glow, #38bdf8);
+  }
+
+  /* 策略状态六通道底部发光状态轨 */
+  .strategy-status-item {
+      padding-bottom: 0.24rem;
+  }
+
+  .strategy-status-rail {
+      display: block;
+      width: 68%;
+      height: 2px;
+      margin-top: 0.08rem;
+      border-radius: 999px;
+      background: rgb(148 163 184 / 24%);
+      box-shadow: 0 0 8px transparent;
+      transition: width 0.25s ease, opacity 0.25s ease;
+  }
+
+  .strategy-status-item.new-high .strategy-status-rail {
+      background: linear-gradient(90deg, transparent, #5eead4, transparent);
+      box-shadow: 0 0 8px rgb(94 234 212 / 55%);
+  }
+
+  .strategy-status-item.repairing .strategy-status-rail {
+      background: linear-gradient(90deg, transparent, #93c5fd, transparent);
+      box-shadow: 0 0 8px rgb(147 197 253 / 45%);
+  }
+
+  .strategy-status-item.drawdown .strategy-status-rail {
+      background: linear-gradient(90deg, transparent, #fda4af, transparent);
+      box-shadow: 0 0 8px rgb(253 164 175 / 45%);
+  }
+
+  .strategy-status-item.invalid .strategy-status-rail {
+      background: linear-gradient(90deg, transparent, #fbbf24, transparent);
+      box-shadow: 0 0 8px rgb(251 191 36 / 45%);
+  }
+
+  .strategy-observation-card:hover .strategy-status-rail {
+      width: 82%;
+  }
+
+  /* 中间 6 张策略表现卡：贴合圆角弧度的 HUD 角弧 + 不抬高卡片 + 折线渐变 & 脉动端点 */
+  .realtime-six-card {
+      background:
+          linear-gradient(165deg, color-mix(in srgb, var(--accent-color) 11%, transparent) 0%, transparent 46%),
+          linear-gradient(180deg, rgb(17 27 40 / 88%), rgb(10 17 27 / 94%));
+      border: 1px solid color-mix(in srgb, var(--accent-color) 20%, rgb(148 180 210 / 15%));
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 8%),
+          0 10px 26px rgb(0 0 0 / 28%);
+      backdrop-filter: blur(12px);
+  }
+
+  .realtime-six-card::before {
+      opacity: 0.36;
+      transform: scaleX(0.42);
+      transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* 沿卡片圆角弧线精准贴合的四段发光角弧，绝不凸出圆角边框 */
+  .realtime-six-card::after {
+      inset: 0;
+      border-radius: inherit;
+      border: 1.5px solid var(--accent-color);
+      background: none;
+      box-sizing: border-box;
+      mask-image:
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000);
+      -webkit-mask-image:
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000);
+      mask-position: top left, top right, bottom left, bottom right;
+      -webkit-mask-position: top left, top right, bottom left, bottom right;
+      mask-size: 16px 16px;
+      -webkit-mask-size: 16px 16px;
+      mask-repeat: no-repeat;
+      -webkit-mask-repeat: no-repeat;
+      opacity: 0.24;
+      transition: opacity 0.24s ease, mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1), -webkit-mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .realtime-six-card.is-refreshing {
+      transform: none;
+  }
+
+  .realtime-six-card .realtime-card-top {
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+      min-height: 1.25rem;
+  }
+
+  .realtime-six-card .strategy-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+  }
+
+  .realtime-six-card .realtime-card-time {
+      white-space: nowrap;
+  }
+
+  .realtime-six-card.is-refreshing > .tech-card-spotlight,
+  .realtime-six-card.is-refreshing > .tech-card-border-beam {
+      position: absolute;
+      inset: 0;
+  }
+
+  .realtime-six-card.is-refreshing::after {
+      border: 0;
+      mask-image: none;
+      -webkit-mask-image: none;
+      background: linear-gradient(
+          105deg,
+          transparent 28%,
+          color-mix(in srgb, var(--accent-color) 18%, transparent) 48%,
+          transparent 68%
+      );
+      opacity: 1;
+  }
+
+  .realtime-six-card.is-interactive:hover {
+      transform: perspective(920px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, 0, 0);
+      background:
+          linear-gradient(165deg, color-mix(in srgb, var(--accent-color) 16%, transparent) 0%, transparent 52%),
+          linear-gradient(180deg, rgb(20 33 48 / 92%), rgb(12 20 32 / 96%));
+      border-color: color-mix(in srgb, var(--accent-color) 62%, transparent);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 14%),
+          0 12px 28px rgb(0 0 0 / 34%),
+          0 0 22px color-mix(in srgb, var(--accent-color) 16%, transparent);
+  }
+
+  .realtime-six-card.is-interactive.is-refreshing:hover {
+      transform: none;
+  }
+
+  .realtime-six-card.is-interactive:hover::before {
+      opacity: 0.95;
+      transform: scaleX(1);
+  }
+
+  .realtime-six-card.is-interactive:hover:not(.is-refreshing)::after {
+      mask-size: 22px 22px;
+      -webkit-mask-size: 22px 22px;
+      opacity: 0.92;
+  }
+
+  .realtime-six-card .realtime-card-value strong {
+      font-family: ui-monospace, 'DIN Alternate', 'Cascadia Code', 'Segoe UI', sans-serif;
+  }
+
+  .realtime-six-card .realtime-card-value strong.positive {
+      text-shadow: 0 0 16px rgb(248 113 113 / 34%);
+  }
+
+  .realtime-six-card .realtime-card-value strong.negative {
+      text-shadow: 0 0 16px rgb(34 197 94 / 32%);
+  }
+
+  .realtime-card-chart {
+      position: relative;
+  }
+
+  .realtime-chart-zero-line {
+      stroke: rgb(148 163 184 / 24%);
+      stroke-width: 0.8;
+      stroke-dasharray: 2.5 2.5;
+  }
+
+  .realtime-six-card .realtime-chart-area {
+      opacity: 0.95;
+  }
+
+  .realtime-six-card .realtime-chart-line-glow {
+      opacity: 0.28;
+  }
+
+  .sparkline-live-beacon {
+      position: absolute;
+      z-index: 3;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 1.5px solid var(--accent-color);
+      box-shadow: 0 0 8px var(--accent-color), 0 0 14px color-mix(in srgb, var(--accent-color) 65%, transparent);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+  }
+
+  .sparkline-live-beacon::after {
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-color);
+      content: '';
+      animation: sparkline-beacon-ring 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  }
+
+  @keyframes sparkline-beacon-ring {
+      0% {
+          opacity: 0.85;
+          transform: scale(0.6);
+      }
+
+      100% {
+          opacity: 0;
+          transform: scale(2.2);
+      }
+  }
+
+  /* 下方策略与工具卡片：玻璃折射顶边 + 入口微箭标 + 科技锁态（替换原生 emoji） */
+  .quick-menu-card {
+      background:
+          linear-gradient(145deg, color-mix(in srgb, var(--menu-accent, #60a5fa) 6%, transparent), transparent 52%),
+          linear-gradient(180deg, rgb(16 25 37 / 86%), rgb(10 16 25 / 92%));
+      border-color: rgb(148 180 210 / 14%);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 7%),
+          0 8px 22px rgb(0 0 0 / 24%);
+      backdrop-filter: blur(10px);
+  }
+
+  .quick-menu-card:hover {
+      transform: perspective(920px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, -2.5px, 0);
+      background:
+          linear-gradient(145deg, color-mix(in srgb, var(--menu-accent, #60a5fa) 14%, transparent), color-mix(in srgb, var(--menu-accent, #60a5fa) 4%, transparent)),
+          rgb(14 22 34 / 94%);
+      border-color: color-mix(in srgb, var(--menu-accent, #60a5fa) 48%, transparent);
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 13%),
+          0 0 16px color-mix(in srgb, var(--menu-accent, #60a5fa) 22%, transparent),
+          0 12px 28px rgb(0 0 0 / 32%);
+  }
+
+  .quick-menu-card:active {
+      transform: perspective(920px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0);
+  }
+
+  /* 方案 C + 做法 1：静止统一黑曜石 + 冰银暗金图标，悬浮点亮每张卡专属主题色 */
+  .home-page-wrapper .quick-menu-card {
+      background: linear-gradient(165deg, rgb(248 250 252 / 3.5%), transparent 46%), linear-gradient(180deg, rgb(15 23 35 / 90%), rgb(10 16 25 / 95%));
+      border-color: rgb(203 213 225 / 13%);
+  }
+
+  .home-page-wrapper .quick-menu-card:hover {
+      background:
+          radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--menu-accent, #e5be73) 14%, transparent), transparent 56%),
+          linear-gradient(155deg, color-mix(in srgb, var(--menu-accent, #e5be73) 10%, transparent), color-mix(in srgb, var(--menu-accent, #e5be73) 2%, transparent) 52%, transparent),
+          rgb(14 22 34 / 95%);
+      border-color: color-mix(in srgb, var(--menu-accent, #e5be73) 44%, transparent);
+      box-shadow:
+          inset 0 1px 0 color-mix(in srgb, var(--menu-accent, #e5be73) 22%, rgb(255 255 255 / 10%)),
+          0 0 18px color-mix(in srgb, var(--menu-accent, #e5be73) 18%, transparent),
+          0 12px 28px rgb(0 0 0 / 34%);
+  }
+
+  .home-page-wrapper .quick-menu-card .quick-menu-head {
+      gap: 0.82rem;
+  }
+
+  .home-page-wrapper .quick-menu-card .quick-menu-icon {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      background: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      opacity: 0.94;
+      filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  }
+
+  .home-page-wrapper .quick-menu-icon > .home-terminal-icon {
+      width: 30px;
+      height: 30px;
+  }
+
+  .home-page-wrapper .quick-menu-card:hover .quick-menu-icon {
+      opacity: 1;
+      transform: translateY(-1px) scale(1.05);
+      filter: brightness(1.12) drop-shadow(0 0 9px color-mix(in srgb, var(--menu-accent, #e5be73) 40%, transparent));
+  }
+
+  @media (max-width: 768px) {
+      .home-page-wrapper .quick-menu-card .quick-menu-head {
+          gap: 0.62rem;
+      }
+
+      .home-page-wrapper .quick-menu-card .quick-menu-icon {
+          width: 28px;
+          height: 28px;
+      }
+
+      .home-page-wrapper .quick-menu-icon > .home-terminal-icon {
+          width: 25px;
+          height: 25px;
+      }
+  }
+
+  .quick-menu-arrow {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      color: color-mix(in srgb, var(--menu-accent, #38bdf8) 78%, #e2e8f0);
+      background: color-mix(in srgb, var(--menu-accent, #38bdf8) 10%, rgb(15 23 42 / 55%));
+      border: 1px solid color-mix(in srgb, var(--menu-accent, #38bdf8) 26%, transparent);
+      opacity: 0;
+      transform: translate(-3px, 3px);
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+  }
+
+  .quick-menu-arrow svg {
+      width: 12px;
+      height: 12px;
+  }
+
+  .quick-menu-card:hover .quick-menu-arrow {
+      opacity: 1;
+      transform: translate(0, 0);
+  }
+
+  .quick-menu-title-wrap small {
+      color: #fde68a;
+      background: linear-gradient(135deg, rgb(251 191 36 / 18%), rgb(245 158 11 / 8%));
+      border-color: rgb(251 191 36 / 45%);
+      box-shadow: 0 0 10px rgb(251 191 36 / 14%);
+      letter-spacing: 0.06em;
+  }
+
+  /* 彻底覆盖旧的原生 🔒 emoji 锁遮罩，改用精致 SVG 科技锁 */
+  .quick-menu-card.disabled-card::after {
+      content: '';
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+  }
+
+  .quick-menu-lock-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border-radius: inherit;
+      background:
+          repeating-linear-gradient(
+              -45deg,
+              rgb(148 163 184 / 4%) 0,
+              rgb(148 163 184 / 4%) 6px,
+              transparent 6px,
+              transparent 12px
+          ),
+          rgb(6 10 18 / 64%);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      transition: opacity 0.24s ease;
+      pointer-events: none;
+  }
+
+  .quick-menu-card.disabled-card:hover .quick-menu-lock-overlay,
+  .quick-menu-card.disabled-card:focus-visible .quick-menu-lock-overlay {
+      opacity: 1;
+  }
+
+  .quick-menu-lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      padding: 0.4rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid rgb(251 191 36 / 42%);
+      background: linear-gradient(135deg, rgb(24 32 46 / 92%), rgb(12 18 28 / 96%));
+      box-shadow: 0 6px 20px rgb(0 0 0 / 42%), 0 0 16px rgb(251 191 36 / 18%);
+      color: #fde68a;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+  }
+
+  .quick-menu-lock-badge svg {
+      width: 15px;
+      height: 15px;
+      color: #fbbf24;
+      flex: 0 0 auto;
+  }
+
+  /* 底部悬浮玻璃 Dock 栏（Command Bar） */
+  .user-actions-footer {
+      margin-top: 1.5rem;
+      padding: 0.25rem 0 0.5rem;
+  }
+
+  .command-dock {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+      max-width: 100%;
+      padding: 0.48rem 0.78rem 0.48rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid rgb(148 180 210 / 18%);
+      background: linear-gradient(180deg, rgb(17 27 40 / 82%), rgb(10 17 26 / 88%));
+      box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 9%),
+          0 12px 30px rgb(0 0 0 / 34%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+  }
+
+  .command-dock .membership-status {
+      gap: 0.42rem;
+      color: #cbd5e1;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+  }
+
+  .command-dock .membership-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      color: #fbbf24;
+      filter: drop-shadow(0 0 6px rgb(251 191 36 / 45%));
+      transform: none;
+  }
+
+  .command-dock .membership-icon svg {
+      width: 15px;
+      height: 15px;
+  }
+
+  .dock-divider {
+      width: 1px;
+      height: 16px;
+      background: linear-gradient(180deg, transparent, rgb(148 180 210 / 36%), transparent);
+      flex: 0 0 auto;
+  }
+
+  .command-dock .actions-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.24rem;
+  }
+
+  .command-dock .action-link.action-button {
+      padding: 0.34rem 0.68rem;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: #9cb0c6;
+      font-size: 0.8rem;
+      font-weight: 500;
+      line-height: 1.2;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .command-dock .action-link.action-button:hover:not(:disabled) {
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 12%);
+      border-color: rgb(56 189 248 / 32%);
+      text-shadow: 0 0 10px rgb(56 189 248 / 45%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  }
+
+  .command-dock .action-link.action-button-danger:hover:not(:disabled) {
+      color: #fecdd3;
+      background: rgb(244 63 94 / 12%);
+      border-color: rgb(244 63 94 / 32%);
+      text-shadow: 0 0 10px rgb(244 63 94 / 40%);
+  }
+
+  .command-dock .action-link.action-button:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+  }
+
+  /* 桌面单屏模式（>= 1258px）高度精密对齐 */
+  @media (min-width: 1258px) {
+      .home-page-wrapper .home-section-head {
+          margin: 0 0 0.62rem;
+      }
+
+      .home-page-wrapper .user-actions-footer {
+          margin: 0;
+          padding: 0;
+      }
+  }
+
+  /* 触控设备与移动端全面降级 & 专属布局适配 */
+  @media (hover: none), (pointer: coarse) {
+      .tech-card-spotlight,
+      .tech-card-border-beam {
+          display: none;
+      }
+
+      .tech-interactive-card,
+      .status-overview-card.is-interactive:hover,
+      .realtime-six-card.is-interactive:hover,
+      .quick-menu-card:hover {
+          transform: none;
+      }
+
+      .quick-menu-arrow {
+          opacity: 0.55;
+          transform: none;
+      }
+  }
+
+  @media (max-width: 1024px) {
+      .home-page-wrapper .main-container {
+          width: 100%;
+          padding-left: 0.25rem;
+          padding-right: 0.25rem;
+      }
+  }
+
+  @media (max-width: 768px) {
+      .home-page-wrapper {
+          padding: 0.85rem 0.85rem 1.25rem;
+      }
+
+      .home-page-wrapper .main-container {
+          padding-left: 0;
+          padding-right: 0;
+      }
+
+      .home-tech-grid {
+          background-size: 28px 28px, 28px 28px, 28px 28px;
+          opacity: 0.55;
+      }
+
+      .home-tech-aurora {
+          filter: blur(56px);
+          animation: none;
+      }
+
+      .home-masthead {
+          gap: 0.45rem;
+          padding: 0.1rem 0 0.8rem;
+          margin-bottom: 0.7rem;
+      }
+
+      .home-brand .main-title {
+          font-size: 1.55rem;
+      }
+
+      .home-section-head {
+          margin: 1rem 0 0.6rem;
+          gap: 0.6rem;
+      }
+
+      .market-overview-body {
+          gap: 0.85rem;
+          margin-top: 0.78rem;
+      }
+
+      .market-temperature-value strong {
+          font-size: 1.38rem;
+      }
+
+      .realtime-six-card {
+          padding: 0.85rem 0.72rem 0.78rem;
+          min-height: 158px;
+          border-radius: 12px;
+      }
+
+      .realtime-six-card::after {
+          mask-size: 14px 14px;
+          -webkit-mask-size: 14px 14px;
+          opacity: 0.18;
+      }
+
+      .sparkline-live-beacon {
+          width: 5px;
+          height: 5px;
+      }
+
+      .quick-menu-arrow {
+          top: 7px;
+          right: 7px;
+          width: 17px;
+          height: 17px;
+      }
+
+      .quick-menu-arrow svg {
+          width: 10px;
+          height: 10px;
+      }
+
+      .quick-menu-lock-badge {
+          padding: 0.3rem 0.58rem;
+          font-size: 0.7rem;
+      }
+
+      /* 移动端 Dock 切换为全宽圆角磨砂控制台面板 */
+      .user-actions-footer {
+          margin-top: 1.45rem;
+          padding: 0;
+          width: 100%;
+      }
+
+      .command-dock {
+          display: flex;
+          flex-direction: column;
+          gap: 0.65rem;
+          width: 100%;
+          padding: 0.8rem 0.75rem;
+          border-radius: 16px;
+          box-sizing: border-box;
+      }
+
+      .dock-divider {
+          width: 100%;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, rgb(148 180 210 / 22%), transparent);
+      }
+
+      .command-dock .actions-wrapper {
+          width: 100%;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0.38rem;
+      }
+
+      .command-dock .action-link.action-button {
+          padding: 0.42rem 0.74rem;
+          min-height: 34px;
+          font-size: 0.78rem;
+          background: rgb(255 255 255 / 3.5%);
+          border-color: rgb(148 180 210 / 12%);
+      }
+  }
+
+  @media (max-width: 460px) {
+      .home-page-wrapper {
+          padding: 0.7rem 0.65rem 1.1rem;
+      }
+
+      .section-en-tag {
+          display: none;
+      }
+
+      .market-overview-body {
+          grid-template-columns: 1fr;
+          gap: 0.62rem;
+      }
+
+      .market-temperature-scale {
+          margin-top: 0.15rem;
+      }
+
+      .quick-menu-desc {
+          font-size: 0.74rem;
+          line-height: 1.5;
+      }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+      .home-tech-aurora,
+      .sparkline-live-beacon::after {
+          animation: none;
+      }
+
+      .tech-interactive-card {
+          transform: none;
+          transition: none;
       }
   }
 </style>

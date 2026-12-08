@@ -1172,6 +1172,7 @@ async function saveDescription() {
 
   const selectTab = (tab: TabKey) => {
       activeTab.value = tab
+      if (tab === 'data-source') loadDataSourceCookiesIfNeeded()
       if (tab === 'live-descriptions' && !liveStrategies.value.length) void loadLiveDescriptions()
       if (tab === 'data-view') {
           fetchCollectedData()
@@ -1705,12 +1706,25 @@ async function saveDescription() {
           : '--'
   }
 
-  onMounted(() => {
-      fetchUsers()
+  let hasLoadedDataSourceCookies = false
+  const loadDataSourceCookiesIfNeeded = () => {
+      if (hasLoadedDataSourceCookies) return
+      hasLoadedDataSourceCookies = true
       fetchCookieStatus()
       fetchJisiluCookieStatus()
       fetchGuorenCookieStatus()
       fetchTonghuashunCookieStatus()
+  }
+
+  onMounted(() => {
+      fetchUsers()
+  })
+
+  onUnmounted(() => {
+      if (debounceTimer) {
+          clearTimeout(debounceTimer)
+          debounceTimer = null
+      }
   })
 </script>
 
@@ -3005,8 +3019,8 @@ async function saveDescription() {
   }
 
   .subscription-tags {
-      flex-wrap: nowrap;
-      overflow: hidden;
+      flex-wrap: wrap;
+      gap: 0.3rem;
   }
 
   .subscription-tag {
@@ -3101,7 +3115,7 @@ async function saveDescription() {
   }
 
   .data-drawer-body .candidate-table-wrapper {
-      overflow-x: hidden;
+      overflow-x: auto;
   }
 
   .data-drawer-body .collected-data-table {
@@ -3111,7 +3125,7 @@ async function saveDescription() {
 
   .data-drawer-body .candidate-data-table {
       width: 100%;
-      min-width: 0;
+      min-width: 680px;
       table-layout: fixed;
   }
 
@@ -3169,6 +3183,21 @@ async function saveDescription() {
   @media (max-width: 640px) {
       .data-drawer-header {
           align-items: stretch;
+      }
+  }
+  @media (max-width: 640px) {
+      .main-title .title-icon {
+          width: 40px;
+          height: 40px;
+      }
+
+      .portfolio-table {
+          min-width: 760px;
+      }
+
+      .user-pagination :deep(.el-pagination__sizes),
+      .user-pagination :deep(.el-pagination__jump) {
+          display: none;
       }
   }
 </style>

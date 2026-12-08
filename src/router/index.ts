@@ -254,15 +254,16 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   if (to.name === 'PermissionUnavailable') return next();
   const userStore = useUserStore();
+  const requiresAuth = to.meta.requiresAuth === true;
   try {
     await initializeAuthSession();
   } catch (error) {
     console.error('读取 CloudBase 登录态失败:', error);
+    if (!requiresAuth) return next();
     return next({ name: 'PermissionUnavailable', query: { redirect: to.fullPath } });
   }
   const loginState = getAuthSession();
   const isLoggedIn = !!loginState;
-  const requiresAuth = to.meta.requiresAuth === true;
 
   if (!requiresAuth) {
     if (to.path === '/login' && isLoggedIn) return next({ path: '/' });
@@ -282,6 +283,18 @@ router.beforeEach(async (to, from, next) => {
     String(userStore.userInfo.uid || '') === sessionUid &&
     userStore.isUserInfoFresh &&
     hasCurrentCapabilities;
+
+  const requiresStrictSync = to.meta.capability === 'admin:manage';
+
+  if (hasCurrentUserInfo && !requiresStrictSync) {
+    if (!userStore.hasSyncedInCurrentApp) {
+      void userStore.refreshUserInfo().catch(error => {
+        if (error instanceof AuthExpiredError) return;
+        console.warn('后台静默同步用户资料失败，继续使用缓存态:', error);
+      });
+    }
+    return checkCapability(to, userStore, next);
+  }
 
   if (!userStore.hasSyncedInCurrentApp || !hasCurrentUserInfo) {
     try {

@@ -18,6 +18,7 @@ declare module '@vue/runtime-core' {
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     EtfPremiumSpread: typeof import('./../src/components/EtfPremiumSpread.vue')['default']
     FeaturePageIcon: typeof import('./../src/components/FeaturePageIcon.vue')['default']
+    HomeTerminalIcon: typeof import('./../src/components/HomeTerminalIcon.vue')['default']
     Main: typeof import('./../src/components/loading/main.vue')['default']
     Message: typeof import('./../src/components/Message.vue')['default']
     MonthlyReturnCalendarModal: typeof import('./../src/components/MonthlyReturnCalendarModal.vue')['default']
@@ -27,6 +28,7 @@ declare module '@vue/runtime-core' {
     RouterView: typeof import('vue-router')['RouterView']
     StrategyLoading: typeof import('./../src/components/StrategyLoading.vue')['default']
     StrategyMenuIcon: typeof import('./../src/components/StrategyMenuIcon.vue')['default']
+    StrategyUpdateBadge: typeof import('./../src/components/StrategyUpdateBadge.vue')['default']
   }
   export interface ComponentCustomProperties {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

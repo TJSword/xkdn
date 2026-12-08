@@ -57,19 +57,18 @@
 
   /* 继承通用页面样式 */
   .page-wrapper {
-      font-family: 'Noto Sans SC', sans-serif;
-      background-color: #121212;
-      color: #ffffff;
+      color: #e8f0f7;
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 100vh;
+      min-height: 100dvh;
       padding: 2rem 1rem;
       overflow: hidden;
-      /* 修改：使用和其他页面一致的动态背景 */
-      background: radial-gradient(circle at 20% 80%, #1a2a4a, transparent 40%),
-          radial-gradient(circle at 80% 25%, #4a1a2a, transparent 40%), #121212;
-      animation: breatheBackground 10s ease-in-out infinite alternate;
+      background:
+          radial-gradient(ellipse 65% 46% at 22% 18%, rgb(14 165 233 / 18%), transparent 60%),
+          radial-gradient(ellipse 56% 42% at 80% 80%, rgb(99 102 241 / 14%), transparent 62%),
+          #060a10;
+      box-sizing: border-box;
   }
 
   .main-container {
@@ -95,13 +94,27 @@
 
   /* 错误内容卡片样式 */
   .error-card {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      background:
+          linear-gradient(145deg, rgb(56 189 248 / 8%), transparent 54%),
+          linear-gradient(180deg, rgb(17 27 40 / 88%), rgb(10 17 27 / 94%));
+      border: 1px solid rgb(148 180 210 / 20%);
+      border-radius: 18px;
       padding: 3rem 2.5rem;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 20px 54px rgb(0 0 0 / 50%);
+  }
+
+  .error-card::before {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, #38bdf8 40%, #2dd4bf 60%, transparent);
+      content: '';
   }
 
   /* 修改：为卡片内部元素应用交错动画 */
@@ -125,13 +138,15 @@
 
   /* 巨大醒目的 "404" */
   .error-code {
-      font-size: 8rem;
-      font-weight: 900;
+      font-family: var(--xk-font-mono);
+      font-size: 7.5rem;
+      font-weight: 800;
       margin: 0;
-      color: #00aaff;
-      /* 修改：增强的霓虹灯效果 */
-      text-shadow: 0 0 10px rgba(0, 170, 255, 0.7), 0 0 25px rgba(0, 170, 255, 0.5),
-          0 0 40px rgba(0, 170, 255, 0.2);
+      background: linear-gradient(125deg, #a5f3fc 0%, #38bdf8 50%, #2dd4bf 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 22px rgb(56 189 248 / 38%));
       line-height: 1;
   }
 

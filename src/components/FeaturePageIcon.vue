@@ -25,7 +25,7 @@
 </script>
 
 <style scoped>
-  .feature-page-icon-nasdaq-premium { --menu-accent: #fb923c; }
+  .feature-page-icon-nasdaq-premium { --menu-accent: #60a5fa; }
   .feature-page-icon {
       display: inline-grid;
       width: var(--feature-page-icon-size);
@@ -46,7 +46,7 @@
   }
 
   .feature-page-icon-live-account {
-      --menu-accent: #5397b5;
+      --menu-accent: #5eb5d8;
       filter: none;
   }
 
@@ -83,7 +83,7 @@
   }
 
   .feature-page-icon-tools {
-      --menu-accent: #8a2be2;
+      --menu-accent: #c084fc;
   }
 
   .feature-page-icon-wealth-map {
