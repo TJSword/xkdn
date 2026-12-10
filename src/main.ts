@@ -47,7 +47,7 @@ const bootstrap = async (app: App) => {
 
     if (event.type === 'sign_out') {
       userStore.clearLocalUser()
-      if (router.currentRoute.value.path !== '/login') {
+      if (router.currentRoute.value.path !== '/login' && router.currentRoute.value.meta?.requiresAuth === true) {
         await router.replace({
           path: '/login',
           query: { redirect: router.currentRoute.value.fullPath }

@@ -48,9 +48,9 @@ import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import StrategyLoading from '@/components/StrategyLoading.vue'
-import { beijingSession, nasdaqEtfs } from '@/services/etfPremium'
+import { beijingSession, isEtfTradingDay, nasdaqEtfs } from '@/services/etfPremium'
 import { tradingMinutes } from '@/services/rightsIntraday'
-import { callCloudFunction } from '@/services/cloudFunction'
+import { callPublicOrAuthedFunction } from '@/services/publicMarketApi'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, MarkLineComponent])
 
@@ -81,6 +81,7 @@ const status = ref('正在读取行情')
 const error = ref('')
 const loading = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
+let calendarController: AbortController | undefined
 let generation = 0
 let disposed = false
 
@@ -167,15 +168,41 @@ function swapCodes() {
 async function sample(initial = false) {
     if (disposed || loading.value) return
     const session = beijingSession()
-    if (document.hidden || (!initial && !session.inSession)) {
-        status.value = document.hidden ? '页面隐藏，刷新暂停' : '非交易时段，刷新暂停'
+    if (document.hidden) {
+        if (!points.value.length) status.value = '页面隐藏，刷新暂停'
         return
+    }
+    if (!initial && !session.inSession) {
+        if (!points.value.length) status.value = '非交易时段，自动更新暂停'
+        return
+    }
+    if (!initial) {
+        calendarController?.abort()
+        calendarController = new AbortController()
+        try {
+            const trading = await isEtfTradingDay(session.day, calendarController.signal)
+            if (disposed) return
+            if (!trading) {
+                status.value = points.value.length
+                    ? `${tradeDate.value} · 行情截至 ${latestPoint.value?.time || '—'} · 非交易日，自动更新暂停`
+                    : '非交易日，自动更新暂停'
+                return
+            }
+        } catch {
+            if (!disposed && !points.value.length) status.value = '交易日状态暂无法确认，暂停自动更新'
+            return
+        }
     }
     if (tradeDate.value !== session.day) { points.value = []; basis.value = '' }
     const requestGeneration = generation
     loading.value = true
     try {
-        const response = await callCloudFunction({ name: 'getEtfPremiumIntraday', data: { firstCode: firstCode.value, secondCode: secondCode.value } })
+        const response = await callPublicOrAuthedFunction({
+            publicAction: 'readEtfPremiumIntraday',
+            cloudFunctionName: 'getEtfPremiumIntraday',
+            cloudFunctionData: { firstCode: firstCode.value, secondCode: secondCode.value },
+            publicParams: { firstCode: firstCode.value, secondCode: secondCode.value }
+        })
         if (disposed || requestGeneration !== generation) return
         if (!response.result?.success) throw new Error(response.result?.message || '分钟行情加载失败')
         const data = response.result.data
@@ -184,7 +211,7 @@ async function sample(initial = false) {
         tradeDate.value = data.date
         basis.value = data.instruments.map((item: { code: string; iopv: number; quoteTime: string }) => `${item.code} IOPV ${item.iopv.toFixed(4)}（行情 ${item.quoteTime}）`).join(' · ')
         error.value = ''
-        status.value = `${data.date} · 行情截至 ${latestPoint.value?.time || '—'} · 查询 ${data.updatedAt}${session.inSession ? ' · 每 15 秒刷新' : ' · 非交易时段'}`
+        status.value = `${data.date} · 行情截至 ${latestPoint.value?.time || '—'} · 查询 ${data.updatedAt}${session.inSession ? ' · 交易时段每 15 秒刷新' : ' · 非交易时段，自动更新暂停'}`
     } catch (cause) {
         if (!disposed && requestGeneration === generation) {
             error.value = (cause instanceof Error ? cause.message : '分钟行情查询失败') + (points.value.length ? '，保留上次结果。' : '')
@@ -213,6 +240,7 @@ onMounted(() => {
 onUnmounted(() => {
     disposed = true
     clearInterval(timer)
+    calendarController?.abort()
     document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>

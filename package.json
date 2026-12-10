@@ -11,7 +11,7 @@
     "lint:style": "stylelint \"./**/*.{css,scss,vue,html}\" --fix",
     "format": "prettier --write \"./**/*.{html,vue,ts,js,json}\"",
     "typecheck": "vue-tsc --noEmit",
-    "test": "node --test src/views/home.realtime-refresh.test.cjs src/views/home.momentum.test.cjs src/views/login.register.test.cjs src/views/admin.users.test.cjs src/views/live-account.calendar.test.cjs src/services/authSession.test.cjs src/utils/ledgerAnalytics.test.cjs",
+    "test": "node --test src/views/home.realtime-refresh.test.cjs src/views/home.momentum.test.cjs src/views/login.register.test.cjs src/views/admin.users.test.cjs src/views/live-account.calendar.test.cjs src/services/authSession.test.cjs src/utils/ledgerAnalytics.test.cjs src/utils/recapPosterMetrics.test.cjs",
     "build": "vite build"
   },
   "dependencies": {

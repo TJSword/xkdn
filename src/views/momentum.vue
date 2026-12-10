@@ -28,24 +28,51 @@
       />
 
       <div v-else class="content-grid">
-        <div class="content-card">
-          <h2 class="card-title">策略简介</h2>
-          <p class="card-description">
-            动量策略（Momentum Strategy）的核心理念源于金融市场中广泛存在的“动量效应”——即过去一段时间表现最好的资产，在未来一段时间内往往能延续其强势表现。
-          </p>
-          <p class="card-description">
-            本策略不主观预测市场涨跌，而是通过量化模型实时监控 <strong>A股主流风格指数</strong>、<strong>境外宽基指数</strong> 以及 <strong>黄金ETF</strong> 的趋势强度。系统每日计算各标的的
-            <strong>近20日涨幅</strong>，在不同市场环境和风险偏好下，动态轮动持有当前市场中“最强”的标的。
-          </p>
-        </div>
+        <div class="strategy-intro-grid">
+          <div class="content-card">
+            <h2 class="card-title">策略简介</h2>
+            <p class="card-description">
+              动量策略（Momentum Strategy）的核心理念源于金融市场中广泛存在的“动量效应”——即过去一段时间表现最好的资产，在未来一段时间内往往能延续其强势表现。
+            </p>
+            <p class="card-description">
+              本策略不主观预测市场涨跌，而是通过量化模型实时监控 <strong>A股主流风格指数</strong>、<strong>境外宽基指数</strong> 以及 <strong>黄金ETF</strong> 的趋势强度。系统每日计算各标的的
+              <strong>近20日涨幅</strong>，在不同市场环境和风险偏好下，动态轮动持有当前市场中“最强”的标的。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>A 股风格 · 境外宽基 · 黄金 ETF</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>核心因子</span>
+                <strong>近 20 日涨幅趋势强度</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>信号时间</span>
+                <strong>交易日 14:50 确认轮动信号</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>主要风险</span>
+                <strong>震荡市频繁换手与趋势反转</strong>
+              </div>
+            </div>
+          </div>
 
-        <div class="content-card">
-          <h2 class="card-title">组合思想</h2>
-          <ul class="idea-list">
-            <li><b>风格互补 (Style Diversification) ⇒</b> A股市场内不存在单一的常胜风格。我们在成长与价值指数间动态轮动，确保捕获结构性上涨机会。</li>
-            <li><b>全球视野 (Global Allocation) ⇒</b> 当A股面临系统性调整或风格失效时，策略自动切换至走势更强的境外主流指数，利用跨市场低相关性提供保护。</li>
-            <li><b>避险兜底 (Safe Haven Anchor) ⇒</b> 黄金是最后的防线。当全球权益市场陷入恐慌时，策略将“终极底牌”切换至黄金，确保极端行情下的资产安全。</li>
-          </ul>
+          <div class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              动量轮动的关键不是预测拐点，而是借助横跨风格、国别与避险资产的候选池，让资金持续停留在当下趋势更占优的资产上。
+            </p>
+            <ul class="idea-list">
+              <li><b>风格互补 ⇒</b> A股市场内不存在单一的常胜风格，我们在成长与价值指数间动态轮动，捕获结构性上涨机会。</li>
+              <li><b>全球视野 ⇒</b> 当A股面临系统性调整或风格失效时，自动切换至走势更强的境外主流指数，利用跨市场低相关性提供保护。</li>
+              <li><b>避险兜底 ⇒</b> 黄金是最后的防线，当全球权益市场陷入恐慌时及时切换至黄金，确保极端行情下的资产安全。</li>
+              <li><b>纪律切换 ⇒</b> 每日盘中跟踪近 20 日涨幅排序并在尾盘 14:50 统一确认信号，用客观规则替代情绪化追涨杀跌。</li>
+            </ul>
+            <p class="card-description">
+              通过规则化聚焦与纪律切换，尽量减少震荡行情中情绪化追涨杀跌带来的损耗。
+            </p>
+          </div>
         </div>
 
         <div v-if="canViewPremiumContent" class="content-card monitor-card">
@@ -118,14 +145,14 @@
             </table>
           </div>
         </div>
-        <div v-else class="content-card premium-lock-card">
-          <div class="premium-lock-icon">🔒</div>
-          <h2 class="card-title">动量监控</h2>
-          <p class="card-description">
-            实时持仓、轮动代码与涨幅排名属于会员内容，开通后可查看完整调仓依据。
-          </p>
-          <button class="premium-lock-button" @click="router.push('/home')">返回首页开通会员</button>
-        </div>
+        <StrategyPremiumLock
+          v-else
+          title="动量监控"
+          description="实时持仓、轮动代码与涨幅排名属于会员内容，开通后可查看完整调仓依据。"
+          accent="#d99262"
+          :highlights="['强势资产实时轮动信号', '20 日动量排名对比', '信号切换主动通知']"
+          :preview-columns="['ETF 标的', '近20日涨幅', '动量排名', '当前状态']"
+        />
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
             <div class="chart-title-row">
@@ -912,7 +939,7 @@
   }
 
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -924,7 +951,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 960px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   /* =========================================
@@ -1589,13 +1618,6 @@
                                                  10. 移动端/响应式适配 (Responsive)
                                                  ========================================= */
 
-  /* 平板 (<= 992px) */
-  @media (max-width: 992px) {
-      .page-wrapper {
-          padding: 2.5rem 1.5rem;
-      }
-  }
-
   /* 手机 (<= 768px) */
   @media (max-width: 768px) {
       .table-container {
@@ -1610,13 +1632,8 @@
       }
 
       .page-wrapper {
-          padding: 2rem 1rem;
           width: 100%;
           box-sizing: border-box;
-      }
-
-      .main-container {
-          width: 100%;
       }
 
       /* 头部适配 */

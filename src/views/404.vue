@@ -1,5 +1,5 @@
 <template>
-  <div class="page-wrapper">
+  <div class="page-wrapper not-found-page">
     <div class="main-container">
       <!-- 新增：与其他页面一致的返回链接 -->
 

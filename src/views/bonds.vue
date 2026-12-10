@@ -30,12 +30,49 @@
 
       <div v-else class="content-grid">
 
-        <!-- 策略简介 -->
-        <div class="content-card">
-          <h2 class="card-title">策略简介</h2>
-          <p class="card-description">
-            本策略基于多因子量化模型（如估值、动量、基本面等多维因子）为核心，每日筛选并轮动交易具备高性价比的可转债组合。我们摒弃主观预测，严格执行纪律，旨在动态捕捉市场短期价值机会，力求实现稳健的复利增长。
-          </p>
+        <div class="strategy-intro-grid">
+          <!-- 策略简介 -->
+          <div class="content-card">
+            <h2 class="card-title">策略简介</h2>
+            <p class="card-description">
+              本策略基于多因子量化模型（如估值、动量、基本面等多维因子）为核心，每日筛选并轮动交易具备高性价比的可转债组合。我们摒弃主观预测，严格执行纪律，旨在动态捕捉市场短期价值机会，力求实现稳健的复利增长。
+            </p>
+            <p class="card-description">
+              策略利用可转债“下有债底保护、上具股性弹性”的品种特征，在每个交易日收盘前完成全市场评分与轮换，并结合盘前设置止盈限价单的纪律执行方式，在分散信用与个券波动的同时力争平滑回撤。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>沪深全市场可转债</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>持仓结构</span>
+                <strong>10 只转债 · 相同张数分散持有</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>调仓节奏</span>
+                <strong>交易日 14:40 评估 · 盘前设止盈限价单</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>参与提示</span>
+                <strong>需可转债权限 · 关注信用与强赎风险</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- 组合思想 -->
+          <div class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              我们不信奉“一劳永逸”的买入持有。本策略的精髓在于“流水不腐”：我们认为市场的价值是流动的，真正的复利来自于不断地将资金配置到当下最具性价比的资产上。因此，高频轮动并非盲目交易，而是保证组合始终处于动态最优状态的纪律化手段。
+            </p>
+            <ul class="idea-list">
+              <li><b>多因子量化：</b> 综合考量低估值、高弹性、强基本面等多维因子进行筛选，构建具备高性价比和强向上弹性的初始投资池。</li>
+              <li><b>每日轮动：</b> 模型于每个交易日下午2:40重新评估全市场可转债，卖出价值减弱的品种，换入新的价值洼地。</li>
+              <li><b>纪律执行：</b> 严格遵循模型信号进行交易，完全摒除人性中的贪婪与恐惧。追求长期稳健的复利增长。</li>
+              <li><b>风险分散：</b> 始终保持持有10只不同可转债的组合，有效分散单一公司的基本面风险和流动性风险。</li>
+            </ul>
+          </div>
         </div>
 
         <!-- 新增：转债市场概览 -->
@@ -98,20 +135,6 @@
             </div>
           </div>
         </router-link>
-
-        <!-- 组合思想 -->
-        <div class="content-card">
-          <h2 class="card-title">组合思想：流水不腐，动态寻优</h2>
-          <p class="card-description">
-            我们不信奉“一劳永逸”的买入持有。本策略的精髓在于“流水不腐”：我们认为市场的价值是流动的，真正的复利来自于不断地将资金配置到当下最具性价比的资产上。因此，高频轮动并非盲目交易，而是保证组合始终处于动态最优状态的纪律化手段。
-          </p>
-          <ul class="idea-list">
-            <li><b>多因子量化：</b> 综合考量低估值、高弹性、强基本面等多维因子进行筛选，构建具备高性价比和强向上弹性的初始投资池。</li>
-            <li><b>每日轮动：</b> 模型于每个交易日下午2:40重新评估全市场可转债，卖出价值减弱的品种，换入新的价值洼地。</li>
-            <li><b>纪律执行：</b> 严格遵循模型信号进行交易，完全摒除人性中的贪婪与恐惧。追求长期稳健的复利增长。</li>
-            <li><b>风险分散：</b> 始终保持持有10只不同可转债的组合，有效分散单一公司的基本面风险和流动性风险。</li>
-          </ul>
-        </div>
 
         <!-- 核心指标解读 -->
         <div class="content-card">
@@ -231,14 +254,14 @@
 
           </div>
         </div>
-        <div v-else class="content-card premium-lock-card">
-          <div class="premium-lock-icon">🔒</div>
-          <h2 class="card-title">最新持仓与调仓建议</h2>
-          <p class="card-description">
-            最新持仓、调入调出清单属于会员内容，开通后可查看完整操作指引。
-          </p>
-          <button class="premium-lock-button" @click="router.push('/home')">返回首页开通会员</button>
-        </div>
+        <StrategyPremiumLock
+          v-else
+          title="最新持仓与调仓建议"
+          description="最新持仓、调入调出清单属于会员内容，开通后可查看完整操作指引。"
+          accent="#a6b6c6"
+          :highlights="['10 只精选可转债持仓', '每日 14:40 调仓信号', 'Bark / 微信变动提醒']"
+          :preview-columns="['代码 / 名称', '现价', '溢价率', '双低', '状态']"
+        />
 
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
@@ -1099,10 +1122,11 @@
   }
 
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
+      box-sizing: border-box;
 
       /* 背景渐变使用主题色相关色调 */
       background: radial-gradient(circle at 15% 50%, #1a2a4a, transparent 40%),
@@ -1112,7 +1136,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 900px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   /* 页面头部 */

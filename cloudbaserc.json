@@ -36,9 +36,29 @@
       "description": "纳斯达克ETF固定阈值自动轮动参考持仓",
       "triggers": [
         {
-          "name": "nasdaqRotationMinute",
+          "name": "nasdaqRotationMorning0930",
           "type": "timer",
-          "config": "0 * 9-15 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
+        },
+        {
+          "name": "nasdaqRotationMorning1000",
+          "type": "timer",
+          "config": "0 * 10 * * MON-FRI *"
+        },
+        {
+          "name": "nasdaqRotationMorning1100To1130",
+          "type": "timer",
+          "config": "0 0-30 11 * * MON-FRI *"
+        },
+        {
+          "name": "nasdaqRotationAfternoon1300To1459",
+          "type": "timer",
+          "config": "0 * 13-14 * * MON-FRI *"
+        },
+        {
+          "name": "nasdaqRotationClose1500",
+          "type": "timer",
+          "config": "0 0 15 * * MON-FRI *"
         }
       ]
     },
@@ -104,12 +124,12 @@
         {
           "name": "momentumPreview1430",
           "type": "timer",
-          "config": "0 30 14 * * * *"
+          "config": "0 30 14 * * MON-FRI *"
         },
         {
           "name": "myTrigger",
           "type": "timer",
-          "config": "0 50 14 * * * *"
+          "config": "0 50 14 * * MON-FRI *"
         }
       ]
     },
@@ -148,7 +168,7 @@
         {
           "name": "refreshMomentumRealtimeWeekday0900",
           "type": "timer",
-          "config": "0 * 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshMomentumRealtimeWeekday1000",
@@ -331,7 +351,7 @@
         {
           "name": "refreshMicroCapRealtimeWeekday0900",
           "type": "timer",
-          "config": "0 * 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshMicroCapRealtimeWeekday1000",
@@ -371,7 +391,7 @@
         {
           "name": "refreshAllWeatherWeekday0900",
           "type": "timer",
-          "config": "0 * 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshAllWeatherWeekday1000",
@@ -639,7 +659,7 @@
         {
           "name": "refreshRightsRealtimeWeekday0900",
           "type": "timer",
-          "config": "0 * 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshRightsRealtimeWeekday1000",
@@ -722,7 +742,7 @@
         {
           "name": "refreshBondStrategyWeekday0900",
           "type": "timer",
-          "config": "0 * 9 * * MON-FRI *"
+          "config": "0 30-59 9 * * MON-FRI *"
         },
         {
           "name": "refreshBondStrategyWeekday1000",
@@ -933,6 +953,29 @@
       "timeout": 15,
       "memorySize": 256,
       "description": "更新当前登录用户的个人持仓配置"
+    },
+    {
+      "name": "strategyDataWatchdog",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 30,
+      "memorySize": 256,
+      "description": "交易日 15:10 核心策略净值与持仓数据巡检及站长 Bark 告警",
+      "triggers": [
+        {
+          "name": "watchdogWeekday1510",
+          "type": "timer",
+          "config": "0 10 15 * * MON-FRI *"
+        }
+      ]
+    },
+    {
+      "name": "publicMarketGateway",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 25,
+      "memorySize": 256,
+      "description": "公共工具页（转债全景、纳指溢价、LOF、老何实盘）免登录只读网关"
     }
   ]
 }

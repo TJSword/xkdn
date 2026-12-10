@@ -162,7 +162,7 @@ onMounted(loadData)
 </script>
 
 <style scoped>
-.comparison-page { max-width: 1200px; margin: auto; padding: 32px 24px 64px; }
+.comparison-page { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); box-sizing: border-box; }
 h3 { margin-top: 28px; font-size: 17px; } p, small { color: #99a9be; } small { font-size: 12px; font-weight: normal; }
 button { padding: 8px 13px; border: 1px solid #354156; border-radius: 8px; color: #b9d4ff; background: #1c2634; cursor: pointer; } button:hover { background: #2b3b50; }
 .selection { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
@@ -181,7 +181,7 @@ button { padding: 8px 13px; border: 1px solid #354156; border-radius: 8px; color
 .comparison-page > .section-heading:first-of-type, section > .section-heading { padding-top: 0; border-top: 0; }
 .table-scroll { overflow-x: auto; border: 1px solid #303a49; border-radius: 12px; margin: 18px 0; }table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.8; }th, td { min-width: 150px; padding: 18px 16px; text-align: left; border-bottom: 1px solid #293342; vertical-align: top; }th { background: #1d2735; color: #d7e1f0; }td { background: #161e29; color: #bdc9da; }tr:last-child td, tr:last-child th { border-bottom: 0; }tr > th:first-child { position: sticky; left: 0; z-index: 1; min-width: 100px; width: 100px; }
 .note { font-size: 12px; line-height: 1.9; }.period { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 14px; }.warning { color: #f5c986; }.empty { padding: 48px 20px; text-align: center; color: #9dacc1; line-height: 2; }.chart-panel { background: #161e29; border: 1px solid #303a49; border-radius: 12px; padding: 0 16px 16px; }.comparison-chart { height: 360px; }.methodology { margin-top: 26px; }
-@media (max-width: 640px) { .comparison-page { padding: 24px 16px 40px; }.selection { gap: 8px; }.selection label { min-height: 44px; padding: 0 12px; }.comparison-chart { height: 300px; }th, td { min-width: 155px; padding: 14px 12px; }tr > th:first-child { min-width: 84px; width: 84px; } }
+@media (max-width: 640px) { .selection { gap: 8px; }.selection label { min-height: 44px; padding: 0 12px; }.comparison-chart { height: 300px; }th, td { min-width: 155px; padding: 14px 12px; }tr > th:first-child { min-width: 84px; width: 84px; } }
 .numeric-table table { table-layout: fixed; }
 .numeric-table th, .numeric-table td { min-width: 0; padding: 16px 10px; text-align: center; vertical-align: middle; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .numeric-table tr > th:first-child { position: static; min-width: 0; width: 100px; text-align: center; }

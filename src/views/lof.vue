@@ -2,7 +2,7 @@
   <div class="page-wrapper">
     <div class="main-container">
       <div class="page-header">
-        <router-link to="/home" class="back-button">← 返回主页</router-link>
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
         <h1 class="main-title">
           <FeaturePageIcon class="title-icon" type="lof-monitor" />
           LOF 溢价监控
@@ -243,6 +243,7 @@
 <script setup lang="ts">
   import { computed, onMounted, ref, watch } from 'vue'
   import { callCloudFunction } from '@/services/cloudFunction'
+  import { callPublicOrAuthedFunction } from '@/services/publicMarketApi'
   import { useUserStore } from '@/store/user'
 
   interface LofRow {
@@ -551,11 +552,18 @@
       }
 
       try {
-          const res: any = await callCloudFunction({
-              name: 'strategyTaskGateway',
-              data: { action: forceRefresh ? 'refreshLof' : 'readLof' },
-              parse: true
-          })
+          const res: any = forceRefresh
+              ? await callCloudFunction({
+                  name: 'strategyTaskGateway',
+                  data: { action: 'refreshLof' },
+                  parse: true
+              })
+              : await callPublicOrAuthedFunction({
+                  publicAction: 'readLof',
+                  cloudFunctionName: 'strategyTaskGateway',
+                  cloudFunctionData: { action: 'readLof' },
+                  parse: true
+              })
           const result = res.result || {}
           const data = result.data || {}
 
@@ -585,7 +593,7 @@
 
 <style scoped lang="scss">
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -596,7 +604,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 1120px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .page-header {
@@ -1254,10 +1264,6 @@
   }
 
   @media (max-width: 768px) {
-      .page-wrapper {
-          padding: 1rem;
-      }
-
       .page-header {
           padding-top: 1rem;
           margin-bottom: 2rem;

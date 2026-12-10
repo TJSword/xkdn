@@ -318,13 +318,12 @@
                     </div>
                     <div class="return-panel-actions">
                         <button
+                            v-if="hasLedgerData"
                             class="share-download-button"
                             data-capture-hidden="true"
                             type="button"
-                            :disabled="exportingReturnImage"
-                            @click="downloadReturnOverviewImage">
-                            <span class="share-download-icon" aria-hidden="true"></span>
-                            {{ exportingReturnImage ? '生成中...' : '下载图片' }}
+                            @click="isRecapPosterVisible = true">
+                            复盘海报
                         </button>
                         <button
                             class="range-select-button"
@@ -367,60 +366,6 @@
                     </div>
                 </div>
             </section>
-
-            <div
-                ref="returnShareTarget"
-                class="return-share-card"
-                data-capture-hidden="true"
-                aria-hidden="true">
-                <header class="return-share-header">
-                    <div>
-                        <span class="return-share-kicker">INVESTMENT LEDGER</span>
-                        <h2>收益率速览</h2>
-                        <p>时间加权收益率 · 已扣除资金流影响</p>
-                    </div>
-                    <div v-if="showComparisonRange" class="return-share-meta">
-                        <div class="return-share-date">
-                            <span>查询区间</span>
-                            <strong>{{ returnShareRangeLabel }}</strong>
-                        </div>
-                    </div>
-                </header>
-                <div class="return-share-rule"></div>
-                <div
-                    class="return-share-table"
-                    :class="{ 'has-range': showComparisonRange }">
-                    <div class="return-share-row return-share-table-head">
-                        <span>账户 / 策略</span>
-                        <span>当日</span>
-                        <span>本周</span>
-                        <span>本月</span>
-                        <span>本年</span>
-                        <span v-if="showComparisonRange">区间</span>
-                    </div>
-                    <div
-                        v-for="row in periodReturnRows"
-                        :key="`share-${row.name}`"
-                        class="return-share-row"
-                        :class="{ account: row.type === 'account' }">
-                        <div class="return-share-name">
-                            <i :style="{ backgroundColor: row.color }"></i>
-                            <strong>{{ row.name }}</strong>
-                        </div>
-                        <strong :class="returnClass(row.day)">{{ formatPercent(row.day) }}</strong>
-                        <strong :class="returnClass(row.week)">{{ formatPercent(row.week) }}</strong>
-                        <strong :class="returnClass(row.month)">{{ formatPercent(row.month) }}</strong>
-                        <strong :class="returnClass(row.year)">{{ formatPercent(row.year) }}</strong>
-                        <strong v-if="showComparisonRange" :class="returnClass(row.range)">
-                            {{ formatPercent(row.range) }}
-                        </strong>
-                    </div>
-                </div>
-                <footer class="return-share-footer">
-                    <span>数据截至 {{ latestLedgerDateLabel }}</span>
-                    <span>收益率仅作账户记录与复盘参考</span>
-                </footer>
-            </div>
 
             <section class="content-card signal-panel">
                 <div class="panel-heading">
@@ -2254,6 +2199,10 @@
             </div>
         </Transition>
 
+        <MonthlyRecapPosterModal
+            :visible="isRecapPosterVisible"
+            :payload="ledgerRecapPayload"
+            @close="isRecapPosterVisible = false" />
     </div>
 </template>
 
@@ -2266,6 +2215,8 @@ import { GraphicComponent, GridComponent, LegendComponent, MarkPointComponent, T
 import VChart from 'vue-echarts'
 import FeaturePageIcon from '@/components/FeaturePageIcon.vue'
 import StrategyLoading from '@/components/StrategyLoading.vue'
+import MonthlyRecapPosterModal from '@/components/MonthlyRecapPosterModal.vue'
+import type { RecapPosterPayload } from '@/components/MonthlyRecapPosterModal.vue'
 import { alignHs300Closes, loadHs300Daily, type Hs300Daily } from '@/services/hs300Benchmark'
 import { getStrategyNameOnDate } from '@/utils/ledgerStrategyHistory'
 import type { StrategyNameChange } from '@/utils/ledgerStrategyHistory'
@@ -2494,10 +2445,8 @@ const ledgerLoading = ref(true)
 const ledgerError = ref('')
 const ledgerLoaded = ref(false)
 const ledgerCaptureTarget = ref<HTMLElement | null>(null)
-const returnShareTarget = ref<HTMLElement | null>(null)
 const ledgerMoreMenuRef = ref<HTMLElement | null>(null)
 const capturingLedgerImage = ref(false)
-const exportingReturnImage = ref(false)
 const showLedgerMoreMenu = ref(false)
 const dailyNewStrategy = reactive({
     name: '',
@@ -2983,10 +2932,6 @@ const sortedRecordsAsc = computed(() =>
 )
 const latestLedgerDate = computed(() => sortedRecordsAsc.value.at(-1)?.date || accountConfig.openingDate || todayDate)
 const firstLedgerDate = computed(() => sortedRecordsAsc.value[0]?.date || accountConfig.openingDate || todayDate)
-const latestLedgerDateLabel = computed(() => {
-    const [year, month, day] = latestLedgerDate.value.split('-')
-    return year && month && day ? `${year}年${month}月${day}日` : latestLedgerDate.value
-})
 const recordsOnLatestDate = computed(() =>
     strategies
         .map(strategy =>
@@ -5116,41 +5061,6 @@ const captureLedgerPage = async () => {
     }
 }
 
-const downloadReturnOverviewImage = async () => {
-    if (exportingReturnImage.value) return
-
-    const target = returnShareTarget.value
-    if (!target) {
-        notify('收益率图片暂时无法生成', 'error')
-        return
-    }
-
-    exportingReturnImage.value = true
-    try {
-        await nextTick()
-        await waitForCaptureFrame()
-
-        const { default: html2canvas } = await import('html2canvas')
-        const canvas = await html2canvas(target, {
-            backgroundColor: '#f6f7f4',
-            logging: false,
-            scale: 1,
-            useCORS: true,
-            width: target.offsetWidth,
-            height: target.offsetHeight
-        })
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-        if (!blob) throw new Error('图片生成失败')
-
-        downloadBlob(blob, `收益率速览-${latestLedgerDate.value || todayDate}.png`)
-        notify('收益率图片已生成并下载', 'success')
-    } catch (error) {
-        notify(error instanceof Error ? error.message : '收益率图片生成失败', 'error')
-    } finally {
-        exportingReturnImage.value = false
-    }
-}
-
 const resetDailyNewStrategy = () => {
     dailyNewStrategy.name = ''
     dailyNewStrategy.amount = 0
@@ -5839,6 +5749,93 @@ const confirmImportRecords = async () => {
         importSaving.value = false
     }
 }
+
+const isRecapPosterVisible = ref(false)
+const ledgerRecapPayload = computed<RecapPosterPayload | null>(() => {
+    if (!hasLedgerData.value) return null
+    const accountRow = periodReturnRows.find(row => row.type === 'account')
+    const strategyRows = periodReturnRows.filter(row => row.type === 'strategy')
+    const latestYearRow = annualHeatmapRows.value[0]
+    const yearTitle = latestYearRow?.year || latestLedgerDate.value.slice(0, 4)
+    const selectedMonthLabel = selectedHeatmapMonthValue.value || latestLedgerDate.value.slice(0, 7)
+    const weightByName = new Map(allocationRows.value.map(item => [item.name, item.current]))
+    const dailyReturnByDate = new Map(
+        accountDailyReturnRows.value.map(item => [item.date || item.period, item.return])
+    )
+
+    return {
+        sourceTag: 'LEDGER · 我的投资账本',
+        accountName: '时间加权净值统计',
+        asOfDate: latestLedgerDate.value,
+        activeMonth: selectedMonthLabel,
+        activeYear: yearTitle,
+        totalRecordDays: performancePoints.value.length,
+        firstRecordDate: firstLedgerDate.value,
+        dayReturn: accountRow ? accountRow.day : todayAccountReturn.value,
+        weekReturn: accountRow ? accountRow.week : null,
+        monthReturn: accountRow
+            ? accountRow.month
+            : selectedMonthReturn.value.hasData
+              ? selectedMonthReturn.value.return
+              : null,
+        yearReturn: accountRow
+            ? accountRow.year
+            : latestYearRow?.total?.hasData
+              ? latestYearRow.total.return
+              : null,
+        annualizedReturn: accountSummary.value.moneyWeightedReturn,
+        currentDrawdown: Number.isFinite(currentDrawdown.value) ? currentDrawdown.value : null,
+        maxDrawdown: Number.isFinite(maxAccountDrawdown.value) ? maxAccountDrawdown.value : null,
+        daysSinceHigh: daysSinceHigh.value,
+        dayProfitAmount: Number.isFinite(todayAssetChange.value) ? todayAssetChange.value : null,
+        monthProfitAmount: selectedMonthReturn.value.hasData ? selectedMonthReturn.value.profit : null,
+        yearProfitAmount: latestYearRow?.total?.hasData ? latestYearRow.total.profit : null,
+        annualTarget: hasAnnualProfitTarget.value
+            ? {
+                  yearLabel: annualTargetYearLabel.value,
+                  progressPct: annualTargetDisplayProgress.value,
+                  currentProfit: annualTargetDisplayProfit.value,
+                  targetProfit: annualTargetDisplayTarget.value
+              }
+            : null,
+        overviewTable: {
+            subtitle: '时间加权收益率 · 已扣除资金流影响',
+            showRange: showComparisonRange.value,
+            rangeLabel: returnShareRangeLabel.value,
+            rows: periodReturnRows.map(row => ({
+                type: row.type === 'account' ? 'account' : 'strategy',
+                name: row.name,
+                color: row.color,
+                day: row.day,
+                week: row.week,
+                month: row.month,
+                year: row.year,
+                range: row.range
+            }))
+        },
+        curvePoints: performancePoints.value.map(pt => ({
+            date: pt.date,
+            nav: pt.nav,
+            benchmarkNav: pt.benchmark > 0 ? pt.benchmark : null,
+            dailyReturn: dailyReturnByDate.get(pt.date) ?? null
+        })),
+        monthlyBars: latestYearRow
+            ? latestYearRow.months.map(m => ({
+                  label: `${Number(m.month)}月`,
+                  value: m.hasData ? m.return : null
+              }))
+            : [],
+        strategies: strategyRows.map(s => ({
+            name: s.name,
+            color: s.color,
+            dayReturn: s.day,
+            weekReturn: s.week,
+            monthReturn: s.month,
+            yearReturn: s.year,
+            weight: weightByName.get(s.name) ?? null
+        }))
+    }
+})
 </script>
 
 <style scoped>
@@ -5860,10 +5857,11 @@ button {
     --ledger-accent: #4ecdc4;
     --ledger-accent-rgb: 78 205 196;
 
-    padding: 3rem 1rem;
+    padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
     min-height: 100vh;
     font-family: 'Noto Sans SC', sans-serif;
     color: #fff;
+    box-sizing: border-box;
     background: radial-gradient(circle at 15% 50%, rgb(45 212 191 / 12%), transparent 40%),
         radial-gradient(circle at 85% 50%, rgb(0 170 255 / 9%), transparent 40%), #121212;
     background-color: #121212;
@@ -5871,7 +5869,9 @@ button {
 
 .main-container {
     margin: 0 auto;
-    max-width: 1200px;
+    width: 100%;
+    max-width: var(--xk-page-max-width, 1200px);
+    box-sizing: border-box;
 }
 
 .page-header {
@@ -6807,12 +6807,15 @@ select:focus {
     transition: opacity 0.16s ease, visibility 0.16s ease;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
+    box-sizing: border-box;
+    pointer-events: none;
 }
 
 .formula-help:hover .formula-tooltip,
 .formula-help:focus-within .formula-tooltip {
     opacity: 1;
     visibility: visible;
+    pointer-events: auto;
 }
 
 .formula-tooltip span {
@@ -6864,202 +6867,6 @@ select:focus {
 .share-download-button:disabled {
     cursor: wait;
     opacity: 0.66;
-}
-
-.share-download-icon {
-    position: relative;
-    width: 13px;
-    height: 13px;
-    border-bottom: 1.5px solid currentcolor;
-}
-
-.share-download-icon::before,
-.share-download-icon::after {
-    position: absolute;
-    content: '';
-}
-
-.share-download-icon::before {
-    top: 0;
-    left: 5.5px;
-    width: 1.5px;
-    height: 8px;
-    background: currentcolor;
-}
-
-.share-download-icon::after {
-    top: 4px;
-    left: 3px;
-    width: 5px;
-    height: 5px;
-    border-right: 1.5px solid currentcolor;
-    border-bottom: 1.5px solid currentcolor;
-    transform: rotate(45deg);
-}
-
-.return-share-card {
-    position: fixed;
-    top: 0;
-    left: -12000px;
-    z-index: -1;
-    box-sizing: border-box;
-    padding: 70px 72px 50px;
-    width: 1080px;
-    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-    color: #17212b;
-    background: #f6f7f4;
-    pointer-events: none;
-}
-
-.return-share-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 40px;
-}
-
-.return-share-kicker {
-    display: block;
-    margin-bottom: 14px;
-    font-size: 16px;
-    color: #168d86;
-    letter-spacing: 0.16em;
-    font-weight: 700;
-}
-
-.return-share-header h2 {
-    font-size: 48px;
-    line-height: 1.1;
-    letter-spacing: -0.04em;
-}
-
-.return-share-header p {
-    margin-top: 14px;
-    font-size: 20px;
-    color: #64707b;
-}
-
-.return-share-meta {
-    display: grid;
-    text-align: right;
-    flex: 0 0 auto;
-    gap: 18px;
-}
-
-.return-share-date {
-    padding-bottom: 3px;
-}
-
-.return-share-date span,
-.return-share-date strong {
-    display: block;
-}
-
-.return-share-date span {
-    margin-bottom: 8px;
-    font-size: 15px;
-    color: #8a949d;
-}
-
-.return-share-date strong {
-    font-size: 22px;
-    color: #26313a;
-}
-
-.return-share-rule {
-    margin: 42px 0 28px;
-    height: 5px;
-    background: linear-gradient(90deg, #20aaa1 0 23%, #dce3df 23% 100%);
-}
-
-.return-share-table {
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid #dbe2df;
-    border-radius: 14px;
-}
-
-.return-share-row {
-    display: grid;
-    align-items: center;
-    min-height: 72px;
-    border-top: 1px solid #e7ebe9;
-    grid-template-columns: 1.55fr repeat(4, 1fr);
-}
-
-.return-share-table.has-range .return-share-row {
-    grid-template-columns: 1.55fr repeat(5, 1fr);
-}
-
-.return-share-row:first-child {
-    border-top: 0;
-}
-
-.return-share-row > span,
-.return-share-row > strong,
-.return-share-name {
-    padding: 0 22px;
-}
-
-.return-share-row > strong,
-.return-share-table-head span:not(:first-child) {
-    text-align: right;
-}
-
-.return-share-row > strong {
-    font-size: 19px;
-}
-
-.return-share-table-head {
-    min-height: 58px;
-    font-size: 16px;
-    color: #7a858e;
-    background: #edf2ef;
-}
-
-.return-share-row.account {
-    background: #eef8f6;
-}
-
-.return-share-name {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-}
-
-.return-share-name i {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex: 0 0 auto;
-}
-
-.return-share-name strong {
-    overflow: hidden;
-    font-size: 19px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: #25313b;
-}
-
-.return-share-card .positive {
-    color: #d54d57;
-}
-
-.return-share-card .negative {
-    color: #168d86;
-}
-
-.return-share-card .neutral {
-    color: #69747d;
-}
-
-.return-share-footer {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 28px;
-    font-size: 15px;
-    color: #8a949d;
 }
 
 .return-table {
@@ -9048,9 +8855,11 @@ td {
     border: 1px solid #334452;
     border-radius: 8px;
     box-shadow: 0 18px 60px rgb(0 0 0 / 45%);
+    box-sizing: border-box;
 }
 
 .daily-modal {
+    overflow-x: hidden;
     overflow-y: auto;
     width: min(920px, 100%);
     max-height: calc(100vh - 40px);
@@ -9148,6 +8957,16 @@ td {
     border-left: 0;
 }
 
+.daily-modal .formula-help {
+    display: block;
+    width: 100%;
+}
+
+.daily-modal .formula-tooltip {
+    width: min(680px, 100%);
+    max-width: 100%;
+}
+
 .modal-entry-grid {
     grid-template-columns: 1fr;
     border-radius: 8px;
@@ -9156,7 +8975,17 @@ td {
 .modal-entry-grid .entry-item {
     border-right: 0;
     border-bottom: 1px solid #26333f;
-    grid-template-columns: minmax(140px, 0.9fr) minmax(180px, 1fr) auto;
+    grid-template-columns: minmax(120px, 0.9fr) minmax(140px, 1fr) auto;
+}
+
+.modal-entry-grid .entry-item > * {
+    min-width: 0;
+}
+
+.modal-entry-grid .entry-item input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .modal-entry-grid .entry-name {
@@ -9170,8 +8999,8 @@ td {
 
 .modal-entry-grid .entry-item.has-advanced-fields {
     grid-template-columns:
-        minmax(150px, 0.85fr) minmax(180px, 1fr) minmax(180px, 1fr)
-        minmax(82px, auto);
+        minmax(120px, 0.85fr) minmax(130px, 1fr) minmax(130px, 1fr)
+        minmax(76px, auto);
 }
 
 .modal-entry-grid .entry-item.has-advanced-fields .entry-name {
@@ -10150,10 +9979,6 @@ label small {
 }
 
 @media (max-width: 760px) {
-    .page-wrapper {
-        padding: 2rem 0.8rem;
-    }
-
     .page-header {
         margin-bottom: 2rem;
     }

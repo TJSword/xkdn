@@ -19,7 +19,7 @@ import { comparisonStrategies } from '@/utils/strategyCatalog'
 <style scoped>
 .strategy-center {
   min-height: 100vh;
-  padding: 2.4rem 1rem 3rem;
+  padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
   box-sizing: border-box;
   color: #e8f0f7;
   background:
@@ -29,7 +29,7 @@ import { comparisonStrategies } from '@/utils/strategyCatalog'
   background-attachment: fixed;
   font-family: var(--xk-font-sans);
 }
-.center-header { max-width: 960px; margin: 0 auto; text-align: center; }
+.center-header { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; text-align: center; box-sizing: border-box; }
 .home-link {
   display: inline-flex;
   align-items: center;
@@ -110,12 +110,11 @@ h1 {
   color: #7dd3fc;
   --strategy-color: #38bdf8;
 }
-.strategy-center :deep(.page-wrapper) { background: transparent !important; padding: 1.75rem 0 0; min-height: 0; }
-.strategy-center :deep(.main-container) { max-width: 960px; }
-.strategy-center :deep(.comparison-page) { max-width: 960px; padding: 1.75rem 0 0; }
+.strategy-center :deep(.page-wrapper) { background: transparent !important; padding: 1.5rem 0 0; min-height: 0; }
+.strategy-center :deep(.main-container) { width: 100%; max-width: var(--xk-page-max-width, 1200px); }
+.strategy-center :deep(.comparison-page) { width: 100%; max-width: var(--xk-page-max-width, 1200px); padding: 1.5rem 0 0; }
 .strategy-center :deep(.page-header .back-button) { display: none; }
 @media (max-width: 640px) {
-  .strategy-center { padding: 1.5rem 0.75rem 2.2rem; }
   h1 { font-size: 1.85rem; }
   .center-heading p { font-size: 0.9rem; }
   .strategy-navigation { padding: 5px; border-radius: 14px; }

@@ -2,7 +2,7 @@
   <div class="bond-market-page">
     <main class="main-container">
       <header class="page-header">
-        <router-link to="/home" class="back-button">← 返回主页</router-link>
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
         <h1 class="main-title">
           <FeaturePageIcon class="title-icon" type="bond-market" />
           转债全景
@@ -483,6 +483,7 @@
 <script setup lang="ts">
   import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
   import { callCloudFunction } from '@/services/cloudFunction'
+  import { callPublicOrAuthedFunction } from '@/services/publicMarketApi'
   import { useUserStore } from '@/store/user'
   import { calculateBondMarketPercentile } from '@/utils/bondMarketPercentile'
   import type { BondMarketMetric } from '@/utils/bondMarketPercentile'
@@ -1369,10 +1370,17 @@
       isFetching.value = true
       if (!hasMarketData.value) loadError.value = ''
       try {
-          const response: any = await callCloudFunction({
-              name: 'strategyTaskGateway',
-              data: { action: forceRefresh ? 'refreshBondMarket' : includeHistory ? 'readBondMarket' : 'readBondMarketRealtime' }
-          })
+          const readAction = includeHistory ? 'readBondMarket' : 'readBondMarketRealtime'
+          const response: any = forceRefresh
+              ? await callCloudFunction({
+                  name: 'strategyTaskGateway',
+                  data: { action: 'refreshBondMarket' }
+              })
+              : await callPublicOrAuthedFunction({
+                  publicAction: readAction,
+                  cloudFunctionName: 'strategyTaskGateway',
+                  cloudFunctionData: { action: readAction }
+              })
           const result = response.result || {}
           const data = result.data || {}
           if (Array.isArray(data.historyRows) && data.historyRows.length > 0) {
@@ -1712,7 +1720,7 @@
 
   .bond-market-page {
       min-height: 100vh;
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       color: #fff;
       font-family: 'Noto Sans SC', sans-serif;
       background: radial-gradient(circle at 15% 50%, #3a2411, transparent 40%),
@@ -1724,7 +1732,8 @@
   .main-container {
       margin: 0 auto;
       width: 100%;
-      max-width: 900px;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .page-header {
@@ -2554,12 +2563,6 @@
       color: #f5d59a;
   }
 
-  @media (max-width: 1100px) {
-      .main-container {
-          max-width: 900px;
-      }
-  }
-
   @media (min-width: 861px) and (max-width: 1080px) {
       .full-metric-band {
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2567,10 +2570,6 @@
   }
 
   @media (max-width: 860px) {
-      .bond-market-page {
-          padding: 2rem 1rem;
-      }
-
       .page-header {
           margin-bottom: 2.5rem;
       }
@@ -2693,10 +2692,6 @@
   }
 
   @media (max-width: 520px) {
-      .bond-market-page {
-          padding: 2rem 1rem;
-      }
-
       .full-metric-item {
           padding: 0.85rem;
       }

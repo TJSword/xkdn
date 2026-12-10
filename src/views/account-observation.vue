@@ -346,7 +346,7 @@
       --theme-three: #38bdf8;
       --theme-border: rgb(167 139 250 / 32%);
 
-      padding: 3rem 1rem 4rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -361,7 +361,8 @@
   .main-container {
       margin: 0 auto;
       width: 100%;
-      max-width: 960px;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .page-header {
@@ -830,10 +831,6 @@
   }
 
   @media (max-width: 760px) {
-      .page-wrapper {
-          padding: 2rem 0.75rem 3rem;
-      }
-
       .page-header {
           margin-bottom: 2rem;
       }

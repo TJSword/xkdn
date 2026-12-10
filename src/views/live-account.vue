@@ -2,7 +2,7 @@
   <div class="page-wrapper">
     <main class="main-container">
       <header class="page-header">
-        <router-link to="/home" class="back-button">← 返回主页</router-link>
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
         <h1><FeaturePageIcon type="live-account" />老何实盘</h1>
         <p class="subtitle">记录每一段实盘表现，观察收益与风险变化。</p>
       </header>
@@ -53,7 +53,13 @@
       </section>
 
       <section class="content-card monthly-card">
-        <div class="section-header"><h2>月度收益日历</h2><span class="section-hint">{{ selectedSeries.name }}</span></div>
+        <div class="section-header">
+          <h2>月度收益日历</h2>
+          <div class="monthly-header-right">
+            <span class="section-hint">{{ selectedSeries.name }}</span>
+            <button v-if="points.length" type="button" class="recap-trigger-btn" @click="isRecapModalVisible = true">生成复盘海报</button>
+          </div>
+        </div>
         <p class="chart-description">点击月份查看每日收益；随上方账户 / 策略切换，展示全部实盘记录，不受净值图时间范围影响。</p>
         <div v-if="monthlyRows.length" class="monthly-table-container">
           <table class="monthly-table" :aria-label="selectedSeries.name + '月度收益表'">
@@ -75,6 +81,8 @@
       </section>
 
       <MonthlyReturnCalendarModal :calendar="liveMonthlyCalendar" :has-previous="!!previousCalendarMonth" :has-next="!!nextCalendarMonth" accent="#5eb5d8" @close="closeMonthlyCalendar" @navigate="goToAdjacentCalendarMonth" />
+
+      <MonthlyRecapPosterModal :visible="isRecapModalVisible" :payload="recapPosterPayload" @close="isRecapModalVisible = false" />
 
       <section class="content-card allocation-card">
         <div class="section-header">
@@ -113,6 +121,8 @@ import { useUserStore } from '@/store/user'
 import VChart from 'vue-echarts'
 import StrategyLoading from '@/components/StrategyLoading.vue'
 import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
+import MonthlyRecapPosterModal from '@/components/MonthlyRecapPosterModal.vue'
+import type { RecapPosterPayload } from '@/components/MonthlyRecapPosterModal.vue'
 import { useMonthlyReturnCalendar, formatCalendarPercent, getCalendarTone, getDailyCalendarCellStyle } from '@/composables/useMonthlyReturnCalendar'
 import { calculateMonthlyReturns } from '@/utils/strategyMetrics'
 import { use } from 'echarts/core'
@@ -134,6 +144,7 @@ const chartStart = ref('')
 const chartEnd = ref('')
 const holdingDate = ref('')
 const replayScope = ref<'ytd' | 'all'>('ytd')
+const isRecapModalVisible = ref(false)
 const isCompactViewport = ref(false)
 const points = computed(() => overview.value?.points || [])
 const latest = computed(() => points.value[points.value.length - 1] || { date: '', nav: 1, dailyReturn: 0, drawdown: 0 })
@@ -387,14 +398,108 @@ const chartOption = computed(() => {
     }))
   }
 })
+
+const recapPosterPayload = computed<RecapPosterPayload | null>(() => {
+  if (!points.value.length) return null
+  const seriesPoints = selectedSeries.value.points
+  const asOf = selectedLatest.value?.date || latest.value.date
+  const weekStartDate = new Date(asOf + 'T00:00:00Z')
+  weekStartDate.setUTCDate(weekStartDate.getUTCDate() - (weekStartDate.getUTCDay() + 6) % 7)
+  const weekStart = weekStartDate.toISOString().slice(0, 10)
+  const yearStr = asOf.slice(0, 4)
+  const monthStr = asOf.slice(0, 7) + '-01'
+  const yearStart = yearStr + '-01-01'
+  const yearRow = monthlyRows.value.find(row => String(row.year) === yearStr) || monthlyRows.value[0]
+  const monthlyBars = Array.from({ length: 12 }, (_, idx) => ({
+    label: `${idx + 1}月`,
+    value: yearRow && yearRow.months[idx] !== null ? Number(yearRow.months[idx]) : null
+  }))
+  const holdingWeightMap = new Map(holdings.value.map(item => [item.strategyId, item.weight]))
+  const strategyRows = strategies.value
+    .filter(strategy => !strategy.archived && strategy.points.length > 0)
+    .map(strategy => {
+      const sEnd = strategy.points.at(-1)?.date || asOf
+      const dRet = intervalReturn(strategy.points, sEnd, sEnd)
+      const wRet = intervalReturn(strategy.points, weekStart, sEnd)
+      const mRet = intervalReturn(strategy.points, monthStr, sEnd)
+      const yRet = intervalReturn(strategy.points, yearStart, sEnd)
+      return {
+        name: strategy.name,
+        color: strategy.color,
+        dayReturn: dRet !== null ? dRet * 100 : null,
+        weekReturn: wRet !== null ? wRet * 100 : null,
+        monthReturn: mRet !== null ? mRet * 100 : null,
+        yearReturn: yRet !== null ? yRet * 100 : null,
+        weight: holdingWeightMap.get(strategy.strategyId) ?? null
+      }
+    })
+  const accountEnd = latest.value.date || asOf
+  const accountDay = intervalReturn(points.value, accountEnd, accountEnd)
+  const accountWeek = intervalReturn(points.value, weekStart, accountEnd)
+  const accountMonth = intervalReturn(points.value, monthStr, accountEnd)
+  const accountYear = intervalReturn(points.value, yearStart, accountEnd)
+  const maxDrawdownPct = seriesPoints.reduce((min, pt) => Math.min(min, (pt.drawdown || 0) * 100), 0)
+  const lastHighIdx = seriesPoints.reduce((lastIdx, pt, idx) => ((pt.drawdown || 0) === 0 ? idx : lastIdx), 0)
+  const daysSinceHigh = seriesPoints.length ? Math.max(seriesPoints.length - 1 - lastHighIdx, 0) : null
+
+  return {
+    sourceTag: 'LIVE ACCOUNT · 老何实盘',
+    accountName: selectedSeries.value.name,
+    asOfDate: asOf,
+    activeMonth: asOf.slice(0, 7),
+    activeYear: yearStr,
+    totalRecordDays: seriesPoints.length,
+    firstRecordDate: seriesPoints[0]?.date,
+    dayReturn: selectedReturns.value.day != null ? Number(selectedReturns.value.day) * 100 : null,
+    weekReturn: selectedReturns.value.week != null ? Number(selectedReturns.value.week) * 100 : null,
+    monthReturn: selectedReturns.value.month != null ? Number(selectedReturns.value.month) * 100 : null,
+    yearReturn: selectedReturns.value.year != null ? Number(selectedReturns.value.year) * 100 : null,
+    currentDrawdown: currentDrawdown.value != null ? currentDrawdown.value * 100 : null,
+    maxDrawdown: maxDrawdownPct,
+    daysSinceHigh,
+    annualTarget: null,
+    overviewTable: {
+      subtitle: '时间加权收益率 · 已扣除出入金影响',
+      showRange: false,
+      rows: [
+        {
+          type: 'account' as const,
+          name: '账户整体',
+          color: '#f1f5f9',
+          day: accountDay !== null ? accountDay * 100 : null,
+          week: accountWeek !== null ? accountWeek * 100 : null,
+          month: accountMonth !== null ? accountMonth * 100 : null,
+          year: accountYear !== null ? accountYear * 100 : null
+        },
+        ...strategyRows.map(s => ({
+          type: 'strategy' as const,
+          name: s.name,
+          color: s.color,
+          day: s.dayReturn ?? null,
+          week: s.weekReturn ?? null,
+          month: s.monthReturn,
+          year: s.yearReturn
+        }))
+      ]
+    },
+    curvePoints: seriesPoints.map(pt => ({
+      date: pt.date,
+      nav: pt.nav,
+      benchmarkNav: null,
+      dailyReturn: Number.isFinite(pt.dailyReturn) ? pt.dailyReturn * 100 : null
+    })),
+    monthlyBars,
+    strategies: strategyRows
+  }
+})
 </script>
 
 <style scoped>
 .data-status { padding: 1rem; margin-bottom: 1rem; color: #f0c77a; border: 1px solid #665539; border-radius: 8px; }
 .data-status button, .bind-button { padding: 0.5rem 0.8rem; color: #d5d9dd; background: #162b36; border: 1px solid #365c70; border-radius: 7px; cursor: pointer; }
 .holding-asof { display: block; margin-top: 4px; color: #8da9b8; font-size: 0.7rem; font-weight: 400; }
-.page-wrapper { min-height: 100vh; padding: 3rem 1rem 4rem; box-sizing: border-box; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 14% 18%, rgb(94 181 216 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(62 112 145 / 16%), transparent 30%), #0f1820; }
-.main-container { max-width: 960px; margin: auto; }
+.page-wrapper { min-height: 100vh; padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); box-sizing: border-box; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 14% 18%, rgb(94 181 216 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(62 112 145 / 16%), transparent 30%), #0f1820; }
+.main-container { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; box-sizing: border-box; }
 .page-header { text-align: center; margin-bottom: 3rem; }
 .back-button { display: inline-block; color: #b4cbd6; font-size: 0.9rem; text-decoration: none; margin-bottom: 1rem; }
 h1 { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font-size: 2.5rem; margin: 0 0 0.5rem; }
@@ -463,6 +568,9 @@ h2 { font-size: 1.15rem; margin: 0; }
 .mode-switch button:hover { color: #e2e8f0; }
 .mode-switch button[aria-pressed="true"] { background: rgb(94 181 216 / 22%); color: #eef8fc; font-weight: 600; }
 .allocation-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.monthly-header-right { display: flex; align-items: center; gap: 0.75rem; }
+.recap-trigger-btn { padding: 0.34rem 0.75rem; font: inherit; font-size: 0.78rem; font-weight: 600; color: #f5c451; background: rgb(245 196 81 / 12%); border: 1px solid rgb(245 196 81 / 40%); border-radius: 7px; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease; }
+.recap-trigger-btn:hover { background: rgb(245 196 81 / 22%); border-color: #f5c451; }
 .holding-date { display: flex; align-items: center; }
 .holding-date input { color: #5eb5d8; background: rgb(0 0 0 / 24%); border: 1px solid rgb(94 181 216 / 22%); border-radius: 7px; padding: 0.4rem 0.65rem; font-family: inherit; font-size: 0.82rem; font-weight: 700; color-scheme: dark; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
 .holding-date input:hover { background: rgb(94 181 216 / 10%); border-color: rgb(94 181 216 / 48%); }
@@ -487,7 +595,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 .metric-card span { display: block; color: #b4cbd6; font-size: 0.85rem; }.metric-card strong { display: block; font-size: 2rem; font-weight: 500; margin: 0.75rem 0; color: #e2e8f0; }.metric-card small { color: #8da9b8; font-size: 0.75rem; }
 .section-header h2 { padding-left: 12px; border-left: 3px solid #5eb5d8; }.section-hint { color: #8da9b8; font-size: 0.8rem; }
 .page-note { margin-top: 1.5rem; text-align: center; font-size: 0.8rem; color: #8da9b8; line-height: 1.8; }
-@media (max-width: 640px) { .page-wrapper { padding: 2rem 0.75rem; }h1 { font-size: 2rem; }.subtitle { font-size: 0.95rem; }.page-header { margin-bottom: 2rem; }.content-card { padding: 1.25rem; }.metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }.chart-card .section-header { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 640px) { h1 { font-size: 2rem; }.subtitle { font-size: 0.95rem; }.page-header { margin-bottom: 2rem; }.content-card { padding: 1.25rem; }.metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }.chart-card .section-header { align-items: flex-start; flex-direction: column; } }
 .nav-chart { height: 330px; margin-top: 1rem; }
 .chart-description, .account-note { color: #8da9b8; font-size: 0.8rem; line-height: 1.8; }
 i { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }

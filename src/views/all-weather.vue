@@ -38,28 +38,53 @@
 
       <div v-else class="content-grid">
 
-        <!-- 策略简介 (无变化) -->
-        <div class="content-card">
-          <h2 class="card-title">策略简介</h2>
-          <p class="card-description">
-            本全天候策略的构建灵感，源自桥水基金创始人瑞·达利欧（Ray Dalio）的同名策略及哈里·布朗（Harry
-            Browne）的永久投资组合。策略的核心在于，通过精心配置一系列低相关性的资产，旨在构建一个无论在经济增长、衰退、高通胀还是低通胀等任何宏观环境下，都具备稳健表现的投资组合。我们追求的并非短期最高收益，而是长期、平滑的资本增值。
-          </p>
-        </div>
+        <div class="strategy-intro-grid">
+          <!-- 策略简介 (无变化) -->
+          <div class="content-card">
+            <h2 class="card-title">策略简介</h2>
+            <p class="card-description">
+              本全天候策略的构建灵感，源自桥水基金创始人瑞·达利欧（Ray Dalio）的同名策略及哈里·布朗（Harry
+              Browne）的永久投资组合。策略的核心在于，通过精心配置一系列低相关性的资产，旨在构建一个无论在经济增长、衰退、高通胀还是低通胀等任何宏观环境下，都具备稳健表现的投资组合。我们追求的并非短期最高收益，而是长期、平滑的资本增值。
+            </p>
+            <p class="card-description">
+              在实际运行中，全天候策略更适合作为家庭或长期账户的稳健底仓：无需频繁预测市场拐点，只需定期检查各资产比例，在发生明显偏离时按规则再平衡即可。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>股票 · 国债 · 黄金（4 只 ETF / 基金）</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>组合角色</span>
+                <strong>核心底仓 · 平滑波动穿越周期</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>调仓节奏</span>
+                <strong>年度再平衡或按偏离阈值触发</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>主要风险</span>
+                <strong>多资产同步回撤及海外汇率波动</strong>
+              </div>
+            </div>
+          </div>
 
-        <!-- 组合思路 (无变化) -->
-        <div class="content-card">
-          <h2 class="card-title">组合思路</h2>
-          <p class="card-description">
-            全天候策略的精髓在于平衡风险，而非平衡资本。它将资产根据在不同“经济季节”中的表现进行分类配置，以对冲不同宏观环境带来的风险。
-          </p>
-          <ul class="idea-list">
-            <li><b>增长超预期 ⇒</b> 配置股票等风险资产</li>
-            <li><b>增长低预期 ⇒</b> 配置国债等避险资产</li>
-            <li><b>通胀超预期 ⇒</b> 配置通胀挂钩债券、大宗商品</li>
-            <li><b>通胀低预期 ⇒</b> 配置股票、普通国债</li>
-          </ul>
-          <p class="card-description">通过将资产分散到这四种情景中，无论未来发生什么，投资组合的波动性都将被有效降低。</p>
+          <!-- 组合思想 -->
+          <div class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              全天候策略的精髓在于平衡风险，而非平均分配资金。它将市场拆解为“增长”与“通胀”两个宏观维度，分别对应四种经济状态，使任意环境下都有对冲资产提供支撑：
+            </p>
+            <ul class="idea-list">
+              <li><b>增长超预期 ⇒</b> 经济扩张期企业盈利向好，由 A 股与美股等权益资产贡献主要弹性。</li>
+              <li><b>增长低预期 ⇒</b> 经济放缓或避险升温阶段，由长端国债承担组合“压舱石”角色。</li>
+              <li><b>通胀超预期 ⇒</b> 货币购买力承压时，黄金与大宗商品属性资产往往同步受益走强。</li>
+              <li><b>通胀低预期 ⇒</b> 利率下行与成本回落环境同时利好债券与优质股票资产。</li>
+            </ul>
+            <p class="card-description">
+              通过将风险敞口均匀分散在这四种情景中，并辅以年度或阈值再平衡卖出高估项、补入低估项，组合无需押注单一宏观方向即可保持平滑长期走势。
+            </p>
+          </div>
         </div>
 
         <!-- 投资组合配置 (无变化) -->
@@ -1148,10 +1173,11 @@
 
   /* 继承主页风格 */
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
+      box-sizing: border-box;
 
       /* --- REPLACE THE LINE BELOW --- */
       background: radial-gradient(circle at 15% 50%, #1a2a4a, transparent 40%),
@@ -1161,7 +1187,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 900px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .strategy-error {
@@ -2264,14 +2292,6 @@
       overflow-x: hidden;
   }
 
-  /* --- 中等屏幕 / 平板 (<= 992px) --- */
-  @media (max-width: 992px) {
-      .page-wrapper {
-          /* 在平板上给页面一些呼吸空间 */
-          padding: 2.5rem 1.5rem;
-      }
-  }
-
   @media (min-width: 769px) {
       .card-header-row {
           display: grid;
@@ -2287,17 +2307,8 @@
   /* --- 小型屏幕 / 手机 (<= 768px) --- */
   @media (max-width: 768px) {
       .page-wrapper {
-          padding: 2rem 1rem;
-
-          /* 确保wrapper不会被内容撑开 */
           width: 100%;
           box-sizing: border-box;
-      }
-
-      .main-container {
-          /* 确保主容器也不会超过屏幕宽度 */
-          width: 100%;
-          max-width: 100%;
       }
 
       /* --- 移动端头部样式 --- */

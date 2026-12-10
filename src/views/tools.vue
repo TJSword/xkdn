@@ -4,7 +4,7 @@
 
       <!-- 1. 页面标题 -->
       <div class="page-header">
-        <router-link to="/home" class="back-button">
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">
           ← 返回主页
         </router-link>
         <h1 class="main-title">
@@ -359,6 +359,8 @@
       LegendComponent
   } from 'echarts/components'
   import VChart from 'vue-echarts'
+  import { useUserStore } from '@/store/user'
+  const userStore = useUserStore()
   const showMessage: any = inject('showMessage')
 
   // 注册 ECharts 组件（同时包含柱状图与折线图）
@@ -1061,10 +1063,11 @@
 
 
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
+      box-sizing: border-box;
       background: radial-gradient(circle at 50% 15%, #2a1a4a, transparent 40%),
           radial-gradient(circle at 15% 85%, #4a2a1a, transparent 40%), #121212;
       background-color: #121212;
@@ -1072,7 +1075,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 900px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   /* 页面头部 */
@@ -1779,10 +1784,6 @@
 
   /* ======================================================= */
   @media (max-width: 768px) {
-      .page-wrapper {
-          padding: 2rem 1rem;
-      }
-
       .content-card {
           padding: 1.5rem 1rem;
       }

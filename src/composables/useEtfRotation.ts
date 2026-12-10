@@ -1,6 +1,6 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { useUserStore } from '@/store/user'
-import { callCloudFunction } from '@/services/cloudFunction'
+import { callPublicOrAuthedFunction } from '@/services/publicMarketApi'
 
 export function useEtfRotation() {
     const userStore = useUserStore()
@@ -17,7 +17,11 @@ export function useEtfRotation() {
         const requestGeneration = generation
         if (!key) return
         try {
-            const response = await callCloudFunction({ name: 'etfRotation', data: { action: 'get' } })
+            const response = await callPublicOrAuthedFunction({
+                publicAction: 'readEtfRotation',
+                cloudFunctionName: 'etfRotation',
+                cloudFunctionData: { action: 'get' }
+            })
             if (requestGeneration !== generation) return
             const result = response.result
             if (!result?.success) throw new Error(result?.message || '策略配置读取失败')
@@ -30,10 +34,11 @@ export function useEtfRotation() {
     }
     watch(() => userStore.userInfo?.uid, uid => {
         generation++
-        key = uid ? `etf-rotation-alert:v2:${uid}` : ''
+        key = uid ? `etf-rotation-alert:v2:${uid}` : 'etf-rotation-alert:v2:guest'
         settings.value = { holding: '', threshold: 1, version: 0, previousHolding: '', switchedAt: 0, enabled: true, dismissed: false }
         ready.value = false
-        if (key) { readPreference(); reload() }
+        readPreference()
+        void reload()
     }, { immediate: true })
     async function update(patch: { enabled?: boolean; dismissed?: boolean }) {
         if (!key) return

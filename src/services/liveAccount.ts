@@ -1,4 +1,5 @@
 import { callCloudFunction } from '@/services/cloudFunction'
+import { callPublicOrAuthedFunction } from '@/services/publicMarketApi'
 
 export interface LivePoint {
     date: string
@@ -29,7 +30,13 @@ export interface LiveOverview {
     updatedAtMs: number
 }
 async function callLive<T>(action: string, payload: Record<string, string | boolean> = {}): Promise<T> {
-    const response = await callCloudFunction({ name: 'liveAccount', data: { action, ...payload } })
+    const response = action === 'getOverview' && payload.forceRefresh !== true
+        ? await callPublicOrAuthedFunction({
+            publicAction: 'readLiveAccount',
+            cloudFunctionName: 'liveAccount',
+            cloudFunctionData: { action, ...payload }
+        })
+        : await callCloudFunction({ name: 'liveAccount', data: { action, ...payload } })
     if (!response?.result?.success) {
         throw Object.assign(new Error(response?.result?.message || '实盘数据读取失败'), { code: response?.result?.code })
     }

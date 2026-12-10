@@ -27,18 +27,43 @@
       />
 
       <div v-else class="content-grid">
-        <div class="content-card">
-          <h2 class="card-title">策略简介</h2>
-          <p class="card-description">
-            含权策略围绕可转债发行前的正股机会展开，用量化方式寻找单位股价中嵌入更多配债价值的股票。策略以事件驱动和权利价值重估为基础，按照动态含权量对候选标的进行排序，选择排名靠前的 5 只股票等权持有，并在每个交易日更新行情。常规调仓安排在每周四；若持仓股到达股权登记日，则会生成临时调出建议。
-          </p>
-        </div>
+        <div class="strategy-intro-grid">
+          <div class="content-card">
+            <h2 class="card-title">策略简介</h2>
+            <p class="card-description">
+              含权策略围绕可转债发行前的正股机会展开，用量化方式寻找单位股价中嵌入更多配债价值的股票。策略以事件驱动和权利价值重估为基础，按照动态含权量对候选标的进行排序，选择排名靠前的 5 只股票等权持有，并在每个交易日更新行情。常规调仓安排在每周四；若持仓股到达股权登记日，则会生成临时调出建议。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>拟发行可转债的正股</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>持仓结构</span>
+                <strong>动态含权前 5 只 · 等权分散</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>调仓节奏</span>
+                <strong>周四 14:40 常规 · 登记日临时调出</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>参与提示</span>
+                <strong>可能涉及创业板 / 科创板权限</strong>
+              </div>
+            </div>
+          </div>
 
-        <div class="content-card">
-          <h2 class="card-title">组合思想</h2>
-          <p class="card-description">
-            本策略的组合思想，是把“未来可配债权利”视作正股价格里一项会被市场逐步重估的隐含价值：当发债确定性提高后，百元含权量越高的正股，代表单位股票价格里嵌入的转债配售价值越多，也越容易被抢权资金、套利资金和可转债投资者提前关注。因此组合不去预测单只股票的短期涨跌，而是持续在候选池中寻找含权更高、权利更便宜的标的，用 Top5 等权分散个股风险，并通过交易日检查、持仓不变不操作的方式减少无效换手。
-          </p>
+          <div class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              本策略将“未来可配债权利”视为正股价格里会被市场逐步重估的隐含价值，不依赖对单只股票短期涨跌的主观判断，而是系统化捕捉权利价值重估过程：
+            </p>
+            <ul class="idea-list">
+              <li><b>百元含权定价：</b>当发债确定性提高后，百元含权量越高的正股，单位股价中嵌入的转债配售价值越丰厚。</li>
+              <li><b>事件催化关注：</b>配债权利越便宜、临近发行的标的，越容易吸引抢权资金与套利资金提前布局。</li>
+              <li><b>分散与低换手纪律：</b>坚持 Top5 等权分散个股与事件落空风险，交易日跟踪检查、持仓不变则不操作以减少无效换手。</li>
+            </ul>
+          </div>
         </div>
 
         <div v-if="canViewPremiumContent" class="content-card">
@@ -168,14 +193,14 @@
             </div>
           </template>
         </div>
-        <div v-else class="content-card premium-lock-card">
-          <div class="premium-lock-icon">🔒</div>
-          <h2 class="card-title">最新持仓与调仓建议</h2>
-          <p class="card-description">
-            最新持仓、动态含权量及调入调出建议属于会员内容，开通后可查看完整操作指引。
-          </p>
-          <button class="premium-lock-button" @click="router.push('/home')">返回首页开通会员</button>
-        </div>
+        <StrategyPremiumLock
+          v-else
+          title="最新持仓与调仓建议"
+          description="最新持仓、动态含权量及调入调出建议属于会员内容，开通后可查看完整操作指引。"
+          accent="#8f97d8"
+          :highlights="['前 5 高含权正股持仓', '周四 14:40 与登记日预警', '实时排名与分时换仓对比']"
+          :preview-columns="['股票名称', '动态含权量', '当前排名', '登记日', '操作']"
+        />
 
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
@@ -1030,7 +1055,7 @@
       --rights-theme-hover: rgb(143 151 216 / 50%);
       --rights-accent: #f59e0b;
 
-      padding: 3rem 1rem 4rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -1042,7 +1067,8 @@
   .main-container {
       margin: 0 auto;
       width: 100%;
-      max-width: 960px;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .page-header {
@@ -1093,6 +1119,31 @@
       font-size: 0.95rem;
       color: #b0c4de;
       line-height: 1.7;
+  }
+
+  .idea-list {
+      margin: 0;
+      padding-left: 1.5rem;
+      color: #b0c4de;
+      line-height: 1.75;
+      list-style: none;
+  }
+
+  .idea-list li {
+      position: relative;
+      margin-bottom: 0.5rem;
+  }
+
+  .idea-list li:last-child {
+      margin-bottom: 0;
+  }
+
+  .idea-list li::before {
+      position: absolute;
+      left: -1.35rem;
+      color: var(--rights-theme);
+      content: '✦';
+      font-weight: 700;
   }
 
   .content-grid {
@@ -1943,10 +1994,6 @@
   }
 
   @media (max-width: 560px) {
-      .page-wrapper {
-          padding: 1.5rem 0.75rem 2.5rem;
-      }
-
       .main-title {
           align-items: flex-start;
           font-size: 1.75rem;

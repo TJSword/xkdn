@@ -1,5 +1,5 @@
 const tcb = require('@cloudbase/node-sdk')
-const { createInternalToken, isTrustedTimerEvent } = require('./internalAuth')
+const { createInternalToken, verifyInternalToken, isTrustedTimerEvent } = require('./internalAuth')
 const app = tcb.init()
 const db = app.database()
 const symbols = ['sz159501','sz159513','sz159632','sz159659','sz159660','sz159696','sz159941','sh513100','sh513110','sh513300','sh513390','sh513870']
@@ -18,6 +18,22 @@ const CACHE_ENABLED =
 const holidayCache = { date: '', isTradingDay: null }
 let readCache = null
 let readInFlight = null
+
+const TIMER_TRIGGER_NAMES = [
+    'nasdaqRotationMinute',
+    'nasdaqRotationMorning0930',
+    'nasdaqRotationMorning1000',
+    'nasdaqRotationMorning1100To1130',
+    'nasdaqRotationAfternoon1300To1459',
+    'nasdaqRotationClose1500'
+]
+
+function getBeijingSession(now = Date.now()) {
+    const bj = new Date(now + 28800000)
+    const minute = bj.getUTCHours() * 60 + bj.getUTCMinutes()
+    const inSession = bj.getUTCDay() > 0 && bj.getUTCDay() < 6 && ((minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900))
+    return { bj, inSession }
+}
 
 async function evaluate() {
     const ref = db.collection(collection).doc(id)
@@ -38,9 +54,7 @@ async function evaluate() {
     }
     if (current?.checkedAt && Date.now() - current.checkedAt < 60000) return publicState(current)
     const now = Date.now()
-    const bj = new Date(now + 28800000)
-    const minute = bj.getUTCHours() * 60 + bj.getUTCMinutes()
-    const inSession = bj.getUTCDay() > 0 && bj.getUTCDay() < 6 && ((minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900))
+    const { bj, inSession } = getBeijingSession(now)
     if (current?.holding && !inSession) return publicState(current)
     if (current?.holding && inSession) {
         const date = bj.toISOString().slice(0,10).replace(/-/g,'')
@@ -115,8 +129,12 @@ async function evaluate() {
 
 exports.main = async (event = {}) => {
     try {
-        const timer = isTrustedTimerEvent(app, event, ['nasdaqRotationMinute'])
-        if (!timer) {
+        const timer = isTrustedTimerEvent(app, event, TIMER_TRIGGER_NAMES)
+        if (timer && !getBeijingSession().inSession) {
+            return { success: true, skipped: true, reason: 'outside_session' }
+        }
+        const isInternalRead = !timer && (!event.action || event.action === 'get') && Boolean(event._internalToken) && await verifyInternalToken(db, event._internalToken)
+        if (!timer && !isInternalRead) {
             const { uid } = app.auth().getUserInfo()
             if (!uid) return { success: false, code: 401, message: '请先登录' }
             if (!first(await db.collection('users').doc(uid).get())) return { success: false, code: 403, message: '无权访问' }

@@ -15,6 +15,10 @@
   --xk-color-warn: #fbbf24;
   --xk-font-sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
   --xk-font-mono: ui-monospace, 'DIN Alternate', 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --xk-page-max-width: 1200px;
+  --xk-page-pad-top: 2.75rem;
+  --xk-page-pad-x: 1.5rem;
+  --xk-page-pad-bottom: 4rem;
 }
 
 /* Element Plus 暗黑终端变量对齐 */
@@ -138,13 +142,134 @@ table,
   font-variant-numeric: tabular-nums;
 }
 
+.page-wrapper:not(.not-found-page),
+.bond-market-page,
+.strategy-center {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
+}
+
+.page-wrapper:not(.not-found-page) > .main-container,
+.bond-market-page > .main-container,
+.strategy-center > .center-header,
+.strategy-center > .comparison-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--xk-page-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.strategy-center > .page-wrapper {
+  padding: 1.5rem 0 0 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+}
+
+.strategy-center > .comparison-page {
+  padding: 1.5rem 0 0 !important;
+}
+
+.strategy-intro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.strategy-intro-grid > .content-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.strategy-intro-grid > .content-card .card-description {
+  margin-top: 0;
+  margin-bottom: 0.9rem;
+}
+
+.strategy-intro-grid > .content-card .card-description:last-child {
+  margin-bottom: 0;
+}
+
+.strategy-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.25rem;
+}
+
+.strategy-fact-item {
+  padding: 0.7rem 0.85rem;
+  border-radius: 9px;
+  background: rgb(8 14 24 / 52%);
+  border: 1px solid rgb(148 180 210 / 13%);
+}
+
+.strategy-fact-item span {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.74rem;
+  color: var(--xk-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.strategy-fact-item strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--xk-text-primary);
+  line-height: 1.45;
+}
+
+.risk-warning-card .strategy-fact-item {
+  background: rgb(127 29 29 / 16%);
+  border-color: rgb(248 113 113 / 24%);
+}
+
 /* 移动端适度降低网格密度，保持清爽流畅 */
+@media (max-width: 1024px) {
+  :root {
+    --xk-page-pad-top: 2.25rem;
+    --xk-page-pad-x: 1.25rem;
+    --xk-page-pad-bottom: 3.25rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .strategy-intro-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
+  :root {
+    --xk-page-pad-top: 1.5rem;
+    --xk-page-pad-x: 0.9rem;
+    --xk-page-pad-bottom: 2.5rem;
+  }
+
   .page-wrapper::before,
   .strategy-center::before,
   .bond-market-page::before,
   .permission-unavailable::before {
     background-size: 28px 28px, 28px 28px, 28px 28px;
     opacity: 0.58;
+  }
+}
+
+@media (max-width: 520px) {
+  .strategy-facts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --xk-page-pad-top: 1.15rem;
+    --xk-page-pad-x: 0.7rem;
+    --xk-page-pad-bottom: 2rem;
   }
 }

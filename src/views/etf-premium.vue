@@ -2,7 +2,7 @@
   <div class="page-wrapper">
     <div class="main-container">
       <div class="page-header">
-        <router-link to="/home" class="back-button">← 返回主页</router-link>
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
         <h1 class="main-title"><FeaturePageIcon type="nasdaq-premium" />纳指溢价监控</h1>
         <p class="subtitle">观察纳斯达克100 ETF 场内价格、净值与折溢价。</p>
       </div>
@@ -20,7 +20,7 @@
           <div class="table-meta">
             <button class="refresh-button" @click="openSpread()">溢价差走势</button>
             <span>{{ refreshStatus }}</span>
-            <span title="最近一次行情读取成功的时间（北京时间），不代表 IOPV 的更新时间">更新时间 {{ updatedAt || '—' }}</span>
+            <span title="交易时段显示最近一次行情读取时间；非交易时段显示最新行情自带时间戳（北京时间）">{{ lastLoadInSession ? '更新时间' : '最新行情时间' }} {{ updatedAt || '—' }}</span>
             <button v-if="canForceRefresh" class="refresh-button" :disabled="loading" @click="loadData()">{{ loading ? '更新中' : '刷新' }}</button>
           </div>
         </div>
@@ -151,7 +151,8 @@ const sortKey = ref<SortKey>('premium')
 const sortDir = ref<'asc' | 'desc'>('asc')
 const loading = ref(false)
 const error = ref('')
-const refreshStatus = ref('交易时段每分钟更新 · 北京时间')
+const lastLoadInSession = ref(beijingSession().inSession)
+const refreshStatus = ref(lastLoadInSession.value ? '交易时段每分钟更新 · 北京时间' : '非交易时段，自动更新暂停')
 const updatedAt = ref('')
 const userStore = useUserStore()
 const canForceRefresh = computed(() => userStore.userInfo?.admin === true)
@@ -235,6 +236,15 @@ function openSpreadForRow(code: string) {
     openSpread(code, target)
 }
 
+function latestQuoteTime() {
+    let latest = ''
+    for (const row of rows.value) {
+        const quoteTime = row.quote?.quoteTime
+        if (quoteTime && quoteTime > latest) latest = quoteTime
+    }
+    return latest
+}
+
 async function loadData(automatic = false) {
     if (loading.value || disposed) return
     const session = beijingSession()
@@ -261,10 +271,12 @@ async function loadData(automatic = false) {
         })
         const failed = rows.value.filter(row => row.failed)
         error.value = failed.length ? `${failed.map(row => row.code).join('、')} 行情更新失败，保留已有数据；暂无数据的字段显示 —。` : ''
+        lastLoadInSession.value = session.inSession
         if (failed.length < rows.value.length) {
-            updatedAt.value = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+            const nowBeijing = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+            updatedAt.value = session.inSession ? nowBeijing : (latestQuoteTime() || nowBeijing)
         }
-        refreshStatus.value = session.inSession ? '交易时段每分钟更新 · 北京时间' : '非交易时段，展示最近行情'
+        refreshStatus.value = session.inSession ? '交易时段每分钟更新 · 北京时间' : '非交易时段，自动更新暂停'
     } catch {
         if (!disposed) error.value = automatic ? '交易日状态无法确认，暂停本次自动更新，稍后自动重试。' : '行情请求失败，请稍后重试。'
     } finally {
@@ -309,8 +321,8 @@ const tone = (value: number | null | undefined) => value == null || value === 0 
 
 <style scoped>
 .holding-row { background: rgb(96 165 250 / 12%); }
-.page-wrapper { padding: 3rem 1rem; min-height: 100vh; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 15% 20%, rgb(96 165 250 / 12%), transparent 32%), radial-gradient(circle at 82% 18%, rgb(96 165 250 / 10%), transparent 30%), #121212; box-sizing: border-box; }
-.main-container { margin: 0 auto; max-width: 1120px; }
+.page-wrapper { padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); min-height: 100vh; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 15% 20%, rgb(96 165 250 / 12%), transparent 32%), radial-gradient(circle at 82% 18%, rgb(96 165 250 / 10%), transparent 30%), #121212; box-sizing: border-box; }
+.main-container { margin: 0 auto; width: 100%; max-width: var(--xk-page-max-width, 1200px); box-sizing: border-box; }
 .page-header { margin-bottom: 3rem; text-align: center; }
 .back-button { display: inline-block; margin-bottom: 1rem; font-size: .9rem; text-decoration: none; color: #b0c4de; }
 .back-button:hover { color: #60a5fa; }
@@ -367,5 +379,5 @@ small { display: block; margin-top: .35rem; font-size: .72rem; color: #8392a5; }
 .empty { padding: 3rem; text-align: center; color: #8392a5; }
 button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 @media (max-width: 820px) { .decision-strip { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .page-wrapper { padding: 2rem .75rem; } .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group { width: 100%; } }
+@media (max-width: 600px) { .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group { width: 100%; } }
 </style>

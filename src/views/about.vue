@@ -4,7 +4,7 @@
 
       <!-- 1. 页面标题 -->
       <div class="page-header">
-        <router-link to="/home" class="back-button">
+        <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">
           ← 返回主页
         </router-link>
 
@@ -24,34 +24,51 @@
         <div class="content-card">
           <h2 class="card-title">初衷与理念</h2>
           <p class="card-description">
-            大家好，我是老何。
+            大家好，我是老何。做这个网站，不是因为我已经找到了市场的答案。恰恰相反，是因为走过不少弯路，才慢慢明白：投资里最贵的东西，通常不是手续费，而是那些本可以不犯的错。
           </p>
           <p class="card-description">
-            做这个网站，不是因为我已经找到了市场的答案。恰恰相反，是因为走过不少弯路，才慢慢明白：投资里最贵的东西，通常不是手续费，而是那些本可以不犯的错。
+            市场每天都很热闹，消息、观点和情绪轮番登场。真正有用的东西反而很安静——一组可靠的数据、一套清晰的规则，以及在该等待的时候，愿意再等一等。于是有了「何以有数」：不负责提供捷径，只希望让每一次决定多一点依据，少一点冲动。
           </p>
-          <p class="card-description">
-            市场每天都很热闹，消息、观点和情绪轮番登场。真正有用的东西反而很安静——一组数据、一套规则，以及在该等待的时候，愿意再等一等。
-          </p>
-          <p class="card-description">
-            于是有了“何以有数”。这里把策略、持仓、回撤和变化尽量讲清楚，不负责提供捷径，只希望让每一次决定多一点依据，少一点冲动。
-          </p>
-          <p class="card-description">
-            如果它能帮你少走一点我走过的弯路，这个网站就没有白做。
-          </p>
+
+          <h3 class="membership-section-title">本站坚持的三件事</h3>
+          <ul class="idea-list membership-benefit-list">
+            <li><strong>数据公开可验：</strong>把策略走势、持仓配置与历史回撤尽量摊开讲清楚，不靠事后精选曲线讲故事。</li>
+            <li><strong>规则先于情绪：</strong>明确调仓节奏、仓位纪律与风控边界，尽量把盘中临时起意的冲动挡在门外。</li>
+            <li><strong>长期陪伴复盘：</strong>将策略跟踪、组合测算与投资账本放在一起，如果能帮你少走一点我走过的弯路，这个网站就没有白做。</li>
+          </ul>
         </div>
 
-        <!-- 卡片二：公众号 -->
+        <!-- 卡片二：会员服务与支持 -->
+        <div class="content-card">
+          <h2 class="card-title">会员服务与支持</h2>
+          <p class="card-description">
+            本站提供半年实战卡（180天 · ¥228）与实战年卡（365天 · ¥365，日均 ¥1）两档方案，不设短期月卡。我们希望大家用更长的时间观察策略、理解波动，而不是被短期涨跌牵着走。
+          </p>
+
+          <h3 class="membership-section-title">开通说明</h3>
+          <ul class="idea-list">
+            <li>新用户可获得 <strong>7天全功能体验</strong>。</li>
+            <li>支持 <strong>半年实战卡（180天）</strong> 与 <strong>实战年卡（365天）</strong>，可通过首页“会员充值”随时开通，续费自动在现有有效期基础上顺延。</li>
+          </ul>
+
+          <h3 class="membership-section-title">会员专享服务</h3>
+          <ul class="idea-list membership-benefit-list">
+            <li><strong>完整持仓查看：</strong>查看各策略当前持仓与配置，不只看到收益结果，也能了解策略正在做什么。</li>
+            <li><strong>策略变化提醒：</strong>使用通知工具订阅策略变化，发生调仓或配置更新时，由系统主动提醒。</li>
+          </ul>
+        </div>
+
+        <!-- 卡片三：公众号 -->
         <div class="content-card official-account-card">
           <h2 class="card-title">关注公众号「何以有数」</h2>
-          <div class="official-account-content">
-            <div class="official-account-copy">
-              <span class="official-account-badge">微信公众号</span>
-              <p class="card-description">
-                网站之外，我也会在同名公众号分享市场观察、策略思考、投资复盘与网站更新。
-              </p>
-              <p class="official-account-name">微信搜索：<strong>何以有数</strong></p>
-              <span class="official-account-tip">也可以扫描二维码关注，手机端可长按识别。</span>
-            </div>
+          <p class="card-description">
+            网站之外，我也会在同名公众号分享市场观察、策略思考、阶段性实盘复盘与网站功能更新。
+          </p>
+          <p class="card-description">
+            相比盘中的即时数据，公众号更适合沉淀慢一点的思考与方法论记录，欢迎顺手关注，不错过重要迭代。
+          </p>
+
+          <div class="official-account-box">
             <div class="official-account-qr-area">
               <div class="official-account-qr-frame">
                 <img
@@ -60,29 +77,24 @@
                   class="official-account-qr-image"
                 >
               </div>
-              <span>扫码关注同名公众号</span>
+              <span class="qr-code-caption">扫码关注，手机可长按识别</span>
+            </div>
+            <div
+              class="official-account-id-area"
+              role="button"
+              tabindex="0"
+              title="点击复制公众号名称"
+              @click="copyToClipboard('何以有数', '公众号名称已复制！')"
+              @keydown.enter.prevent="copyToClipboard('何以有数', '公众号名称已复制！')"
+            >
+              <div class="official-account-id-text">
+                <span class="official-account-badge">微信公众号 · 点击复制</span>
+                <strong>何以有数</strong>
+                <small>微信搜索直达同名公众号</small>
+              </div>
+              <span class="copy-icon">📋</span>
             </div>
           </div>
-        </div>
-
-        <!-- 卡片三：会员服务与支持 -->
-        <div class="content-card">
-          <h2 class="card-title">会员服务与支持</h2>
-          <p class="card-description">
-            本站目前只提供年度会员，不设置短期套餐。我们希望大家用更长的时间观察策略、理解波动，而不是被短期涨跌牵着走。
-          </p>
-
-          <h3 class="membership-section-title">开通说明</h3>
-          <ul class="idea-list">
-            <li>新用户可获得 <strong>1天全功能体验</strong>。</li>
-            <li>年度会员有效期为1年，可通过首页“会员充值”开通或续费。</li>
-          </ul>
-
-          <h3 class="membership-section-title">会员专享服务</h3>
-          <ul class="idea-list membership-benefit-list">
-            <li><strong>完整持仓查看：</strong>查看各策略当前持仓与配置，不只看到收益结果，也能了解策略正在做什么。</li>
-            <li><strong>策略变化提醒：</strong>使用通知工具订阅策略变化，发生调仓或配置更新时，由系统主动提醒。</li>
-          </ul>
         </div>
         <!-- <div class="content-card cost-card">
           <h2 class="card-title">费用说明与承诺</h2>
@@ -145,6 +157,8 @@
 
 <script setup lang="ts">
   import { ref, inject } from 'vue'
+  import { useUserStore } from '@/store/user'
+  const userStore = useUserStore()
 
   // 从 App.vue 注入 showMessage 函数
   const showMessage: any = inject('showMessage')
@@ -168,10 +182,10 @@
   ])
 
   // 点击复制功能
-  const copyToClipboard = async (text: string) => {
+  const copyToClipboard = async (text: string, successText = '微信号已复制！') => {
       try {
           await navigator.clipboard.writeText(text)
-          showMessage('微信号已复制！', 'success')
+          showMessage(successText, 'success')
       } catch (err) {
           showMessage('复制失败，请手动复制', 'error')
           console.error('Failed to copy: ', err)
@@ -197,14 +211,17 @@
       background-color: #121212;
       color: #ffffff;
       min-height: 100vh;
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
+      box-sizing: border-box;
       background: radial-gradient(circle at 15% 50%, #4a4a1a, transparent 40%),
           radial-gradient(circle at 85% 50%, #4a2a1a, transparent 40%), #121212;
   }
 
   .main-container {
-      max-width: 900px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
       margin: 0 auto;
+      box-sizing: border-box;
   }
 
   /* 页面头部 - 图标颜色稍作调整 */
@@ -250,13 +267,19 @@
   /* 内容网格和卡片 - 完全复用 */
   .content-grid {
       display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
       gap: 1.5rem;
   }
   .content-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-sizing: border-box;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 12px;
-      padding: 1.5rem 2rem;
+      padding: 1.5rem 1.85rem;
       backdrop-filter: blur(10px);
       transition: border-color 0.3s ease;
       animation: fadeInUp 0.5s ease-out forwards;
@@ -345,68 +368,88 @@
       border-color: rgb(7 193 96 / 48%);
   }
 
-  .official-account-content {
-      display: grid;
+  .official-account-box {
+      display: flex;
       align-items: center;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 2rem;
-  }
-
-  .official-account-copy {
-      min-width: 0;
-  }
-
-  .official-account-badge {
-      display: inline-flex;
-      padding: 0.28rem 0.65rem;
-      margin-bottom: 0.9rem;
-      color: #bff7d7;
-      font-size: 0.76rem;
-      background: rgb(7 193 96 / 12%);
-      border: 1px solid rgb(7 193 96 / 26%);
-      border-radius: 999px;
-  }
-
-  .official-account-name {
-      margin: 1rem 0 0.35rem;
-      color: #b0c4de;
-      font-size: 0.95rem;
-  }
-
-  .official-account-name strong {
-      color: #e7fff1;
-      font-size: 1.08rem;
-      letter-spacing: 0.08em;
-  }
-
-  .official-account-tip {
-      color: #8293a8;
-      font-size: 0.82rem;
+      justify-content: space-around;
+      gap: 1.25rem;
+      margin-top: auto;
+      padding: 1.2rem;
+      background-color: rgb(0 0 0 / 20%);
+      border-radius: 8px;
   }
 
   .official-account-qr-area {
       display: flex;
-      align-items: center;
-      color: #91a2b6;
-      font-size: 0.78rem;
       flex-direction: column;
+      align-items: center;
+      text-align: center;
   }
 
   .official-account-qr-frame {
-      padding: 0.5rem;
-      margin-bottom: 0.65rem;
-      width: 176px;
+      box-sizing: border-box;
+      width: 128px;
+      height: 128px;
+      padding: 0.35rem;
       background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 14px 30px rgb(0 0 0 / 28%);
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgb(0 0 0 / 26%);
   }
 
   .official-account-qr-image {
       display: block;
       width: 100%;
-      border-radius: 7px;
-      aspect-ratio: 1;
+      height: 100%;
+      border-radius: 5px;
       object-fit: cover;
+  }
+
+  .official-account-id-area {
+      display: flex;
+      flex-grow: 1;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.35rem;
+      background-color: rgb(255 255 255 / 10%);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+  }
+
+  .official-account-id-area:hover {
+      border-color: #07c160;
+      background-color: rgb(7 193 96 / 10%);
+  }
+
+  .official-account-id-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+  }
+
+  .official-account-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 0.16rem 0.5rem;
+      color: #bff7d7;
+      font-size: 0.72rem;
+      background: rgb(7 193 96 / 14%);
+      border: 1px solid rgb(7 193 96 / 28%);
+      border-radius: 999px;
+  }
+
+  .official-account-id-text strong {
+      color: #ffffff;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+  }
+
+  .official-account-id-text small {
+      color: #9bb0c9;
+      font-size: 0.78rem;
   }
 
   /* ======== 新增: 联系方式卡片的专属样式 ======== */
@@ -461,10 +504,10 @@
       display: flex;
       align-items: center;
       justify-content: space-around;
-      gap: 2rem;
-      margin-top: 2rem;
+      gap: 1.25rem;
+      margin-top: auto;
       background-color: rgba(0, 0, 0, 0.2);
-      padding: 1.5rem;
+      padding: 1.2rem;
       border-radius: 8px;
   }
 
@@ -476,8 +519,8 @@
   }
 
   .qr-code-image {
-      width: 140px;
-      height: 140px;
+      width: 128px;
+      height: 128px;
       border-radius: 8px;
       border: 2px solid rgba(255, 255, 255, 0.2);
   }
@@ -567,6 +610,12 @@
   }
 
   /* 响应式 */
+  @media (max-width: 900px) {
+      .content-grid {
+          grid-template-columns: 1fr;
+      }
+  }
+
   @media (max-width: 768px) {
       .main-title {
           font-size: 2rem;
@@ -574,19 +623,11 @@
       .content-card {
           padding: 1.5rem;
       }
-      .official-account-content {
-          grid-template-columns: 1fr;
-          gap: 1.5rem;
-      }
-      .official-account-copy {
-          text-align: center;
-      }
-      .official-account-qr-area {
-          justify-self: center;
-      }
+      .official-account-box,
       .contact-info-box {
           flex-direction: column;
       }
+      .official-account-id-area,
       .wechat-id-area {
           width: 100%;
           justify-content: space-between;

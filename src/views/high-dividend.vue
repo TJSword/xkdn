@@ -21,36 +21,53 @@
       />
 
       <div v-else class="content-grid">
-        <section class="content-card">
-          <h2 class="card-title">策略简介</h2>
-          <p class="card-description">
-            高股息策略参考贝莱德旗下 iShares 股息增长类指数产品的选股思路，重点寻找具备持续提高分红能力的公司。策略首先要求公司股息连续五年增长，并对股利支付率设置上限，避免企业将过多利润用于分红，为后续经营和增长保留足够资金。
-          </p>
-          <p class="card-description">
-            在此基础上，策略通过 ROE 与 ROA 的历史标准差衡量盈利稳定性，过滤盈利波动较大的公司，降低周期性行业对组合的影响。通过全部质量筛选后，再按照股息率从高到低排序：新股票从前五名中选择，现有持仓保持在前二十名便继续持有。
-          </p>
-        </section>
+        <div class="strategy-intro-grid">
+          <section class="content-card">
+            <h2 class="card-title">策略简介</h2>
+            <p class="card-description">
+              高股息策略参考贝莱德旗下 iShares 股息增长类指数产品的选股思路，重点寻找具备持续提高分红能力的公司。策略首先要求公司股息连续五年增长，并对股利支付率设置上限，避免企业将过多利润用于分红，为后续经营和增长保留足够资金。
+            </p>
+            <p class="card-description">
+              在此基础上，策略通过 ROE 与 ROA 的历史标准差衡量盈利稳定性，过滤盈利波动较大的公司，降低周期性行业对组合的影响。通过全部质量筛选后，再按照股息率从高到低排序：新股票从前五名中选择，现有持仓保持在前二十名便继续持有。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>A 股高股息优质公司</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>持仓结构</span>
+                <strong>5 只股票 · 目标单只 20%</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>调仓节奏</span>
+                <strong>周末生成名单 · 周一 09:30 执行</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>主要风险</span>
+                <strong>分红变化、行业集中及股价波动</strong>
+              </div>
+            </div>
+          </section>
 
-        <section class="content-card">
-          <h2 class="card-title">组合思想</h2>
-          <p class="card-description">
-            策略关注的不是某一年的高股息，而是公司能否在保持正常经营和盈利增长的同时，持续提高对股东的现金回报。
-          </p>
-          <p class="card-description">
-            连续五年的股息增长用于检验分红记录，股利支付率约束用于判断分红是否留有余地，ROE 与 ROA 的波动用于排除盈利稳定性不足的公司。完成这些筛选后，股息率作为最终排序因子，并通过前五买入、前二十持有的缓冲规则降低不必要的换手。
-          </p>
-          <div class="principle-grid">
-            <article v-for="item in principles" :key="item.title">
-              <span>{{ item.step }}</span>
-              <strong>{{ item.title }}</strong>
-              <p>{{ item.description }}</p>
-            </article>
-          </div>
-          <div class="formula-card">
-            <span>核心筛选框架</span>
-            <strong>连续五年股息增长 × 合理股利支付率 × ROE/ROA 稳定性 → 前五买入、前二十持有</strong>
-          </div>
-        </section>
+          <section class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              策略关注的不是某一年账面高股息，而是企业能否在盈利稳定前提下持续提高现金分红，并以质量约束与排名缓冲减少无效换手：
+            </p>
+            <div class="principle-grid">
+              <article v-for="item in principles" :key="item.title">
+                <span>{{ item.step }}</span>
+                <strong>{{ item.title }}</strong>
+                <p>{{ item.description }}</p>
+              </article>
+            </div>
+            <div class="formula-card">
+              <span>核心筛选框架</span>
+              <strong>连续五年股息增长 × 合理股利支付率 × ROE/ROA 稳定性 → 前五买入、前二十持有</strong>
+            </div>
+          </section>
+        </div>
         <section v-if="canViewPremiumContent" class="content-card">
           <div class="card-header-row holdings-header">
             <h2 class="card-title">当前持仓与调仓安排</h2>
@@ -159,14 +176,14 @@
             </div>
           </div>
         </section>
-        <div v-else class="content-card premium-lock-card">
-          <div class="premium-lock-icon">🔒</div>
-          <h2 class="card-title">当前持仓与调仓安排</h2>
-          <p class="card-description">
-            最新选股结果、调仓名单、观察名单、股息率及目标权重属于会员内容，开通后可查看完整信息。
-          </p>
-          <button class="premium-lock-button" @click="router.push('/home')">返回首页开通会员</button>
-        </div>
+        <StrategyPremiumLock
+          v-else
+          title="当前持仓与调仓安排"
+          description="最新选股结果、调仓名单、观察名单、股息率及目标权重属于会员内容，开通后可查看完整信息。"
+          accent="#5bb8ad"
+          :highlights="['5 只高股息核心持仓', '周末名单与观察池', '权重超限与调仓提醒']"
+          :preview-columns="['股票名称', '股息率', '综合排名', '目标权重', '状态']"
+        />
 
         <section class="content-card">
           <div class="card-header-row nav-chart-header">
@@ -532,7 +549,7 @@
       --theme-border: rgb(74 222 128 / 32%);
       --accent: #5bb8ad;
 
-      padding: 3rem 1rem 4rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -540,7 +557,7 @@
       box-sizing: border-box;
   }
 
-  .main-container { margin: 0 auto; width: 100%; max-width: 960px; }
+  .main-container { margin: 0 auto; width: 100%; max-width: var(--xk-page-max-width, 1200px); box-sizing: border-box; }
   .page-header { margin-bottom: 3rem; text-align: center; animation: fade-in-up 0.5s ease-out both; }
   .back-button { display: inline-block; margin-bottom: 1rem; font-size: 0.9rem; text-decoration: none; color: #b0c4de; }
   .back-button:hover { color: var(--accent); }
@@ -556,12 +573,13 @@
   .holdings-header { align-items: center; margin-bottom: 1rem; }
   .holdings-actions { display: flex; align-items: center; gap: 0.45rem; }
 
-  .principle-grid { display: grid; margin-top: 0.4rem; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; }
-  .principle-grid article { padding: 1rem; background: rgb(0 0 0 / 20%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 9px; }
-  .principle-grid article > span { display: block; margin-bottom: 0.45rem; font-size: 0.72rem; color: var(--accent); }
+  .principle-grid { display: grid; margin-top: 0.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .principle-grid article { padding: 0.85rem 0.95rem; background: rgb(0 0 0 / 20%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 9px; }
+  .principle-grid article > span { display: block; margin-bottom: 0.35rem; font-size: 0.72rem; color: var(--accent); }
   .principle-grid strong { color: var(--theme-bright); }
-  .principle-grid p { margin: 0.5rem 0 0; font-size: 0.8rem; color: #9fb2cc; line-height: 1.6; }
-  .formula-card { display: grid; padding: 1rem; margin-top: 1rem; text-align: center; background: linear-gradient(135deg, var(--theme-soft), rgb(91 184 173 / 8%)); border: 1px solid var(--theme-border); border-radius: 9px; gap: 0.35rem; }
+  .principle-grid p { margin: 0.38rem 0 0; font-size: 0.79rem; color: #9fb2cc; line-height: 1.55; }
+  .formula-card { display: grid; padding: 0.85rem 1rem; margin-top: 0; text-align: center; background: linear-gradient(135deg, var(--theme-soft), rgb(91 184 173 / 8%)); border: 1px solid var(--theme-border); border-radius: 9px; gap: 0.3rem; }
+  .strategy-intro-grid .principle-grid { margin-bottom: 0.85rem; }
   .formula-card span { font-size: 0.75rem; color: #9fb2cc; }
   .formula-card strong { color: #a8ded8; }
 
@@ -689,7 +707,6 @@
   @keyframes fade-in-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 
   @media (max-width: 768px) {
-      .page-wrapper { padding: 2rem 0.75rem 3rem; }
       .main-title { font-size: 2rem; }
       .content-card { padding: 1.25rem 1rem; }
       .card-header-row, .nav-chart-header { align-items: flex-start; flex-direction: column; }
@@ -709,9 +726,12 @@
       .echart-container { height: 300px; }
   }
 
+  @media (max-width: 520px) {
+      .principle-grid { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 420px) {
       .main-title { font-size: 1.7rem; gap: 0.55rem; }
       .subtitle { font-size: 0.95rem; }
-      .principle-grid { grid-template-columns: 1fr; }
   }
 </style>

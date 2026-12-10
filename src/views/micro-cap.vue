@@ -28,24 +28,48 @@
 
       <div v-else class="content-grid">
 
-        <div class="content-card risk-warning-card">
-          <h2 class="card-title">极端风险警告</h2>
-          <p class="card-description">
-            微盘股策略是所有策略中风险等级最高的。该策略所追踪的指数成分股普遍规模小、基本面不确定性强，导致整体波动极为剧烈，可能在短期内出现超过50%甚至更多的净值回撤。
-            同时，成分股的流动性风险可能传导至策略本身。<strong>本策略只适合风险承受能力极强的投资者，且投入资金必须是完全可以承受损失的闲钱。</strong>
-          </p>
-        </div>
+        <div class="strategy-intro-grid">
+          <div class="content-card risk-warning-card">
+            <h2 class="card-title">极端风险警告</h2>
+            <p class="card-description">
+              微盘股策略是所有策略中风险等级最高的。该策略所追踪的指数成分股普遍规模小、基本面不确定性强，导致整体波动极为剧烈，可能在短期内出现超过50%甚至更多的净值回撤。
+              同时，成分股的流动性风险可能传导至策略本身。<strong>本策略只适合风险承受能力极强的投资者，且投入资金必须是完全可以承受损失的闲钱。</strong>
+            </p>
+            <p class="card-description">
+              参与本策略须严守仓位红线：严禁叠加杠杆，切勿动用短期备用资金，做好承受极端流动性收缩与连续回撤的准备。
+            </p>
+            <div class="strategy-facts-grid" aria-label="策略要素速览">
+              <div class="strategy-fact-item">
+                <span>配置标的</span>
+                <strong>A 股主板小市值股票</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>持仓结构</span>
+                <strong>10 只股票 · 目标单只 10%</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>调仓节奏</span>
+                <strong>交易日 14:20 检查 · 前 10 买 / 前 20 持</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>风控红线</span>
+                <strong>卫星仓位 ≤ 20% · 仅用闲钱严禁杠杆</strong>
+              </div>
+            </div>
+          </div>
 
-        <div class="content-card">
-          <h2 class="card-title">组合思想：量化追踪，纪律执行</h2>
-          <p class="card-description">
-            本策略并非主动挖掘个股，而是通过量化模型紧密追踪<b>万得微盘股指数</b>，旨在系统性地捕获A股市场的“规模因子”溢价。
-          </p>
-          <ul class="idea-list">
-            <li><b>规模因子溢价：</b> 学术与历史数据均表明，长期来看，小市值公司的整体回报率倾向于超越大市值公司。本策略的目标正是捕获这种由“规模”这一因子本身带来的系统性超额收益。</li>
-            <li><b>每日排名检查：</b> 模型在每个交易日根据最新市场数据更新候选排名。现有持仓仍在前20名便继续持有，空位从前10名补足，以减少不必要的换手。</li>
-            <li><b>作为“卫星”配置：</b> 鉴于微盘股的高波动特性，它适合作为投资组合中的“卫星”部分，用以增强整体收益弹性。建议配置比例不超过总投资资产的20%，并做好长期持有的准备。</li>
-          </ul>
+          <div class="content-card">
+            <h2 class="card-title">组合思想</h2>
+            <p class="card-description">
+              本策略并非主动挖掘个股，而是通过量化模型紧密追踪<b>万得微盘股指数</b>，旨在系统性地捕获A股市场的“规模因子”溢价。
+            </p>
+            <ul class="idea-list">
+              <li><b>规模因子溢价：</b> 学术与历史数据均表明，长期来看，小市值公司的整体回报率倾向于超越大市值公司。本策略的目标正是捕获这种由“规模”这一因子本身带来的系统性超额收益。</li>
+              <li><b>每日排名检查：</b> 模型在每个交易日根据最新市场数据更新候选排名。现有持仓仍在前20名便继续持有，空位从前10名补足，以减少不必要的换手。</li>
+              <li><b>作为“卫星”配置：</b> 鉴于微盘股的高波动特性，它适合作为投资组合中的“卫星”部分，用以增强整体收益弹性。建议配置比例不超过总投资资产的20%，并做好长期持有的准备。</li>
+              <li><b>仓位动态再平衡：</b> 每日检查实际权重，单只持仓超过 12% 时降至 10% 并补给低权重标的，避免单一微盘股过度主导组合波动。</li>
+            </ul>
+          </div>
         </div>
         <div v-if="canViewPremiumContent" class="content-card">
           <div class="holdings-card-header">
@@ -248,14 +272,14 @@
           </template>
 
         </div>
-        <div v-else class="content-card premium-lock-card">
-          <div class="premium-lock-icon">🔒</div>
-          <h2 class="card-title">最新持仓与调仓建议</h2>
-          <p class="card-description">
-            核心持仓、资金测算和组合调仓指引属于会员内容，开通后可查看完整执行方案。
-          </p>
-          <button class="premium-lock-button" @click="router.push('/home')">返回首页开通会员</button>
-        </div>
+        <StrategyPremiumLock
+          v-else
+          title="最新持仓与调仓建议"
+          description="核心持仓、资金测算和组合调仓指引属于会员内容，开通后可查看完整执行方案。"
+          accent="#d9c06c"
+          :highlights="['10 只小市值核心持仓', '每日 14:20 排名缓冲调仓', '仓位与调仓资金测算']"
+          :preview-columns="['股票名称', '实时排名', '目标权重', '持仓区间', '建议']"
+        />
 
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
@@ -1921,10 +1945,11 @@
   }
 
   .page-wrapper {
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
+      box-sizing: border-box;
 
       /* 微盘股主题色背景渐变 */
       background: radial-gradient(circle at 15% 50%, #4a4a2a, transparent 40%),
@@ -1934,7 +1959,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 900px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   /* 页面头部 */
@@ -2845,13 +2872,8 @@
       /* 2. 页面容器调整：确保不超出屏幕 */
       .page-wrapper {
           overflow-x: hidden;
-          padding: 2rem 1rem;
           width: 100%; /* 强制视口宽度 */
           box-sizing: border-box;
-      }
-
-      .main-container {
-          width: 100%;
       }
 
       /* 3. 头部标题适配 */

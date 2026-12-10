@@ -319,6 +319,7 @@
             <button type="button" class="action-link action-button" @click="openRechargeModal">会员充值</button>
             <button type="button" class="action-link action-button" @click="openPasswordModal">修改密码</button>
             <button type="button" class="action-link action-button" @click="openNotificationModal">通知设置</button>
+            <button type="button" class="action-link action-button" @click="openWelcomeModal(false)">新手指引</button>
             <button type="button" class="action-link action-button" @click="openContactModal">关注与交流</button>
             <button type="button" class="action-link action-button action-button-danger" :disabled="isLoggingOut" @click="isLogoutModalVisible = true">
               {{ isLoggingOut ? '正在退出…' : '退出登录' }}
@@ -328,83 +329,17 @@
       </footer>
     </div>
 
-    <Transition name="modal-fade">
-      <div v-if="isLogoutModalVisible" class="modal-backdrop account-modal-backdrop" @click="closeLogoutModal" @keydown.esc="closeLogoutModal">
-        <section
-          class="modal-content account-modal-content logout-modal-content"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="logout-modal-title"
-          @click.stop
-        >
-          <div class="modal-header account-modal-header">
-            <h3 id="logout-modal-title">退出登录</h3>
-            <button type="button" class="modal-close-button" aria-label="关闭退出登录弹窗" :disabled="isLoggingOut" @click="closeLogoutModal">×</button>
-          </div>
-          <div class="modal-body notification-intro-body">
-            <p>确定退出当前账号？退出后可使用其他账号登录。</p>
-            <div class="notification-intro-actions">
-              <button type="button" class="notification-intro-secondary" :disabled="isLoggingOut" @click="closeLogoutModal">
-                取消
-              </button>
-              <button type="button" class="notification-intro-primary" :disabled="isLoggingOut" @click="handleLogout">
-                {{ isLoggingOut ? '正在退出…' : '确认退出' }}
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </Transition>
+    <HomeLogoutModal
+      :visible="isLogoutModalVisible"
+      :is-logging-out="isLoggingOut"
+      @close="closeLogoutModal"
+      @confirm="handleLogout"
+    />
 
-    <Transition name="modal-fade">
-      <div
-        v-if="isContactModalVisible"
-        class="modal-backdrop account-modal-backdrop contact-channel-backdrop"
-        @click="closeContactModal"
-        @wheel.self.prevent
-        @touchmove.self.prevent
-      >
-        <section
-          class="modal-content account-modal-content contact-channel-modal-content"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="contact-channel-title"
-          @click.stop
-        >
-          <div class="modal-header account-modal-header">
-            <h3 id="contact-channel-title">关注与交流</h3>
-            <button class="modal-close-button" aria-label="关闭关注与交流弹窗" @click="closeContactModal">×</button>
-          </div>
-          <p class="contact-channel-intro">
-            关注同名公众号获取市场观察与网站更新，或添加开发者微信加入交流群。
-          </p>
-
-          <div class="contact-channel-grid">
-            <article class="contact-channel-card contact-channel-card--official">
-              <span class="contact-channel-badge">微信公众号</span>
-              <h4>关注「何以有数」</h4>
-              <p>市场观察、策略思考、投资复盘与网站更新。</p>
-              <div class="contact-channel-qr-frame">
-                <img :src="officialAccountQrCode" alt="何以有数公众号二维码" class="contact-channel-qr-image">
-              </div>
-              <small>微信扫码关注 · 手机端可长按识别</small>
-            </article>
-
-            <article class="contact-channel-card contact-channel-card--group">
-              <span class="contact-channel-badge">投资交流群</span>
-              <h4>添加老何微信</h4>
-              <p>添加后请备注“交流群”，我会邀请你加入。</p>
-              <div class="contact-channel-qr-frame">
-                <img :src="wechatQrCode" alt="开发者老何微信二维码" class="contact-channel-qr-image">
-              </div>
-              <button type="button" class="contact-channel-copy" @click="copyWeChatID">
-                复制微信号 lib-young
-              </button>
-            </article>
-          </div>
-        </section>
-      </div>
-    </Transition>
+    <HomeContactModal
+      :visible="isContactModalVisible"
+      @close="closeContactModal"
+    />
 
     <Transition name="modal-fade">
       <div v-if="isModalVisible" class="modal-backdrop" @click="closeModal">
@@ -582,518 +517,375 @@
           @click.stop
         >
           <div class="modal-header realtime-chart-header">
-            <div>
+            <div class="realtime-header-title-group">
+              <span class="realtime-header-dot" aria-hidden="true"></span>
               <h3>{{ selectedRealtimeNav.name }}</h3>
+              <div class="realtime-header-status-pill">
+                <span class="realtime-header-updated">
+                  更新于 {{ selectedRealtimeNav.isLoaded ? selectedRealtimeNav.updatedAt : '--' }}
+                </span>
+                <button
+                  type="button"
+                  class="realtime-modal-refresh-btn"
+                  :class="{ 'is-spinning': isRealtimeModalRefreshing }"
+                  :disabled="isRealtimeModalRefreshing || realtimeModalRefreshCooldownSec > 0"
+                  :title="realtimeModalRefreshTitle"
+                  aria-label="刷新最新走势、持仓与调仓状态"
+                  @click="refreshSelectedRealtimeModal(true)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.68" />
+                    <path d="M20 4.5v4.2h-4.2" />
+                    <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.32" />
+                    <path d="M4 19.5v-4.2h4.2" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="realtime-header-actions">
-              <router-link class="realtime-detail-link" :to="realtimeDetailRoutes[selectedRealtimeNav.id]" @click="closeRealtimeChartModal">查看策略详情</router-link>
-              <button class="modal-close-button" @click="closeRealtimeChartModal">×</button>
-            </div>
-          </div>
-          <div class="realtime-chart-metrics">
-            <div>
-              <span>当日涨幅</span>
-              <strong :class="getRealtimeTone(selectedRealtimeNav.dailyReturn, selectedRealtimeNav.isLoaded)">
-                {{ formatRealtimePercent(selectedRealtimeNav.dailyReturn, selectedRealtimeNav.isLoaded) }}
-              </strong>
-            </div>
-            <div>
-              <span>本月涨幅</span>
-              <strong :class="getRealtimeTone(selectedRealtimeNav.monthReturn, selectedRealtimeNav.isLoaded)">
-                {{ formatRealtimePercent(selectedRealtimeNav.monthReturn, selectedRealtimeNav.isLoaded) }}
-              </strong>
-            </div>
-            <div>
-              <span>今年涨幅</span>
-              <strong :class="getRealtimeTone(selectedRealtimeNav.yearReturn, selectedRealtimeNav.isLoaded)">
-                {{ formatRealtimePercent(selectedRealtimeNav.yearReturn, selectedRealtimeNav.isLoaded) }}
-              </strong>
-            </div>
-            <div>
-              <span>更新时间</span>
-              <strong>{{ selectedRealtimeNav.isLoaded ? selectedRealtimeNav.updatedAt : '--' }}</strong>
-            </div>
-          </div>
-          <div v-if="selectedRealtimeNav.hasHoldingsAccess === false" class="realtime-allocation-locked">
-            会员可查看持仓配置
-          </div>
-          <div v-else-if="selectedRealtimeNav.allocation?.length" class="realtime-allocation-section">
-            <div class="realtime-allocation-strip">
-            <div
-              v-for="asset in selectedRealtimeNav.allocation"
-              :key="asset.id"
-              :class="[
-                'realtime-allocation-item',
-                {
-                  'realtime-allocation-item--take-profit': asset.takeProfitTriggered === true
-                }
-              ]"
-            >
-              <div class="realtime-allocation-heading">
-                <span :title="asset.name">{{ asset.name }}</span>
-                <small v-if="asset.code" class="realtime-allocation-code">{{ asset.code }}</small>
-                <small
-                  v-if="asset.takeProfitTriggered === true"
-                  class="realtime-take-profit-badge"
+              <div class="realtime-modal-nav" role="group" aria-label="切换策略">
+                <button
+                  type="button"
+                  title="上一个策略 (←)"
+                  aria-label="上一个策略"
+                  :disabled="(realtimeModalStrategyPosition?.total ?? 0) < 2"
+                  @click="switchRealtimeModalStrategy(-1)"
                 >
-                  已止盈
-                </small>
-              </div>
-              <div class="realtime-allocation-values">
-                <strong>{{ formatAllocationPercent(asset.weight) }}</strong>
-                <em
-                  :class="
-                    asset.takeProfitTriggered === true
-                      ? 'realtime-take-profit-value'
-                      : getRealtimeTone(asset.return ?? 0, asset.return !== null && asset.return !== undefined)
-                  "
-                >
-                  {{
-                    formatRealtimePercent(asset.return ?? 0, asset.return !== null && asset.return !== undefined)
-                  }}
-                </em>
-              </div>
-            </div>
-            </div>
-          </div>
-          <div class="realtime-chart-toolbar">
-            <div class="realtime-chart-period-title">
-              <strong>{{ realtimeChartPeriods[realtimeChartPeriod] }}走势</strong>
-              <small v-if="realtimeChartPeriod === 'day'">09:30 – 15:00</small>
-              <small v-else-if="realtimeHistoryChart">{{ realtimeHistoryChart.range }}</small>
-            </div>
-            <div class="realtime-chart-periods" :data-period="realtimeChartPeriod" role="group" aria-label="走势周期">
-              <button
-                v-for="(label, period) in realtimeChartPeriods"
-                :key="period"
-                type="button"
-                :aria-pressed="realtimeChartPeriod === period"
-                @click="selectRealtimeChartPeriod(period)"
-              >{{ label }}</button>
-            </div>
-          </div>
-          <div
-            v-if="realtimeChartPeriod === 'day'"
-            class="realtime-large-chart"
-            @mousemove="handleRealtimeChartHover($event, selectedRealtimeNav)"
-            @mouseleave="clearRealtimeChartHover"
-          >
-            <svg viewBox="0 0 640 260" preserveAspectRatio="none" aria-hidden="true">
-              <line x1="0" y1="52" x2="640" y2="52" />
-              <line x1="0" y1="104" x2="640" y2="104" />
-              <line x1="0" y1="156" x2="640" y2="156" />
-              <line x1="0" y1="208" x2="640" y2="208" />
-              <line class="session-divider" x1="320" y1="0" x2="320" y2="260" />
-              <polygon
-                v-if="selectedRealtimeNav.isLoaded"
-                :key="`${selectedRealtimeNav.id}-large-area-${selectedRealtimeNav.updatedAt}-${selectedRealtimeNav.intraday.length}`"
-                class="realtime-chart-area"
-                :points="largeChartAreaPoints(selectedRealtimeNav)"
-              />
-              <line
-                v-if="selectedRealtimeNav.isLoaded"
-                class="zero-baseline"
-                x1="0"
-                :y1="largeChartZeroY(selectedRealtimeNav)"
-                x2="640"
-                :y2="largeChartZeroY(selectedRealtimeNav)"
-              />
-              <text
-                v-if="selectedRealtimeNav.isLoaded"
-                class="zero-baseline-label"
-                x="8"
-                :y="largeChartZeroLabelY(selectedRealtimeNav)"
-              >0%</text>
-              <polyline
-                v-if="selectedRealtimeNav.isLoaded"
-                :key="`${selectedRealtimeNav.id}-large-line-${selectedRealtimeNav.updatedAt}-${selectedRealtimeNav.intraday.length}`"
-                class="realtime-chart-line"
-                :points="largeChartPoints(selectedRealtimeNav)"
-                pathLength="1"
-              />
-              <template v-if="realtimeChartHover">
-                <line
-                  class="hover-guide"
-                  :x1="realtimeChartHover.plotX"
-                  y1="0"
-                  :x2="realtimeChartHover.plotX"
-                  y2="260"
-                />
-                <circle
-                  class="hover-point"
-                  :cx="realtimeChartHover.plotX"
-                  :cy="realtimeChartHover.plotY"
-                  r="5"
-                />
-              </template>
-            </svg>
-            <div class="realtime-chart-axis">
-              <span
-                v-for="tick in realtimeChartAxis"
-                :key="tick.label"
-                :style="{ left: tick.left }"
-              >
-                {{ tick.label }}
-              </span>
-            </div>
-            <div
-              v-if="realtimeChartHover"
-              class="realtime-chart-tooltip"
-              :style="{ left: `${realtimeChartHover.x}px`, top: `${realtimeChartHover.y}px` }"
-            >
-              <span>{{ realtimeChartHover.time }}</span>
-              <strong>{{ formatRealtimeAmount(realtimeChartHover.amount) }}</strong>
-              <em :class="getRealtimeTone(realtimeChartHover.change)">
-                {{ formatRealtimePercent(realtimeChartHover.change) }}
-              </em>
-            </div>
-          </div>
-          <div v-else class="realtime-large-chart">
-            <VChart
-              v-if="realtimeHistoryChart"
-              class="realtime-history-chart"
-              :option="realtimeHistoryChart.option"
-              autoresize
-            />
-            <div v-else class="realtime-history-chart realtime-history-status" role="status">
-              <StrategyLoading
-                v-if="realtimeHistory.loading"
-                mode="inline"
-                title="正在加载区间走势"
-                description="同步策略历史净值曲线"
-                monogram="NAV"
-              />
-              <template v-else-if="realtimeHistory.failed">
-                <span>走势加载失败</span>
-                <button type="button" @click="selectRealtimeChartPeriod(realtimeChartPeriod)">重试</button>
-              </template>
-              <span v-else>暂无该周期的走势数据</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isWelcomeModalVisible" class="modal-backdrop" @click="closeWelcomeModal">
-        <div class="modal-content welcome-modal-content" @click.stop>
-
-          <div class="modal-header">
-            <h3>🎉 欢迎！很高兴与你相遇</h3>
-            <button class="modal-close-button" @click="closeWelcomeModal">×</button>
-          </div>
-          <div class="modal-body welcome-modal-body">
-            <p>你好，我是本站开发者老何。很高兴你能发现这个小小的投研工具站。</p>
-            <p>
-              创建它的初衷很简单：将我多年投资路上踩过的坑、总结出的有效策略，系统化地分享出来，帮助更多朋友少走弯路。
-            </p>
-
-            <h4>在这里，你可以：</h4>
-            <ul>
-              <li><strong>跟踪市场情绪</strong>：通过首页“市场温度计”，直观把握市场冷暖。</li>
-              <li><strong>探索量化策略</strong>：查看全天候、可转债等多个模型的每日动态。</li>
-              <li><strong>获取决策辅助</strong>：使用投资小工具，科学管理你的组合。</li>
-            </ul>
-
-            <p class="highlight-box">
-              我们已为您自动开启了 <strong>1天全功能VIP体验</strong>！<br>
-              如果想加入交流群或充值会员，可以点击首页的“关于本站”卡片。
-            </p>
-
-            <button class="welcome-modal-button" @click="closeWelcomeModal">开始探索之旅</button>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isPasswordModalVisible" class="modal-backdrop account-modal-backdrop" @click="closePasswordModal">
-        <div class="modal-content account-modal-content password-modal-content" @click.stop>
-          <div class="modal-header account-modal-header">
-            <h3>修改密码</h3>
-            <button class="modal-close-button" @click="closePasswordModal">×</button>
-          </div>
-          <div class="modal-body">
-            <p class="account-modal-intro">设置新的登录密码，长度不少于 6 位。</p>
-            <form @submit.prevent="handlePasswordChange">
-              <div class="form-group">
-                <label for="currentPassword" class="input-label">当前密码</label>
-                <input type="password" id="currentPassword" class="input-field" v-model="passwordData.currentPassword" placeholder=" "
-                  autocomplete="current-password" required>
-              </div>
-              <div class="form-group">
-                <label for="newPassword" class="input-label">新密码</label>
-                <input type="password" id="newPassword" class="input-field" v-model="passwordData.newPassword" placeholder=" "
-                  autocomplete="new-password" required>
-              </div>
-              <div class="form-group">
-                <label for="confirmNewPassword" class="input-label">确认新密码</label>
-                <input type="password" id="confirmNewPassword" class="input-field" v-model="passwordData.confirmNewPassword" placeholder=" "
-                  autocomplete="new-password" required>
-              </div>
-              <button type="submit" class="submit-btn">确认修改</button>
-            </form>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isNotificationIntroModalVisible" class="modal-backdrop account-modal-backdrop" @click="closeNotificationIntroModal">
-        <div class="modal-content account-modal-content notification-intro-modal-content" @click.stop>
-          <div class="modal-header account-modal-header">
-            <h3>通知设置</h3>
-            <button class="modal-close-button" @click="closeNotificationIntroModal">×</button>
-          </div>
-          <div class="modal-body notification-intro-body">
-            <p>
-              通知设置可以帮助你及时接收策略相关提醒，包括策略信号、调仓信号，以及 LOF 监控提醒。
-            </p>
-            <p>
-              开启后，当系统检测到相关信号或触发监控条件时，会通过通知提醒你，方便你及时关注和处理。
-            </p>
-            <div class="notification-intro-vip">
-              该功能仅会员可用。开通会员后，即可设置通知内容和提醒方式。
-            </div>
-            <div class="notification-intro-actions">
-              <button class="notification-intro-secondary" type="button" @click="closeNotificationIntroModal">
-                知道了
-              </button>
-              <button class="notification-intro-primary" type="button" @click="openNotificationRecharge">
-                开通会员
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isNotificationModalVisible" class="modal-backdrop account-modal-backdrop">
-        <div class="modal-content account-modal-content notification-modal-content" @click.stop>
-          <div class="modal-header account-modal-header">
-            <h3>通知设置</h3>
-            <button class="modal-close-button" @click="closeNotificationModal">×</button>
-          </div>
-          <StrategyLoading
-            v-if="notificationLoading"
-            mode="panel"
-            title="正在读取通知设置"
-            description="同步通知渠道与策略订阅"
-            icon-type="notification"
-          />
-          <StrategyLoading
-            v-else-if="notificationSaving || notificationTesting"
-            mode="panel"
-            :title="notificationTesting ? '正在发送测试通知' : '正在保存通知设置'"
-            :description="notificationTesting ? '连接通知渠道并等待发送结果' : '更新通知渠道与策略订阅规则'"
-            icon-type="notification"
-          />
-          <form v-else @submit.prevent="saveNotificationSettings">
-            <p class="account-modal-intro">选择提醒渠道，订阅你关注的策略。</p>
-            <label class="notification-field">
-              <span>Bark ID（iOS）</span>
-              <input
-                v-model.trim="notificationForm.barkKey"
-                type="text"
-                @input="handleBarkInput"
-                placeholder="填写 Bark Key">
-            </label>
-            <label class="notification-field">
-              <span>企业微信 ID（iOS / Android）</span>
-              <input
-                v-model.trim="notificationForm.wechatWebhookKey"
-                type="text"
-                @input="handleWechatInput"
-                placeholder="填写 Webhook Key">
-            </label>
-            <p class="notification-channel-tip">
-              Bark ID 和企业微信 ID 只能填写一个，企业微信同时支持 iOS 和 Android。
-            </p>
-            <div class="notification-test-row">
-              <button
-                class="notification-test-button"
-                type="button"
-                :disabled="notificationTestDisabled"
-                @click="testNotificationSettings">
-                {{ notificationTestButtonText }}
-              </button>
-              <span>发送一条测试消息，不会保存当前设置。</span>
-            </div>
-            <button class="notification-guide-trigger" type="button" @click="openNotificationGuideModal">
-              不知道通知 ID 怎么获取？查看教程
-            </button>
-
-            <div class="notification-options">
-              <label v-for="option in notificationStrategyOptions" :key="option.key" class="notification-option">
-                <input v-model="notificationForm.subscriptions[option.key]" type="checkbox">
-                <span class="notification-option-title">{{ option.label }}</span>
-                <span class="notification-option-popover">
-                  <strong>{{ option.label }}</strong>
-                  <span><b>触发：</b>{{ option.trigger }}</span>
-                  <span><b>内容：</b>{{ option.content }}</span>
-                  <em>示例：{{ option.example }}</em>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14.5 6.5 9 12l5.5 5.5" />
+                  </svg>
+                </button>
+                <span v-if="realtimeModalStrategyPosition" class="realtime-modal-nav-index">
+                  {{ realtimeModalStrategyPosition.current }}/{{ realtimeModalStrategyPosition.total }}
                 </span>
-              </label>
-            </div>
-            <button class="submit-btn notification-save-button" type="submit" :disabled="notificationSaving">
-              {{ notificationSaving ? '保存中...' : '保存设置' }}
-            </button>
-          </form>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isNotificationGuideVisible" class="modal-backdrop account-modal-backdrop notification-guide-backdrop" @click="closeNotificationGuideModal">
-        <div class="modal-content account-modal-content notification-guide-modal-content" @click.stop>
-          <div class="modal-header account-modal-header">
-            <h3>通知 ID 获取教程</h3>
-            <button class="modal-close-button" @click="closeNotificationGuideModal">×</button>
-          </div>
-
-          <div class="notification-guide">
-            <div class="notification-guide-item">
-              <div class="notification-guide-copy">
-                <strong>Bark ID</strong>
-                <p>下载 Bark App，打开后复制自己的 Bark Key 即可。</p>
-              </div>
-              <div class="notification-guide-gallery bark-guide-gallery">
                 <button
-                  v-for="(image, index) in barkGuideImages"
-                  :key="image.src"
                   type="button"
-                  @click="openNotificationImageViewer('bark', index)">
-                  <img :src="image.src" :alt="image.alt">
+                  title="下一个策略 (→)"
+                  aria-label="下一个策略"
+                  :disabled="(realtimeModalStrategyPosition?.total ?? 0) < 2"
+                  @click="switchRealtimeModalStrategy(1)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9.5 6.5 15 12l-5.5 5.5" />
+                  </svg>
                 </button>
               </div>
-            </div>
-
-            <div class="notification-guide-item">
-              <div class="notification-guide-copy">
-                <strong>企业微信 ID</strong>
-                <p>
-                  下载企业微信 App 并完成注册，点击右上角「+」发起群聊并创建新企业，
-                  进入群聊后点击右上角三个点，依次进入「消息通知」-「自定义消息推送」，
-                  添加并配置机器人后复制 Webhook 里的 key。
-                </p>
-              </div>
-              <div class="notification-guide-gallery wechat-guide-gallery">
-                <button
-                  v-for="(image, index) in wechatGuideImages"
-                  :key="image.src"
-                  type="button"
-                  @click="openNotificationImageViewer('wechat', index)">
-                  <img :src="image.src" :alt="image.alt">
-                </button>
-              </div>
+              <router-link class="realtime-detail-link" :to="realtimeDetailRoutes[selectedRealtimeNav.id]" @click="closeRealtimeChartModal">
+                <span>查看策略详情</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+              </router-link>
+              <button type="button" class="modal-close-button realtime-chart-close-btn" aria-label="关闭弹窗" @click="closeRealtimeChartModal">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />
+                </svg>
+              </button>
             </div>
           </div>
-        </div>
-      </div>
-    </Transition>
 
-    <Transition name="modal-fade">
-      <div v-if="isNotificationImageViewerVisible" class="modal-backdrop notification-image-viewer-backdrop" @click="closeNotificationImageViewer">
-        <div class="notification-image-viewer" @click.stop>
-          <button class="image-viewer-close" type="button" @click="closeNotificationImageViewer">×</button>
-          <div class="image-viewer-stage">
-            <button
-              v-if="currentGuideImageList.length > 1"
-              class="image-viewer-nav image-viewer-prev"
-              type="button"
-              aria-label="上一张"
-              @click="showPreviousGuideImage"></button>
-            <img :src="currentGuideImage.src" :alt="currentGuideImage.alt">
-            <button
-              v-if="currentGuideImageList.length > 1"
-              class="image-viewer-nav image-viewer-next"
-              type="button"
-              aria-label="下一张"
-              @click="showNextGuideImage"></button>
-          </div>
-          <div class="image-viewer-caption">
-            {{ currentGuideImageIndex + 1 }} / {{ currentGuideImageList.length }} · {{ currentGuideImage.title }}
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isVipModalVisible" class="modal-backdrop" @click="closeVipModal">
-        <div class="modal-content vip-modal-content" @click.stop>
-          <div class="modal-header">
-            <h3>🚀 解锁 Pro 权限</h3>
-            <button class="modal-close-button" @click="closeVipModal">×</button>
-          </div>
-          <div class="modal-body">
-            <p class="vip-modal-desc">
-              升级 Pro 会员，解锁全站所有投资策略。
-            </p>
-
-            <div class="price-tag">
-              体验价 <span class="price-highlight">1元 / 周</span>
-            </div>
-
-            <p class="contact-prompt">
-              开通会员或咨询，请添加开发者微信：
-            </p>
-
-            <div class="wechat-box">
-              <span>lib-young</span>
-            </div>
-
-            <button class="vip-modal-button" @click="copyWeChatID">
-              一键复制微信，立即开通
-            </button>
-          </div>
-        </div>
-      </div>
-    </Transition>
-
-    <Transition name="modal-fade">
-      <div v-if="isRechargeModalVisible" class="modal-backdrop account-modal-backdrop" @click="closeRechargeModal">
-        <div class="modal-content account-modal-content recharge-modal-content" @click.stop>
-          <div class="modal-header account-modal-header">
-            <h3>会员充值</h3>
-            <button class="modal-close-button" @click="closeRechargeModal">×</button>
-          </div>
-          <div class="modal-body">
-            <div class="recharge-header">
-              <p class="recharge-title">
-                开通 <span class="plan-name-highlight">{{ selectedPlan.name }}</span>
-              </p>
-              <p class="recharge-price">
-                实付金额: <span class="price-highlight">¥ {{ selectedPlan.price }}</span>
-              </p>
-            </div>
-
-            <div class="payment-area">
-
-              <StrategyLoading
-                v-if="!paymentQrCode"
-                mode="panel"
-                title="正在生成支付订单"
-                description="连接支付服务并创建二维码"
-                monogram="PAY"
-              />
-
-              <div v-else class="qr-code-container">
-                <p class="scan-tip">请使用支付宝扫一扫</p>
-                <div class="qr-img-wrapper">
-                  <img :src="paymentQrCode" alt="支付二维码" />
+          <div class="realtime-modal-body">
+            <div class="realtime-modal-primary">
+              <div class="realtime-chart-metrics">
+                <div>
+                  <span>当日涨幅</span>
+                  <strong :class="getRealtimeTone(selectedRealtimeNav.dailyReturn, selectedRealtimeNav.isLoaded)">
+                    {{ formatRealtimePercent(selectedRealtimeNav.dailyReturn, selectedRealtimeNav.isLoaded) }}
+                  </strong>
                 </div>
-                <p class="expire-tip">二维码有效期 5 分钟</p>
-
-                <button class="text-btn" @click="paymentQrCode=''; handleGeneratePayment()">
-                  刷新二维码
-                </button>
+                <div>
+                  <span>本月涨幅</span>
+                  <strong :class="getRealtimeTone(selectedRealtimeNav.monthReturn, selectedRealtimeNav.isLoaded)">
+                    {{ formatRealtimePercent(selectedRealtimeNav.monthReturn, selectedRealtimeNav.isLoaded) }}
+                  </strong>
+                </div>
+                <div>
+                  <span>今年涨幅</span>
+                  <strong :class="getRealtimeTone(selectedRealtimeNav.yearReturn, selectedRealtimeNav.isLoaded)">
+                    {{ formatRealtimePercent(selectedRealtimeNav.yearReturn, selectedRealtimeNav.isLoaded) }}
+                  </strong>
+                </div>
+              </div>
+              <div class="realtime-chart-toolbar">
+                <div class="realtime-chart-period-title">
+                  <strong>{{ realtimeChartPeriods[realtimeChartPeriod] }}走势</strong>
+                  <small v-if="realtimeChartPeriod === 'day'">09:30 – 15:00</small>
+                  <small v-else-if="realtimeHistoryChart">{{ realtimeHistoryChart.range }}</small>
+                </div>
+                <div class="realtime-chart-periods" :data-period="realtimeChartPeriod" role="group" aria-label="走势周期">
+                  <button
+                    v-for="(label, period) in realtimeChartPeriods"
+                    :key="period"
+                    type="button"
+                    :aria-pressed="realtimeChartPeriod === period"
+                    @click="selectRealtimeChartPeriod(period)"
+                  >{{ label }}</button>
+                </div>
+              </div>
+              <div
+                v-if="realtimeChartPeriod === 'day'"
+                class="realtime-large-chart"
+                @mousemove="handleRealtimeChartHover($event, selectedRealtimeNav)"
+                @mouseleave="clearRealtimeChartHover"
+              >
+                <svg viewBox="0 0 640 260" preserveAspectRatio="none" aria-hidden="true">
+                  <line x1="0" y1="52" x2="640" y2="52" />
+                  <line x1="0" y1="104" x2="640" y2="104" />
+                  <line x1="0" y1="156" x2="640" y2="156" />
+                  <line x1="0" y1="208" x2="640" y2="208" />
+                  <line class="session-divider" x1="320" y1="0" x2="320" y2="260" />
+                  <polygon
+                    v-if="selectedRealtimeNav.isLoaded"
+                    :key="`${selectedRealtimeNav.id}-large-area-${selectedRealtimeNav.updatedAt}-${selectedRealtimeNav.intraday.length}`"
+                    class="realtime-chart-area"
+                    :points="largeChartAreaPoints(selectedRealtimeNav)"
+                  />
+                  <line
+                    v-if="selectedRealtimeNav.isLoaded"
+                    class="zero-baseline"
+                    x1="0"
+                    :y1="largeChartZeroY(selectedRealtimeNav)"
+                    x2="640"
+                    :y2="largeChartZeroY(selectedRealtimeNav)"
+                  />
+                  <text
+                    v-if="selectedRealtimeNav.isLoaded"
+                    class="zero-baseline-label"
+                    x="8"
+                    :y="largeChartZeroLabelY(selectedRealtimeNav)"
+                  >0%</text>
+                  <polyline
+                    v-if="selectedRealtimeNav.isLoaded"
+                    :key="`${selectedRealtimeNav.id}-large-line-${selectedRealtimeNav.updatedAt}-${selectedRealtimeNav.intraday.length}`"
+                    class="realtime-chart-line"
+                    :points="largeChartPoints(selectedRealtimeNav)"
+                    pathLength="1"
+                  />
+                  <template v-if="realtimeChartHover">
+                    <line
+                      class="hover-guide"
+                      :x1="realtimeChartHover.plotX"
+                      y1="0"
+                      :x2="realtimeChartHover.plotX"
+                      y2="260"
+                    />
+                    <circle
+                      class="hover-point"
+                      :cx="realtimeChartHover.plotX"
+                      :cy="realtimeChartHover.plotY"
+                      r="5"
+                    />
+                  </template>
+                </svg>
+                <div class="realtime-chart-axis">
+                  <span
+                    v-for="tick in realtimeChartAxis"
+                    :key="tick.label"
+                    :style="{ left: tick.left }"
+                  >
+                    {{ tick.label }}
+                  </span>
+                </div>
+                <div
+                  v-if="realtimeChartHover"
+                  class="realtime-chart-tooltip"
+                  :style="{ left: `${realtimeChartHover.x}px`, top: `${realtimeChartHover.y}px` }"
+                >
+                  <span>{{ realtimeChartHover.time }}</span>
+                  <strong>{{ formatRealtimeAmount(realtimeChartHover.amount) }}</strong>
+                  <em :class="getRealtimeTone(realtimeChartHover.change)">
+                    {{ formatRealtimePercent(realtimeChartHover.change) }}
+                  </em>
+                </div>
+              </div>
+              <div v-else class="realtime-large-chart">
+                <VChart
+                  v-if="realtimeHistoryChart"
+                  class="realtime-history-chart"
+                  :option="realtimeHistoryChart.option"
+                  autoresize
+                />
+                <div v-else class="realtime-history-chart realtime-history-status" role="status">
+                  <StrategyLoading
+                    v-if="realtimeHistory.loading"
+                    mode="inline"
+                    title="正在加载区间走势"
+                    description="同步策略历史净值曲线"
+                    monogram="NAV"
+                  />
+                  <template v-else-if="realtimeHistory.failed">
+                    <span>走势加载失败</span>
+                    <button type="button" @click="selectRealtimeChartPeriod(realtimeChartPeriod)">重试</button>
+                  </template>
+                  <span v-else>暂无该周期的走势数据</span>
+                </div>
               </div>
             </div>
+
+            <aside class="realtime-modal-aside" aria-label="调仓动态与实时持仓">
+              <div v-if="isSelectedStrategyVipLocked" class="realtime-vip-lock-card">
+                <div class="realtime-vip-lock-head">
+                  <span class="realtime-vip-lock-badge">会员专享</span>
+                  <span v-if="selectedStrategyScheduleLabel" class="realtime-vip-lock-schedule">{{ selectedStrategyScheduleLabel }}</span>
+                </div>
+                <h4>解锁今日调仓与实时持仓</h4>
+                <p class="realtime-vip-lock-desc">
+                  该策略的调仓动态与实时持仓仅对会员开放；「全天候策略」支持所有用户免费完整查看。
+                </p>
+                <ul class="realtime-vip-lock-list">
+                  <li>
+                    <strong>今日调仓动态</strong>
+                    <span>同步查看当日是否触发换仓及具体调入 / 调出明细</span>
+                  </li>
+                  <li>
+                    <strong>当前实时持仓</strong>
+                    <span>查看最新持仓标的、权重比例与盘中涨跌表现</span>
+                  </li>
+                  <li>
+                    <strong>自动调仓推送</strong>
+                    <span>支持绑定微信 / Bark，信号触发时系统主动提醒</span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  class="realtime-vip-lock-cta"
+                  @click="closeRealtimeChartModal(); openRechargeModal()"
+                >
+                  开通会员解锁全部策略 ›
+                </button>
+              </div>
+              <template v-else>
+              <div
+                v-if="rebalanceLoadingCardId === selectedRealtimeNav.id && !selectedRebalanceSignal"
+                class="realtime-rebalance-banner is-loading"
+              >
+                <div class="realtime-rebalance-banner-head">
+                  <div class="realtime-rebalance-banner-title">
+                    <span class="realtime-rebalance-pill">核对中</span>
+                    <strong>今日调仓动态</strong>
+                  </div>
+                </div>
+                <p class="realtime-rebalance-banner-summary">正在同步最新调仓状态与执行清单…</p>
+              </div>
+              <div
+                v-else-if="selectedRebalanceSignal"
+                :class="['realtime-rebalance-banner', selectedRebalanceSignal.hasActionToday ? 'is-action' : 'is-calm']"
+              >
+                <div class="realtime-rebalance-banner-head">
+                  <div class="realtime-rebalance-banner-title">
+                    <span class="realtime-rebalance-pill">{{ selectedRebalanceSignal.actionLabel }}</span>
+                    <strong>今日调仓动态</strong>
+                  </div>
+                  <span class="realtime-rebalance-schedule">{{ selectedRebalanceSignal.scheduleText }}</span>
+                </div>
+                <p class="realtime-rebalance-banner-summary">{{ selectedRebalanceSignal.summary }}</p>
+                <div v-if="selectedRebalanceSignal.extraWarnings.length" class="realtime-rebalance-warnings">
+                  <span v-for="warn in selectedRebalanceSignal.extraWarnings" :key="warn">{{ warn }}</span>
+                </div>
+                <button
+                  v-if="selectedRebalanceSignal.hasActionToday && selectedRebalanceSignal.holdingsLocked"
+                  type="button"
+                  class="realtime-rebalance-unlock"
+                  @click="closeRealtimeChartModal(); openRechargeModal()"
+                >
+                  开通会员查看调入 / 调出明细 ›
+                </button>
+                <div
+                  v-else-if="selectedRebalanceSignal.buys.length || selectedRebalanceSignal.sells.length"
+                  class="realtime-rebalance-tags"
+                >
+                  <span
+                    v-for="b in selectedRebalanceSignal.buys"
+                    :key="`buy-${b.code}`"
+                    class="realtime-rebalance-tag is-buy"
+                  >
+                    调入：{{ b.name }} ({{ b.code }})
+                  </span>
+                  <span
+                    v-for="s in selectedRebalanceSignal.sells"
+                    :key="`sell-${s.code}`"
+                    class="realtime-rebalance-tag is-sell"
+                  >
+                    调出：{{ s.name }} ({{ s.code }})
+                  </span>
+                </div>
+              </div>
+
+              <section class="realtime-holdings-panel">
+                <div class="realtime-holdings-head">
+                  <strong>当前实时持仓</strong>
+                  <span v-if="selectedRealtimeNav.hasHoldingsAccess !== false && selectedRealtimeNav.allocation?.length">
+                    {{ selectedRealtimeNav.allocation.length }} 项
+                  </span>
+                </div>
+                <button
+                  v-if="selectedRealtimeNav.hasHoldingsAccess === false"
+                  type="button"
+                  class="realtime-allocation-locked"
+                  @click="closeRealtimeChartModal(); openRechargeModal()"
+                >
+                  <span>会员可查看实时持仓配置</span>
+                  <span class="realtime-allocation-unlock">开通会员解锁 ›</span>
+                </button>
+                <div v-else-if="selectedRealtimeNav.allocation?.length" class="realtime-holdings-list">
+                  <div
+                    v-for="asset in selectedRealtimeNav.allocation"
+                    :key="asset.id"
+                    :class="['realtime-holding-row', { 'is-take-profit': asset.takeProfitTriggered === true }]"
+                  >
+                    <div class="realtime-holding-name">
+                      <span :title="asset.name">{{ asset.name }}</span>
+                      <small v-if="asset.code">{{ asset.code }}</small>
+                      <em v-if="asset.takeProfitTriggered === true" class="realtime-take-profit-badge">已止盈</em>
+                    </div>
+                    <div class="realtime-holding-figures">
+                      <strong>{{ formatAllocationPercent(asset.weight) }}</strong>
+                      <em
+                        :class="
+                          asset.takeProfitTriggered === true
+                            ? 'realtime-take-profit-value'
+                            : getRealtimeTone(asset.return ?? 0, asset.return !== null && asset.return !== undefined)
+                        "
+                      >
+                        {{ formatRealtimePercent(asset.return ?? 0, asset.return !== null && asset.return !== undefined) }}
+                      </em>
+                    </div>
+                  </div>
+                </div>
+                <p v-else class="realtime-holdings-empty">暂无实时持仓明细</p>
+              </section>
+              </template>
+            </aside>
           </div>
         </div>
       </div>
     </Transition>
+
+    <HomeWelcomeModal
+      :visible="isWelcomeModalVisible"
+      :show-trial-badge="isWelcomeTrialVisible"
+      @close="isWelcomeModalVisible = false"
+      @open-notification="openNotificationFromWelcome"
+    />
+
+    <HomePasswordModal
+      :visible="isPasswordModalVisible"
+      @close="isPasswordModalVisible = false"
+    />
+
+    <HomeNotificationModal
+      :visible="isNotificationModalVisible"
+      :intro-visible="isNotificationIntroModalVisible"
+      :is-vip="Boolean(userStore.isVip)"
+      @close="isNotificationModalVisible = false"
+      @close-intro="isNotificationIntroModalVisible = false"
+      @open-recharge="openRechargeModal"
+    />
+
+    <HomeRechargeModal
+      :visible="isRechargeModalVisible"
+      @close="isRechargeModalVisible = false"
+    />
 
   </div>
 </template>
@@ -1103,8 +895,8 @@
 </script>
 
 <script setup lang="ts">
-  import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { ref, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
   import { auth } from '@/lib/cloudbase'
   import { invalidateAuthSession } from '@/services/authSession'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
@@ -1114,11 +906,17 @@
   import { prepareStrategySeries, type StrategySeries } from '@/utils/strategyMetrics'
   import { useUserStore } from '@/store/user'
   import HomeTerminalIcon from '@/components/HomeTerminalIcon.vue'
-  import wechatQrCode from '@/assets/images/wechat-qrcode.jpg'
-  import officialAccountQrCode from '@/assets/images/wechat-official-account-qrcode.jpg'
+  import HomeLogoutModal from '@/components/home/HomeLogoutModal.vue'
+  import HomeContactModal from '@/components/home/HomeContactModal.vue'
+  import HomeWelcomeModal from '@/components/home/HomeWelcomeModal.vue'
+  import HomePasswordModal from '@/components/home/HomePasswordModal.vue'
+  import HomeNotificationModal from '@/components/home/HomeNotificationModal.vue'
+  import HomeRechargeModal from '@/components/home/HomeRechargeModal.vue'
+  import '@/styles/home-account-modal.css'
 
   const showMessage: any = inject('showMessage')
   const userStore: any = useUserStore()
+  const route = useRoute()
   const router = useRouter()
   const isLoggingOut = ref(false)
   const isLogoutModalVisible = ref(false)
@@ -1798,11 +1596,56 @@
       realtimeHistory.value = { series: null, loading: false, failed: false }
       selectedRealtimeNav.value = item
       realtimeChartHover.value = null
+      if (isStrategyVipLocked(item)) {
+          clearRebalanceCheckpointTimer()
+          return
+      }
+      void loadStrategyRebalanceSignal(item.id)
   }
 
   const closeRealtimeChartModal = () => {
+      clearRebalanceCheckpointTimer()
       selectedRealtimeNav.value = null
       realtimeChartHover.value = null
+  }
+
+  const switchRealtimeModalStrategy = (step: -1 | 1) => {
+      const current = selectedRealtimeNav.value
+      const loadedList = displayStrategyRealtimeNavs.value.filter(item => item.isLoaded)
+      if (!current || loadedList.length < 2) return
+      const currentIdx = loadedList.findIndex(item => item.id === current.id)
+      const baseIdx = currentIdx >= 0 ? currentIdx : 0
+      const nextIdx = (baseIdx + step + loadedList.length) % loadedList.length
+      openRealtimeChartModal(loadedList[nextIdx])
+  }
+
+  const realtimeModalStrategyPosition = computed(() => {
+      const current = selectedRealtimeNav.value
+      if (!current) return null
+      const loadedList = displayStrategyRealtimeNavs.value.filter(item => item.isLoaded)
+      if (!loadedList.length) return null
+      const idx = loadedList.findIndex(item => item.id === current.id)
+      return {
+          current: idx >= 0 ? idx + 1 : 1,
+          total: loadedList.length
+      }
+  })
+
+  const handleRealtimeModalKeydown = (e: KeyboardEvent) => {
+      if (!selectedRealtimeNav.value) return
+      const target = e.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+
+      if (e.key === 'Escape') {
+          e.preventDefault()
+          closeRealtimeChartModal()
+      } else if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          switchRealtimeModalStrategy(-1)
+      } else if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          switchRealtimeModalStrategy(1)
+      }
   }
 
   const clampNumber = (value: number, min: number, max: number) => {
@@ -2628,51 +2471,12 @@
 
   // --- 会员状态 ---
   const membershipExpiryDate = ref('加载中...')
-  const isVipModalVisible = ref(false)
-  const openVipModal = () => {
-      isVipModalVisible.value = true
-  }
-  const closeVipModal = () => {
-      isVipModalVisible.value = false
-  }
-
   const isContactModalVisible = ref(false)
   const openContactModal = () => {
       isContactModalVisible.value = true
   }
   const closeContactModal = () => {
       isContactModalVisible.value = false
-  }
-
-  let pageOverflowBeforeContactModal = ''
-  let bodyOverflowBeforeContactModal = ''
-  const setContactBackgroundScrollLock = (isLocked: boolean) => {
-      if (isLocked) {
-          pageOverflowBeforeContactModal = document.documentElement.style.overflow
-          bodyOverflowBeforeContactModal = document.body.style.overflow
-          document.documentElement.style.overflow = 'hidden'
-          document.body.style.overflow = 'hidden'
-          return
-      }
-
-      document.documentElement.style.overflow = pageOverflowBeforeContactModal
-      document.body.style.overflow = bodyOverflowBeforeContactModal
-  }
-
-  watch(isContactModalVisible, setContactBackgroundScrollLock)
-
-  const copyWeChatID = async () => {
-      const wechatID = 'lib-young'
-      try {
-          // 使用 navigator.clipboard API 写入剪贴板
-          await navigator.clipboard.writeText(wechatID)
-          // 成功后给出提示
-          showMessage('微信号已复制到剪贴板！', 'success')
-      } catch (err) {
-          // 如果失败（例如在非安全环境下），给出错误提示
-          console.error('复制失败:', err)
-          showMessage('复制失败，请手动复制。', 'error')
-      }
   }
 
   // --- 市场温度计与数据处理 ---
@@ -3011,10 +2815,10 @@
       })
   }
 
-  const fetchHomeRealtimeData = async () => {
+  const fetchHomeRealtimeData = async (force = false) => {
       const response: any = await callCloudFunction({
           name: 'getHomeDashboardData',
-          data: { scope: 'realtime' }
+          data: force ? { scope: 'realtime', force: true } : { scope: 'realtime' }
       })
       const realtime = response.result?.data?.realtime
       if (!response.result?.success || !realtime) {
@@ -3123,193 +2927,35 @@
   }
 
   const isWelcomeModalVisible = ref(false)
-  const closeWelcomeModal = () => {
+  const isWelcomeTrialVisible = ref(false)
+  const openWelcomeModal = (showTrial = false) => {
+      isWelcomeTrialVisible.value = showTrial
+      isWelcomeModalVisible.value = true
+  }
+  const openNotificationFromWelcome = () => {
       isWelcomeModalVisible.value = false
+      openNotificationModal()
   }
 
   const handleCardClick = (card: FeatureCard) => {
       if (card.vipOnly && !userStore.isVip) {
-          // 不再使用 showMessage，而是打开我们的新弹窗
           openRechargeModal()
       } else {
           router.push(card.link)
       }
   }
 
-  // -----------------------------------------------------
-  // ======== 新增逻辑：会员充值功能 ========
-  // -----------------------------------------------------
   const isRechargeModalVisible = ref(false)
-  const isGeneratingQr = ref(false)
-  const paymentQrCode = ref('')
-  let pollTimer: any | null = null
-  const currentOutTradeNo = ref('')
-
-  // 定义套餐数据
-  const rechargePlans = [
-      {
-          id: 'year',
-          name: '实战年卡',
-          price: 365,
-          days: 365,
-          isRecommend: false
-      }
-  ]
-
-  // 默认选中年卡
-  const selectedPlan = ref(rechargePlans[0])
-
-  const selectPlan = (plan: any) => {
-      if (paymentQrCode.value) {
-          // 如果已经生成了二维码，切换套餐需要重置
-          paymentQrCode.value = ''
-          stopPolling()
-      }
-      selectedPlan.value = plan
-  }
   const openRechargeModal = () => {
       isRechargeModalVisible.value = true
-
-      // 确保选中第一个（也是唯一的）套餐
-      selectedPlan.value = rechargePlans[0]
-
-      // 清空旧二维码
-      paymentQrCode.value = ''
-
-      // 【核心修改】直接自动触发支付生成逻辑！
-      // 建议加一个小延迟，防止弹窗还没渲染完就请求，体验更好
-      if (rechargeOpenTimer !== null) {
-          window.clearTimeout(rechargeOpenTimer)
-      }
-      rechargeOpenTimer = window.setTimeout(() => {
-          rechargeOpenTimer = null
-          if (!isRechargeModalVisible.value) return
-          handleGeneratePayment()
-      }, 300)
   }
 
-  let rechargeOpenTimer: number | null = null
-  let isCheckingPaymentStatus = false
-  let paymentPollCount = 0
-  const MAX_PAYMENT_POLL_COUNT = 100
-
-  const closeRechargeModal = () => {
-      if (rechargeOpenTimer !== null) {
-          window.clearTimeout(rechargeOpenTimer)
-          rechargeOpenTimer = null
-      }
-      stopPolling()
-      isRechargeModalVisible.value = false
-  }
-
-  const stopPolling = () => {
-      if (pollTimer) {
-          clearInterval(pollTimer)
-          pollTimer = null
-      }
-      paymentPollCount = 0
-      isCheckingPaymentStatus = false
-  }
-
-  const resetRecharge = () => {
-      stopPolling()
-      paymentQrCode.value = ''
-      isGeneratingQr.value = false
-  }
-
-  // 修改后的支付发起函数
-  const handleGeneratePayment = async () => {
-      if (isGeneratingQr.value || paymentQrCode.value) return
-
-      // 1. 用户ID检查
-      const realUserId = userStore.userInfo?._id || userStore.userInfo?.id
-      if (!realUserId) {
-          showMessage('无法获取用户ID，请尝试重新登录', 'error')
-          return
-      }
-
-      isGeneratingQr.value = true
-
-      try {
-          showMessage('正在创建支付宝订单...', 'info')
-
-          // 2. 发送选中的套餐数据（天数 days 和 金额 totalAmount）
-          const requestData = {
-              planId: selectedPlan.value.id, // 例如 'year', 'month'
-              userId: realUserId
-          }
-
-          const res = await callCloudFunction({
-              name: 'createAlipayOrder',
-              data: requestData
-          })
-
-          const result = res.result
-
-          if (result && result.success) {
-              const { qrCodeBase64, outTradeNo } = result.data
-
-              paymentQrCode.value = qrCodeBase64
-              currentOutTradeNo.value = outTradeNo
-
-              showMessage('订单创建成功，请扫码支付', 'success')
-
-              stopPolling()
-              pollTimer = setInterval(() => {
-                  checkPaymentStatus()
-              }, 3000)
-          } else {
-              throw new Error(result?.message || '生成订单失败')
-          }
-      } catch (error: any) {
-          throwIfAuthExpired(error)
-          console.error('支付下单失败:', error)
-          showMessage(error.message || '支付服务暂不可用，请稍后再试', 'error')
-      } finally {
-          isGeneratingQr.value = false
-      }
-  }
-  // -----------------------------------------------------
-  // 新增：检查支付状态函数
-  const checkPaymentStatus = async () => {
-      if (!currentOutTradeNo.value || isCheckingPaymentStatus || !isRechargeModalVisible.value) return
-      paymentPollCount += 1
-      if (paymentPollCount > MAX_PAYMENT_POLL_COUNT) {
-          stopPolling()
-          showMessage('支付状态查询已超时，如已支付请刷新页面确认', 'warning')
-          return
-      }
-      isCheckingPaymentStatus = true
-
-      try {
-          // 调用刚才新建的 checkAlipayStatus 云函数
-          const res = await callCloudFunction({
-              name: 'checkAlipayStatus',
-              data: { outTradeNo: currentOutTradeNo.value }
-          })
-
-          const result = res.result
-          if (result && result.success) {
-              if (result.status === 'SUCCESS') {
-                  // --- 支付成功逻辑 ---
-                  stopPolling() // 1. 停止轮询
-                  showMessage('🎉 支付成功！会员已到账', 'success')
-
-                  // 2. 关闭充值弹窗
-                  closeRechargeModal()
-
-                  // 3. 刷新用户信息 (非常重要，否则看不到会员状态变化)
-                  await userStore.refreshUserInfo()
-              }
-              // 如果是 PENDING，什么都不做，继续等下一次轮询
-          }
-      } catch (err) {
-          throwIfAuthExpired(err)
-          console.error('查询订单状态失败', err)
-          // 查询失败不一定要停止轮询，可能是网络波动
-      } finally {
-          isCheckingPaymentStatus = false
-      }
+  const consumeRechargeQuery = () => {
+      if (route.query.recharge !== '1') return
+      openRechargeModal()
+      const nextQuery = { ...route.query }
+      delete nextQuery.recharge
+      router.replace({ path: route.path, query: nextQuery })
   }
 
   // --- 🎹 键盘彩蛋逻辑 (Secret Codes) ---
@@ -3368,12 +3014,23 @@
   let welcomeModalTimer: number | null = null
   let isHomeMounted = false
 
+  watch(
+      () => route.query.recharge,
+      (val) => {
+          if (val === '1' && isHomeMounted) {
+              consumeRechargeQuery()
+          }
+      }
+  )
+
   onMounted(async () => {
       isHomeMounted = true
+      consumeRechargeQuery()
       // 页面一挂载就注册入口，避免主页数据请求期间快捷键失效
       window.addEventListener('keydown', handleSecretKeydown)
       window.addEventListener('keydown', handleHomeRealtimeRefreshKeydown)
       window.addEventListener('keydown', handleStrategyObservationEscape)
+      window.addEventListener('keydown', handleRealtimeModalKeydown)
       window.addEventListener('scroll', hideStrategyObservationTooltip, true)
       window.addEventListener('resize', handleMarketModalChartResize)
       document.addEventListener('click', hideStrategyObservationTooltip)
@@ -3392,7 +3049,7 @@
       if (isHomeMounted && window.history.state && window.history.state.newUser) {
           welcomeModalTimer = window.setTimeout(() => {
               welcomeModalTimer = null
-              if (isHomeMounted) isWelcomeModalVisible.value = true
+              if (isHomeMounted) openWelcomeModal(true)
           }, 500)
 
           const newState = { ...window.history.state, newUser: false }
@@ -3401,9 +3058,6 @@
   })
   onUnmounted(() => {
       isHomeMounted = false
-      if (isContactModalVisible.value) {
-          setContactBackgroundScrollLock(false)
-      }
       if (pollingInterval) {
           clearInterval(pollingInterval)
       }
@@ -3411,26 +3065,25 @@
           myChart.dispose()
           myChart = null
       }
-      if (rechargeOpenTimer !== null) {
-          window.clearTimeout(rechargeOpenTimer)
-          rechargeOpenTimer = null
-      }
+
       if (welcomeModalTimer !== null) {
           window.clearTimeout(welcomeModalTimer)
           welcomeModalTimer = null
       }
-      stopPolling()
 
       // 移除键盘监听
       window.removeEventListener('keydown', handleSecretKeydown)
       window.removeEventListener('keydown', handleHomeRealtimeRefreshKeydown)
       window.removeEventListener('keydown', handleStrategyObservationEscape)
+      window.removeEventListener('keydown', handleRealtimeModalKeydown)
       window.removeEventListener('scroll', hideStrategyObservationTooltip, true)
       window.removeEventListener('resize', handleMarketModalChartResize)
       document.removeEventListener('click', hideStrategyObservationTooltip)
       document.removeEventListener('visibilitychange', handleHomeVisibilityChange)
       document.removeEventListener('visibilitychange', handleForegroundRealtimeScheduleVisibility)
       clearForegroundRealtimeSyncTimer()
+      clearRebalanceCheckpointTimer()
+      clearRealtimeModalCooldownTimer()
       homeRealtimeCalendarController?.abort()
       if (adminScanTimer !== null) {
           window.clearTimeout(adminScanTimer)
@@ -3949,358 +3602,293 @@
       }
   })
   const isPasswordModalVisible = ref(false)
-  const passwordData = reactive({
-      currentPassword: '',
-      newPassword: '',
-      confirmNewPassword: ''
-  })
-
   const openPasswordModal = () => {
       isPasswordModalVisible.value = true
-  }
-  const closePasswordModal = () => {
-      isPasswordModalVisible.value = false
-      // 关闭时清空数据
-      passwordData.currentPassword = ''
-      passwordData.newPassword = ''
-      passwordData.confirmNewPassword = ''
-  }
-  const handlePasswordChange = async () => {
-      // 1. 前端校验
-      if (
-          !passwordData.currentPassword ||
-          !passwordData.newPassword ||
-          !passwordData.confirmNewPassword
-      ) {
-          showMessage('请填写所有字段！', 'error')
-          return
-      }
-      if (passwordData.newPassword !== passwordData.confirmNewPassword) {
-          showMessage('两次输入的新密码不一致！', 'error')
-          return
-      }
-      if (passwordData.newPassword.length < 6) {
-          showMessage('新密码长度不能少于6位！', 'error')
-          return
-      }
-
-      try {
-          showMessage('正在修改密码...', 'info')
-          const userStore = useUserStore() // 获取 store 实例
-
-          // 确保调用的是 updatePassword
-          await userStore.updatePassword({
-              currentPassword: passwordData.currentPassword,
-              newPassword: passwordData.newPassword
-          })
-
-          showMessage('密码修改成功！', 'success')
-          closePasswordModal() // 关闭弹窗
-      } catch (error: any) {
-          console.error('修改密码失败:', error)
-          showMessage(error.message || '修改密码失败，请检查当前密码是否正确', 'error')
-      }
   }
 
   const isNotificationModalVisible = ref(false)
   const isNotificationIntroModalVisible = ref(false)
-  const notificationLoading = ref(false)
-  const notificationSaving = ref(false)
-  const notificationTesting = ref(false)
-  const isNotificationGuideVisible = ref(false)
-  const isNotificationImageViewerVisible = ref(false)
-  const currentGuideImageGroup = ref<'wechat' | 'bark'>('wechat')
-  const currentGuideImageIndex = ref(0)
-  const wechatGuideImages = [
-      {
-          src: '/static/notification-guide/wechat-guide-1.png',
-          alt: '企业微信点击发起群聊步骤图',
-          title: '企业微信：点击发起群聊'
-      },
-      {
-          src: '/static/notification-guide/wechat-guide-2.png',
-          alt: '企业微信选择群成员并完成群聊步骤图',
-          title: '企业微信：选择成员并完成群聊'
-      },
-      {
-          src: '/static/notification-guide/wechat-guide-3.png',
-          alt: '企业微信点击群聊右上角更多步骤图',
-          title: '企业微信：点击群聊右上角更多'
-      },
-      {
-          src: '/static/notification-guide/wechat-guide-4.png',
-          alt: '企业微信进入消息推送步骤图',
-          title: '企业微信：进入消息推送'
-      },
-      {
-          src: '/static/notification-guide/wechat-guide-5.png',
-          alt: '企业微信点击 Webhook 地址步骤图',
-          title: '企业微信：点击 Webhook 地址'
-      },
-      {
-          src: '/static/notification-guide/wechat-guide-6.png',
-          alt: '企业微信复制 Webhook key 步骤图',
-          title: '企业微信：复制 key 后面的内容'
-      }
-  ]
-  const barkGuideImages = [
-      {
-          src: '/static/notification-guide/bark-id-guide.png',
-          alt: 'Bark 复制 key 步骤图',
-          title: 'Bark：复制自己的 Bark Key'
-      }
-  ]
-  const currentGuideImageList = computed(() =>
-      currentGuideImageGroup.value === 'wechat' ? wechatGuideImages : barkGuideImages
-  )
-  const currentGuideImage = computed(() => currentGuideImageList.value[currentGuideImageIndex.value])
-  const notificationStrategyOptions = [
-      {
-          key: 'convertible',
-          label: '可转债策略',
-          trigger: '交易日 14:40 自动计算排名后通知；不调仓也会通知。',
-          content: '有调仓时包含卖出、买入以及当前持仓；无调仓时提示继续持有并展示当前持仓。',
-          example: '今日无调仓操作，继续持有。当前持仓：XX转债(123456)、YY转债(113000)。'
-      },
-      {
-          key: 'high_dividend',
-          label: '高股息策略',
-          trigger: '每周第一个交易日 9:00 检查；仅在发生调仓时推送。',
-          content: '计划执行时间、调出、调入及调仓后持仓；仓位止盈也属于调仓。',
-          example: '计划于 2026-08-03 9:30 执行；调出 A 公司(600001)，调入 B 公司(600002)。'
-      },
-      {
-          key: 'rights_strategy',
-          label: '含权策略',
-          trigger: '交易日 9:30，若当前持仓有股票当天到达股权登记日，发送下午 14:40 调仓预提醒；14:40 刷新后，仅有调入或调出时发送调仓通知。',
-          content: '预提醒包含当天到达股权登记日的持仓及下午调仓时间；调仓通知包含交易日、卖出清单、买入清单及对应含权值。',
-          example: '今日持仓中的 A公司(600000) 到达股权登记日，请于今天下午 14:40 查看调仓建议并及时调仓，具体调出、补位名单以届时更新为准。'
-      },
-      {
-          key: 'momentum',
-          label: '动量策略',
-          trigger: '交易日 14:50 触发调仓；当动量标的切换时通知。',
-          content: '卖出标的、买入标的、买入代码、近 20 日涨幅和调仓日期。',
-          example: '卖出：中证1000价值ETF华夏；买入：纳指100ETF招商(159659)；近20日涨幅：6.23%。'
-      },
-      {
-          key: 'micro_cap',
-          label: '微盘股策略',
-          trigger: '交易日 14:20 检查排名，数据更新完成后通知。',
-          content: '提醒数据已更新，并附带更新时间。',
-          example: '微盘股数据已更新，请及时查看最新持仓。更新时间：2026-06-15 14:20:08。'
-        },
-      {
-          key: 'lof_premium',
-          label: 'LOF 溢价',
-          trigger: '交易日 14:30，从实时 LOF 刷新结果里筛选符合条件的基金。',
-          content: '名称、代码、限购金额、T-2/T-1/实时溢价率；条件为可申购、限购金额小于 1 万元、实时溢价率大于 0。',
-          example: '华宝油气LOF(162411) 限购金额：5,000元；T-2:1.20% T-1:0.85% 实时:1.56%。'
-      },
-      {
-          key: 'nasdaq_rotation',
-          label: '纳指溢价轮动',
-          trigger: '交易时段检查，当前参考持仓与最低溢价 ETF 的溢价率差超过 1 个百分点并发生参考切换时推送。初始化不推送。',
-          content: '调出、调入 ETF 代码、溢价率差及参考更新时间；属于策略参考，非实际成交。',
-          example: '参考持仓：513870 → 159941；溢价率差：0.60 个百分点。'
-      }
-  ] as const
-  const notificationForm = reactive({
-      barkKey: '',
-      wechatWebhookKey: '',
-      subscriptions: {
-          momentum: false,
-          convertible: false,
-          micro_cap: false,
-          rights_strategy: false,
-          lof_premium: false,
-          high_dividend: false,
-          nasdaq_rotation: false
-      }
-  })
-  const notificationTestDisabled = computed(
-      () =>
-          notificationTesting.value ||
-          notificationSaving.value ||
-          (!notificationForm.barkKey && !notificationForm.wechatWebhookKey)
-  )
-  const notificationTestButtonText = computed(() => {
-      if (notificationTesting.value) return '测试发送中...'
-      if (notificationForm.barkKey) return '测试 Bark 通知'
-      if (notificationForm.wechatWebhookKey) return '测试企业微信通知'
-      return '发送测试通知'
-  })
-
-  const openNotificationModal = async () => {
+  const openNotificationModal = () => {
       if (!userStore.isVip) {
           isNotificationIntroModalVisible.value = true
           return
       }
-
       isNotificationModalVisible.value = true
-      notificationLoading.value = true
-      try {
-          const response: any = await callCloudFunction({
-              name: 'notificationSettings',
-              data: { action: 'get' }
-          })
-          if (!response.result?.success) {
-              throw new Error(response.result?.message || '通知设置加载失败')
-          }
-          applyNotificationSettings(response.result.settings)
-      } catch (error: any) {
-          throwIfAuthExpired(error)
-          console.error('通知设置加载失败:', error)
-          showMessage(error.message || '通知设置加载失败', 'error')
-          closeNotificationModal()
-      } finally {
-          notificationLoading.value = false
+  }
+
+  interface HomeRebalanceTrade {
+      code: string
+      name: string
+  }
+
+  interface HomeRebalanceSignal {
+      strategyId: string
+      tradeDate?: string
+      scheduleText: string
+      hasActionToday: boolean
+      actionLabel: string
+      summary: string
+      extraWarnings: string[]
+      buys: HomeRebalanceTrade[]
+      sells: HomeRebalanceTrade[]
+      holdingsLocked: boolean
+      fetchedAt: number
+  }
+
+  const REBALANCE_CACHE_TTL_MS = 2 * 60 * 1000
+  const REALTIME_MODAL_REFRESH_COOLDOWN_SEC = 6
+  const rebalanceSignalsByCard = ref<Record<string, HomeRebalanceSignal>>({})
+  const rebalanceLoadingCardId = ref<string | null>(null)
+  const isRealtimeModalRefreshing = ref(false)
+  const realtimeModalRefreshCooldownSec = ref(0)
+  let realtimeModalCooldownTimer: number | null = null
+  let rebalanceCheckpointTimer: number | null = null
+  const autoRefreshedCheckpointKey = ref('')
+
+  const STRATEGY_CHECKPOINT_TIME_MAP: Record<string, { hour: number; minute: number; second: number }> = {
+      microcap: { hour: 14, minute: 20, second: 20 },
+      convertible: { hour: 14, minute: 40, second: 20 },
+      rights: { hour: 14, minute: 40, second: 20 },
+      momentum: { hour: 14, minute: 50, second: 20 },
+      'high-dividend': { hour: 9, minute: 30, second: 20 },
+      'all-weather': { hour: 15, minute: 2, second: 20 }
+  }
+
+  const STRATEGY_SCHEDULE_LABEL_MAP: Record<string, string> = {
+      'all-weather': '15:02 监测偏离 ≥30% 触发再平衡',
+      'high-dividend': '每周首个交易日 09:30 调仓',
+      microcap: '每个交易日 14:20 检查',
+      convertible: '每个交易日 14:40 轮动',
+      rights: '每周四及登记日 14:40 调仓',
+      momentum: '每日 14:30 预演 · 14:50 确认'
+  }
+
+  const isStrategyVipLocked = (item: Pick<StrategyRealtimeNav, 'id' | 'hasHoldingsAccess'> | null | undefined) =>
+      Boolean(item && item.id !== 'all-weather' && (item.hasHoldingsAccess === false || !userStore.isVip))
+
+  const isSelectedStrategyVipLocked = computed(() => isStrategyVipLocked(selectedRealtimeNav.value))
+
+  const selectedStrategyScheduleLabel = computed(() =>
+      selectedRealtimeNav.value ? STRATEGY_SCHEDULE_LABEL_MAP[selectedRealtimeNav.value.id] || '' : ''
+  )
+
+  const realtimeModalRefreshTitle = computed(() => {
+      if (isRealtimeModalRefreshing.value) return '正在刷新最新数据…'
+      if (realtimeModalRefreshCooldownSec.value > 0) {
+          return `${realtimeModalRefreshCooldownSec.value} 秒后可再次刷新`
+      }
+      return '刷新最新走势、持仓与调仓状态'
+  })
+
+  const getShanghaiSecondParts = (date = new Date()) => {
+      const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hourCycle: 'h23'
+      }).formatToParts(date)
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+      return {
+          weekday: values.weekday,
+          dateKey: `${values.year}-${values.month}-${values.day}`,
+          secondOfDay: Number(values.hour) * 3600 + Number(values.minute) * 60 + Number(values.second)
       }
   }
 
-  const closeNotificationModal = () => {
-      isNotificationModalVisible.value = false
+  const clearRealtimeModalCooldownTimer = () => {
+      if (realtimeModalCooldownTimer !== null) {
+          window.clearInterval(realtimeModalCooldownTimer)
+          realtimeModalCooldownTimer = null
+      }
   }
 
-  const closeNotificationIntroModal = () => {
-      isNotificationIntroModalVisible.value = false
+  const startRealtimeModalCooldown = () => {
+      clearRealtimeModalCooldownTimer()
+      realtimeModalRefreshCooldownSec.value = REALTIME_MODAL_REFRESH_COOLDOWN_SEC
+      realtimeModalCooldownTimer = window.setInterval(() => {
+          if (realtimeModalRefreshCooldownSec.value <= 1) {
+              realtimeModalRefreshCooldownSec.value = 0
+              clearRealtimeModalCooldownTimer()
+              return
+          }
+          realtimeModalRefreshCooldownSec.value -= 1
+      }, 1000)
   }
 
-  const openNotificationRecharge = () => {
-      closeNotificationIntroModal()
-      openRechargeModal()
+  const clearRebalanceCheckpointTimer = () => {
+      if (rebalanceCheckpointTimer !== null) {
+          window.clearTimeout(rebalanceCheckpointTimer)
+          rebalanceCheckpointTimer = null
+      }
   }
 
-  const openNotificationGuideModal = () => {
-      isNotificationGuideVisible.value = true
+  const scheduleRebalanceCheckpointAutoRefresh = (strategyId: string) => {
+      clearRebalanceCheckpointTimer()
+      const cp = STRATEGY_CHECKPOINT_TIME_MAP[strategyId]
+      if (!cp) return
+
+      const { weekday, dateKey, secondOfDay } = getShanghaiSecondParts()
+      if (!['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(weekday)) return
+
+      const checkpointKey = `${dateKey}:${strategyId}`
+      if (autoRefreshedCheckpointKey.value === checkpointKey) return
+
+      const signal = rebalanceSignalsByCard.value[strategyId]
+      const isWaitingToday =
+          !signal ||
+          signal.actionLabel.startsWith('等待今日') ||
+          (!signal.hasActionToday && signal.tradeDate !== dateKey)
+      if (!isWaitingToday) return
+
+      const targetSec = cp.hour * 3600 + cp.minute * 60 + cp.second
+      const remainingSec = targetSec - secondOfDay
+      if (remainingSec <= 0 || remainingSec > 30 * 60) return
+
+      rebalanceCheckpointTimer = window.setTimeout(() => {
+          rebalanceCheckpointTimer = null
+          if (!isHomeMounted || selectedRealtimeNav.value?.id !== strategyId) return
+          if (document.visibilityState !== 'visible') return
+          autoRefreshedCheckpointKey.value = checkpointKey
+          void refreshSelectedRealtimeModal(false)
+      }, remainingSec * 1000)
   }
 
-  const closeNotificationGuideModal = () => {
-      isNotificationGuideVisible.value = false
-  }
-
-  const openNotificationImageViewer = (group: 'wechat' | 'bark', index: number) => {
-      currentGuideImageGroup.value = group
-      currentGuideImageIndex.value = index
-      isNotificationImageViewerVisible.value = true
-  }
-
-  const closeNotificationImageViewer = () => {
-      isNotificationImageViewerVisible.value = false
-  }
-
-  const showPreviousGuideImage = () => {
-      currentGuideImageIndex.value =
-          (currentGuideImageIndex.value - 1 + currentGuideImageList.value.length) %
-          currentGuideImageList.value.length
-  }
-
-  const showNextGuideImage = () => {
-      currentGuideImageIndex.value = (currentGuideImageIndex.value + 1) % currentGuideImageList.value.length
-  }
-
-  const handleBarkInput = (event: Event) => {
-      const value = (event.target as HTMLInputElement).value.trim()
-      notificationForm.barkKey = value
-      if (value) notificationForm.wechatWebhookKey = ''
-  }
-
-  const handleWechatInput = (event: Event) => {
-      const value = (event.target as HTMLInputElement).value.trim()
-      notificationForm.wechatWebhookKey = value
-      if (value) notificationForm.barkKey = ''
-  }
-
-  const saveNotificationSettings = async () => {
-      if (!userStore.isVip) return
-      if (notificationForm.barkKey && notificationForm.wechatWebhookKey) {
-          showMessage('Bark ID 和企业微信 ID 只能填写一个', 'error')
+  const loadStrategyRebalanceSignal = async (strategyId: string, options: { force?: boolean } = {}) => {
+      if (strategyId !== 'all-weather' && !userStore.isVip) {
+          clearRebalanceCheckpointTimer()
+          return
+      }
+      const cached = rebalanceSignalsByCard.value[strategyId]
+      if (!options.force && cached && Date.now() - cached.fetchedAt < REBALANCE_CACHE_TTL_MS) {
+          if (selectedRealtimeNav.value?.id === strategyId) {
+              scheduleRebalanceCheckpointAutoRefresh(strategyId)
+          }
           return
       }
 
-      notificationSaving.value = true
+      rebalanceLoadingCardId.value = strategyId
       try {
           const response: any = await callCloudFunction({
-              name: 'notificationSettings',
-              data: {
-                  action: 'update',
-                  settings: {
-                      barkKey: notificationForm.barkKey,
-                      wechatWebhookKey: notificationForm.wechatWebhookKey,
-                      subscriptions: { ...notificationForm.subscriptions }
-                  }
+              name: 'getHomeDashboardData',
+              data: options.force
+                  ? { scope: 'strategy-rebalance', strategyId, force: true }
+                  : { scope: 'strategy-rebalance', strategyId }
+          })
+          const detail = response?.result?.data?.strategyRebalance
+          if (!detail) return
+
+          rebalanceSignalsByCard.value = {
+              ...rebalanceSignalsByCard.value,
+              [strategyId]: {
+                  strategyId,
+                  tradeDate: String(detail.tradeDate || ''),
+                  scheduleText: String(detail.scheduleText || ''),
+                  hasActionToday: detail.hasActionToday === true,
+                  actionLabel: String(detail.actionLabel || (detail.hasActionToday ? '今日调仓' : '今日无调仓')),
+                  summary: String(detail.summary || ''),
+                  extraWarnings: Array.isArray(detail.extraWarnings) ? detail.extraWarnings : [],
+                  buys: Array.isArray(detail.buys) ? detail.buys : [],
+                  sells: Array.isArray(detail.sells) ? detail.sells : [],
+                  holdingsLocked: detail.holdingsLocked === true,
+                  fetchedAt: Date.now()
               }
-          })
-          if (!response.result?.success) {
-              throw new Error(response.result?.message || '通知设置保存失败')
           }
-          applyNotificationSettings(response.result.settings)
-          showMessage('通知设置已保存', 'success')
-          closeNotificationModal()
-      } catch (error: any) {
-          throwIfAuthExpired(error)
-          console.error('通知设置保存失败:', error)
-          showMessage(error.message || '通知设置保存失败', 'error')
+          if (selectedRealtimeNav.value?.id === strategyId) {
+              scheduleRebalanceCheckpointAutoRefresh(strategyId)
+          }
+      } catch (err) {
+          throwIfAuthExpired(err)
       } finally {
-          notificationSaving.value = false
+          if (rebalanceLoadingCardId.value === strategyId) {
+              rebalanceLoadingCardId.value = null
+          }
       }
   }
 
-  const testNotificationSettings = async () => {
-      if (!userStore.isVip) return
-      if (notificationForm.barkKey && notificationForm.wechatWebhookKey) {
-          showMessage('Bark ID 和企业微信 ID 只能填写一个', 'error')
-          return
-      }
-      if (!notificationForm.barkKey && !notificationForm.wechatWebhookKey) {
-          showMessage('请先填写 Bark ID 或企业微信 ID', 'error')
-          return
-      }
+  const refreshSelectedRealtimeModal = async (manual = true) => {
+      const current = selectedRealtimeNav.value
+      if (!current || isRealtimeModalRefreshing.value) return
+      if (manual && realtimeModalRefreshCooldownSec.value > 0) return
 
-      notificationTesting.value = true
+      const strategyId = current.id
+      const isLocked = isStrategyVipLocked(current)
+      isRealtimeModalRefreshing.value = true
       try {
-          const response: any = await callCloudFunction({
-              name: 'notificationSettings',
-              data: {
-                  action: 'test',
-                  settings: {
-                      barkKey: notificationForm.barkKey,
-                      wechatWebhookKey: notificationForm.wechatWebhookKey,
-                      subscriptions: { ...notificationForm.subscriptions }
-                  }
-              }
-          })
-          if (!response.result?.success) {
-              throw new Error(response.result?.message || '测试通知发送失败')
+          if (isLocked) {
+              await fetchHomeRealtimeData(true)
+          } else {
+              await Promise.all([
+                  loadStrategyRebalanceSignal(strategyId, { force: true }),
+                  fetchHomeRealtimeData(true)
+              ])
           }
-          showMessage('测试通知已发送，请检查手机或企业微信群', 'success')
-      } catch (error: any) {
-          throwIfAuthExpired(error)
-          console.error('测试通知发送失败:', error)
-          showMessage(error.message || '测试通知发送失败', 'error')
+          const refreshedItem = strategyRealtimeNavs.value.find(item => item.id === strategyId)
+          if (refreshedItem && selectedRealtimeNav.value?.id === strategyId) {
+              selectedRealtimeNav.value = refreshedItem
+          }
+          if (manual) {
+              showMessage?.(isLocked ? '已同步最新实时行情' : '已同步最新行情与调仓动态', 'success')
+          }
+      } catch (err) {
+          throwIfAuthExpired(err)
+          if (manual) {
+              showMessage?.('刷新失败，请稍后重试', 'error')
+          }
       } finally {
-          notificationTesting.value = false
+          isRealtimeModalRefreshing.value = false
+          if (manual) {
+              startRealtimeModalCooldown()
+          }
       }
   }
 
-  const applyNotificationSettings = (settings: any = {}) => {
-      notificationForm.barkKey = settings.barkKey || ''
-      notificationForm.wechatWebhookKey = settings.wechatWebhookKey || ''
-      notificationForm.subscriptions.momentum = settings.subscriptions?.momentum === true
-      notificationForm.subscriptions.convertible = settings.subscriptions?.convertible === true
-      notificationForm.subscriptions.micro_cap = settings.subscriptions?.micro_cap === true
-      notificationForm.subscriptions.rights_strategy = settings.subscriptions?.rights_strategy === true
-      notificationForm.subscriptions.lof_premium = settings.subscriptions?.lof_premium === true
-      notificationForm.subscriptions.high_dividend = settings.subscriptions?.high_dividend === true
-      notificationForm.subscriptions.nasdaq_rotation = settings.subscriptions?.nasdaq_rotation === true
-  }
+  const selectedRebalanceSignal = computed(() =>
+      selectedRealtimeNav.value ? (rebalanceSignalsByCard.value[selectedRealtimeNav.value.id] ?? null) : null
+  )
 </script>
 
 
 <style scoped>
-  .realtime-header-actions { display: flex; align-items: center; gap: 1rem; }
-  .realtime-detail-link { padding: .5rem .7rem; color: #8bd8ff; font-size: .85rem; text-decoration: none; border: 1px solid rgb(0 170 255 / 35%); border-radius: 6px; background: rgb(0 170 255 / 8%); white-space: nowrap; }
-  .realtime-detail-link:hover { background: rgb(0 170 255 / 16%); }
+  .realtime-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-shrink: 0;
+  }
+  .realtime-detail-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      height: 32px;
+      padding: 0 0.7rem;
+      color: #8bd8ff;
+      font-size: 0.8rem;
+      text-decoration: none;
+      border: 1px solid rgb(56 189 248 / 34%);
+      border-radius: 8px;
+      background: rgb(56 189 248 / 10%);
+      white-space: nowrap;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  .realtime-detail-link svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+  .realtime-detail-link:hover {
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 18%);
+      border-color: rgb(56 189 248 / 55%);
+  }
   .quick-menu-card.nasdaq-premium {
       --menu-accent: #60a5fa;
   }
@@ -4451,17 +4039,6 @@
           opacity: 1;
           transform: translateY(0);
       }
-  }
-
-  /* --- 浏览器自动填充样式 (保持不变) --- */
-  .input-field:-webkit-autofill,
-  .input-field:-webkit-autofill:hover,
-  .input-field:-webkit-autofill:focus,
-  .input-field:-webkit-autofill:active {
-      -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
-      -webkit-text-fill-color: #fff !important;
-      caret-color: #fff;
-      transition: background-color 5000s ease-in-out 0s;
   }
 
   /* CSS样式部分 (恢复为您的原始样式) */
@@ -5993,152 +5570,6 @@
       transform: scale(1);
   }
 
-  .contact-channel-backdrop {
-      inset: 0;
-      padding: 1rem;
-      height: auto;
-      box-sizing: border-box;
-      overscroll-behavior: none;
-  }
-
-  .contact-channel-modal-content {
-      --account-modal-width: 760px;
-  }
-
-  .contact-channel-modal-content::-webkit-scrollbar {
-      width: 4px;
-  }
-
-  .contact-channel-modal-content::-webkit-scrollbar-track {
-      background: transparent;
-  }
-
-  .contact-channel-modal-content::-webkit-scrollbar-thumb {
-      background: rgb(148 163 184 / 42%);
-      border-radius: 999px;
-  }
-
-  .contact-channel-modal-content::-webkit-scrollbar-thumb:hover {
-      background: rgb(148 163 184 / 62%);
-  }
-
-  .contact-channel-intro {
-      margin: 0 0 1.25rem;
-      color: #aab8c9;
-      font-size: 0.92rem;
-      line-height: 1.7;
-  }
-
-  .contact-channel-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-  }
-
-  .contact-channel-card {
-      display: flex;
-      align-items: center;
-      padding: 1.15rem;
-      min-width: 0;
-      background: rgb(7 12 20 / 56%);
-      border: 1px solid rgb(148 163 184 / 16%);
-      border-radius: 14px;
-      flex-direction: column;
-  }
-
-  .contact-channel-card--official {
-      border-color: rgb(7 193 96 / 32%);
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
-  }
-
-  .contact-channel-card--group {
-      border-color: rgb(0 170 255 / 28%);
-  }
-
-  .contact-channel-badge {
-      padding: 0.22rem 0.55rem;
-      color: #d8e3ee;
-      font-size: 0.72rem;
-      background: rgb(255 255 255 / 8%);
-      border-radius: 999px;
-  }
-
-  .contact-channel-card h4 {
-      margin: 0.75rem 0 0.35rem;
-      color: #fff;
-      font-size: 1.12rem;
-  }
-
-  .contact-channel-card p {
-      margin: 0;
-      min-height: 3em;
-      color: #98a8ba;
-      font-size: 0.82rem;
-      text-align: center;
-      line-height: 1.5;
-  }
-
-  .contact-channel-qr-frame {
-      padding: 0.55rem;
-      margin-top: 0.9rem;
-      width: min(100%, 210px);
-      background: #fff;
-      border-radius: 14px;
-      box-shadow: 0 12px 28px rgb(0 0 0 / 28%);
-  }
-
-  .contact-channel-qr-image {
-      display: block;
-      width: 100%;
-      border-radius: 8px;
-      aspect-ratio: 1;
-      object-fit: cover;
-  }
-
-  .contact-channel-card small {
-      margin-top: 0.75rem;
-      color: #8392a5;
-      font-size: 0.74rem;
-  }
-
-  .contact-channel-copy {
-      padding: 0.52rem 0.8rem;
-      margin-top: 0.65rem;
-      color: #cceeff;
-      font: inherit;
-      font-size: 0.78rem;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 28%);
-      border-radius: 8px;
-      transition: all 0.2s ease;
-      cursor: pointer;
-  }
-
-  .contact-channel-copy:hover {
-      color: #fff;
-      background: rgb(0 170 255 / 18%);
-      border-color: rgb(0 170 255 / 48%);
-  }
-
-  @media (max-width: 700px) {
-      .contact-channel-modal-content {
-          padding: 1.2rem;
-          max-height: calc(100vh - 1.5rem);
-      }
-
-      .contact-channel-grid {
-          grid-template-columns: 1fr;
-      }
-
-      .contact-channel-card p {
-          min-height: auto;
-      }
-
-      .contact-channel-qr-frame {
-          width: min(100%, 180px);
-      }
-  }
-
   .modal-header {
       display: flex;
       justify-content: space-between;
@@ -6169,49 +5600,252 @@
 
   .realtime-chart-modal-content {
       overflow-y: auto;
-      padding: 1.35rem;
-      width: min(920px, calc(100vw - 2rem));
-      max-width: 920px;
+      padding: 1.35rem 1.45rem;
+      width: min(1060px, calc(100vw - 2rem));
+      max-width: 1060px;
       max-height: calc(100vh - 2rem);
       background:
-          linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 12%, transparent), rgb(15 23 42 / 97%) 46%),
+          linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 11%, transparent), rgb(15 23 42 / 97%) 46%),
           rgb(15 23 42 / 96%);
       border: 1px solid color-mix(in srgb, var(--accent-color) 38%, rgb(255 255 255 / 14%));
-      border-radius: 10px;
+      border-radius: 14px;
       box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
   }
 
   .realtime-chart-header {
-      align-items: flex-start;
+      align-items: center;
+      gap: 0.85rem;
+      padding-bottom: 0.85rem;
       margin-bottom: 1rem;
+  }
+
+  .realtime-header-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.65rem;
+      min-width: 0;
+  }
+
+  .realtime-header-dot {
+      align-self: center;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      box-shadow: 0 0 10px var(--accent-color);
+      flex: 0 0 auto;
   }
 
   .realtime-chart-header h3 {
       margin: 0;
-      font-size: 1.45rem;
+      font-size: 1.38rem;
       color: #fff;
       line-height: 1.2;
   }
 
+  .realtime-header-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.14rem 0.2rem 0.14rem 0.6rem;
+      background: rgb(255 255 255 / 4.5%);
+      border: 1px solid rgb(148 163 184 / 18%);
+      border-radius: 999px;
+  }
+
+  .realtime-header-updated {
+      padding: 0;
+      font-size: 0.74rem;
+      line-height: 1.2;
+      color: #94a3b8;
+      background: transparent;
+      border: 0;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+  }
+
+  .realtime-modal-nav {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 2px;
+      border: 1px solid rgb(148 163 184 / 22%);
+      border-radius: 8px;
+      background: rgb(15 23 42 / 78%);
+      box-sizing: border-box;
+  }
+
+  .realtime-modal-nav button {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      color: #cbd5e1;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  }
+
+  .realtime-modal-nav button svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+
+  .realtime-modal-nav button:hover:not(:disabled) {
+      color: #fff;
+      background: rgb(56 189 248 / 18%);
+  }
+
+  .realtime-modal-nav button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+  }
+
+  .realtime-modal-nav-index {
+      min-width: 2.8ch;
+      padding: 0 0.2rem;
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: #94a3b8;
+      user-select: none;
+  }
+
+  .realtime-modal-refresh-btn {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      margin-left: 0.2rem;
+      padding: 0;
+      color: #94a3b8;
+      background: transparent;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  }
+
+  .realtime-modal-refresh-btn::before {
+      position: absolute;
+      left: -0.18rem;
+      width: 1px;
+      height: 11px;
+      background: rgb(148 163 184 / 22%);
+      content: '';
+  }
+
+  .realtime-modal-refresh-btn svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+
+  .realtime-modal-refresh-btn:hover:not(:disabled) {
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 18%);
+  }
+
+  .realtime-modal-refresh-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+  }
+
+  .realtime-modal-refresh-btn.is-spinning svg {
+      animation: realtime-modal-spin 0.8s linear infinite;
+  }
+
+  .realtime-chart-close-btn {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      color: #94a3b8;
+      background: rgb(15 23 42 / 78%);
+      border: 1px solid rgb(148 163 184 / 20%);
+      border-radius: 8px;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .realtime-chart-close-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+
+  .realtime-chart-close-btn:hover {
+      color: #f8fafc;
+      background: rgb(255 255 255 / 10%);
+      border-color: rgb(148 163 184 / 36%);
+  }
+
+  @keyframes realtime-modal-spin {
+      from {
+          transform: rotate(0deg);
+      }
+      to {
+          transform: rotate(360deg);
+      }
+  }
+
+  .realtime-modal-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(300px, 1fr);
+      gap: 1.15rem;
+      align-items: stretch;
+  }
+
+  .realtime-modal-primary {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+  }
+
+  .realtime-modal-aside {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-width: 0;
+  }
+
   .realtime-chart-metrics {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
   }
 
   .realtime-chart-metrics div {
-      padding: 0.75rem;
+      padding: 0.68rem 0.8rem;
       min-width: 0;
       background: rgb(255 255 255 / 4.5%);
       border: 1px solid rgb(255 255 255 / 9%);
-      border-radius: 8px;
+      border-radius: 9px;
   }
 
   .realtime-chart-metrics span {
       display: block;
-      margin-bottom: 0.35rem;
-      font-size: 0.76rem;
+      margin-bottom: 0.28rem;
+      font-size: 0.74rem;
       color: #94a3b8;
       line-height: 1.2;
   }
@@ -6220,93 +5854,123 @@
       display: block;
       overflow: hidden;
       min-width: 0;
-      font-size: 1.05rem;
+      font-size: 1.15rem;
+      font-variant-numeric: tabular-nums;
       text-overflow: ellipsis;
       white-space: nowrap;
       color: #f8fafc;
       line-height: 1.2;
   }
 
-  .realtime-allocation-section {
-      margin: -0.15rem 0 1rem;
+  .realtime-holdings-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 0.78rem 0.85rem;
+      background: rgb(8 14 24 / 58%);
+      border: 1px solid color-mix(in srgb, var(--accent-color) 20%, rgb(148 163 184 / 16%));
+      border-radius: 10px;
   }
 
-  .realtime-allocation-strip {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.65rem;
-  }
-
-  .realtime-allocation-locked {
-      padding: 0.78rem 0.9rem;
-      margin: -0.15rem 0 1rem;
-      font-size: 0.82rem;
-      color: #94a3b8;
-      background: rgb(255 255 255 / 3.5%);
-      border: 1px solid color-mix(in srgb, var(--accent-color) 20%, rgb(255 255 255 / 10%));
-      border-radius: 8px;
-      line-height: 1.4;
-  }
-
-  .realtime-allocation-item {
-      position: relative;
-      overflow: hidden;
-      padding: 0.68rem 0.72rem;
-      min-width: 0;
-      background: rgb(255 255 255 / 3.5%);
-      border: 1px solid color-mix(in srgb, var(--accent-color) 22%, rgb(255 255 255 / 10%));
-      border-radius: 8px;
-  }
-
-  .realtime-allocation-item--take-profit {
-      background:
-          linear-gradient(135deg, rgb(251 191 36 / 16%), transparent 66%),
-          rgb(255 255 255 / 4.5%);
-      border-color: rgb(251 191 36 / 68%);
-      box-shadow: inset 0 0 0 1px rgb(251 191 36 / 10%), 0 0 18px rgb(245 158 11 / 10%);
-  }
-
-  .realtime-allocation-item--take-profit::before {
-      position: absolute;
-      top: 0;
-      right: 0;
-      left: 0;
-      height: 2px;
-      background: linear-gradient(90deg, #f59e0b, #fcd34d 62%, transparent);
-      content: '';
-  }
-
-  .realtime-allocation-heading {
+  .realtime-holdings-head {
       display: flex;
       align-items: center;
-      min-width: 0;
-      gap: 0.4rem;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.52rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid rgb(148 163 184 / 14%);
   }
 
-  .realtime-allocation-item span {
-      display: block;
-      flex: 1 1 auto;
-      overflow: hidden;
-      min-width: 0;
+  .realtime-holdings-head strong {
+      font-size: 0.86rem;
+      color: #f1f5f9;
+  }
+
+  .realtime-holdings-head span {
       font-size: 0.72rem;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: #cbd5e1;
-      line-height: 1.2;
-  }
-
-  .realtime-allocation-code {
-      flex: 0 0 auto;
-      font-size: 0.65rem;
       color: #94a3b8;
       font-variant-numeric: tabular-nums;
-      line-height: 1.2;
+  }
+
+  .realtime-holdings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.34rem;
+      overflow-y: auto;
+      max-height: 316px;
+      padding-right: 0.15rem;
+  }
+
+  .realtime-holding-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.44rem 0.58rem;
+      background: rgb(255 255 255 / 3.2%);
+      border: 1px solid rgb(148 163 184 / 10%);
+      border-radius: 7px;
+  }
+
+  .realtime-holding-row.is-take-profit {
+      background: linear-gradient(135deg, rgb(251 191 36 / 14%), rgb(255 255 255 / 3%));
+      border-color: rgb(251 191 36 / 48%);
+  }
+
+  .realtime-holding-name {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+  }
+
+  .realtime-holding-name span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #e2e8f0;
+  }
+
+  .realtime-holding-name small {
+      flex: 0 0 auto;
+      font-size: 0.7rem;
+      color: #8fa3bb;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .realtime-holding-figures {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.65rem;
+      flex: 0 0 auto;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .realtime-holding-figures strong {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #f8fafc;
+      min-width: 3.6rem;
+      text-align: right;
+  }
+
+  .realtime-holding-figures em {
+      font-size: 0.78rem;
+      font-style: normal;
+      font-weight: 700;
+      min-width: 3.7rem;
+      text-align: right;
   }
 
   .realtime-take-profit-badge {
       flex: 0 0 auto;
-      padding: 0.12rem 0.34rem;
-      font-size: 0.58rem;
+      padding: 0.1rem 0.34rem;
+      font-size: 0.6rem;
+      font-style: normal;
       white-space: nowrap;
       color: #fde68a;
       background: rgb(245 158 11 / 18%);
@@ -6316,34 +5980,44 @@
       font-weight: 700;
   }
 
-  .realtime-allocation-values {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.5rem;
-      align-items: baseline;
-      margin-top: 0.3rem;
-      min-width: 0;
-  }
-
-  .realtime-allocation-item strong {
-      display: block;
-      font-size: 1rem;
-      color: #f8fafc;
-      line-height: 1.15;
-      font-weight: 800;
-  }
-
-  .realtime-allocation-item em {
-      flex: 0 0 auto;
-      font-size: 0.82rem;
-      line-height: 1.15;
-      font-style: normal;
-      font-weight: 700;
-  }
-
-  .realtime-allocation-item .realtime-take-profit-value {
+  .realtime-holding-figures .realtime-take-profit-value {
       color: #fbbf24;
       text-shadow: 0 0 10px rgb(251 191 36 / 28%);
+  }
+
+  .realtime-holdings-empty {
+      margin: 1rem 0;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #8fa3bb;
+  }
+
+  .realtime-allocation-locked {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 0.85rem 0.9rem;
+      font: inherit;
+      font-size: 0.82rem;
+      text-align: left;
+      color: #94a3b8;
+      background: rgb(255 255 255 / 3.5%);
+      border: 1px solid color-mix(in srgb, var(--accent-color) 24%, rgb(255 255 255 / 10%));
+      border-radius: 8px;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .realtime-allocation-locked:hover {
+      background: color-mix(in srgb, var(--accent-color) 10%, rgb(255 255 255 / 4%));
+      border-color: color-mix(in srgb, var(--accent-color) 48%, rgb(255 255 255 / 14%));
+  }
+
+  .realtime-allocation-unlock {
+      font-weight: 600;
+      color: var(--accent-color, #5ca8d8);
   }
 
   .realtime-chart-toolbar {
@@ -7044,870 +6718,6 @@
       transform: scale(0.95);
   }
 
-  .notification-modal-content {
-      overflow: visible;
-      padding: 2rem;
-      width: min(520px, calc(100vw - 2rem));
-      max-width: 520px;
-      background: rgb(30 30 30 / 96%);
-      box-sizing: border-box;
-  }
-
-  .notification-loading {
-      padding: 2rem 0;
-      text-align: center;
-      color: #b0c4de;
-  }
-
-  .notification-intro-modal-content {
-      padding: 2rem;
-      width: min(460px, calc(100vw - 2rem));
-      background: rgb(30 30 30 / 96%);
-      box-sizing: border-box;
-  }
-
-  .notification-intro-body {
-      text-align: left;
-  }
-
-  .notification-intro-body p {
-      margin: 0 0 0.85rem;
-      font-size: 0.92rem;
-      color: #dce8f5;
-      line-height: 1.75;
-  }
-
-  .notification-intro-vip {
-      padding: 0.85rem 0.95rem;
-      margin: 1rem 0 1.25rem;
-      font-size: 0.86rem;
-      color: #bde9ff;
-      line-height: 1.65;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 28%);
-      border-radius: 8px;
-  }
-
-  .notification-intro-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-  }
-
-  .notification-intro-secondary,
-  .notification-intro-primary {
-      padding: 0.75rem 1rem;
-      font-size: 0.9rem;
-      border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  }
-
-  .notification-intro-secondary {
-      color: #dce8f5;
-      background: rgb(255 255 255 / 7%);
-      border: 1px solid rgb(255 255 255 / 16%);
-  }
-
-  .notification-intro-primary {
-      color: #e8fffd;
-      background: linear-gradient(90deg, rgb(56 189 248 / 9%), transparent);
-      border: 1px solid rgb(56 189 248 / 72%);
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 12%), 0 0 16px rgb(56 189 248 / 10%);
-  }
-
-  .notification-intro-secondary:hover,
-  .notification-intro-primary:hover {
-      transform: translateY(-1px);
-  }
-
-  .notification-intro-secondary:hover {
-      background: rgb(255 255 255 / 11%);
-      border-color: rgb(255 255 255 / 24%);
-  }
-
-  .notification-intro-primary:hover {
-      background: linear-gradient(90deg, rgb(56 189 248 / 14%), transparent);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 20%), 0 0 22px rgb(56 189 248 / 18%);
-  }
-
-  .notification-field {
-      display: grid;
-      margin-bottom: 1.2rem;
-      font-size: 0.8rem;
-      color: #e0e0e0;
-      gap: 0.5rem;
-  }
-
-  .notification-field input {
-      padding: 0.75rem 0.85rem;
-      width: 100%;
-      color: #fff;
-      background: rgb(255 255 255 / 7%);
-      border: 1px solid rgb(255 255 255 / 18%);
-      border-radius: 8px;
-      outline: none;
-      box-sizing: border-box;
-  }
-
-  .notification-field input:focus {
-      border-color: #0af;
-  }
-
-  .notification-channel-tip {
-      margin: -0.35rem 0 1.2rem;
-      font-size: 0.78rem;
-      color: #8392a5;
-      line-height: 1.5;
-  }
-
-  .notification-test-row {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      align-items: center;
-      gap: 0.65rem;
-      margin: -0.35rem 0 1.2rem;
-      font-size: 0.76rem;
-      color: #8392a5;
-      line-height: 1.45;
-  }
-
-  .notification-test-button {
-      padding: 0.55rem 0.75rem;
-      font-size: 0.8rem;
-      white-space: nowrap;
-      color: #bde9ff;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 28%);
-      border-radius: 8px;
-      box-sizing: border-box;
-      font-weight: 700;
-      cursor: pointer;
-  }
-
-  .notification-test-button:hover:not(:disabled) {
-      color: #fff;
-      background: rgb(0 170 255 / 16%);
-  }
-
-  .notification-test-button:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-  }
-
-  .notification-guide-trigger {
-      padding: 0.75rem 0.9rem;
-      margin-bottom: 1.25rem;
-      width: 100%;
-      font-size: 0.85rem;
-      text-align: left;
-      color: #bde9ff;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 28%);
-      border-radius: 8px;
-      box-sizing: border-box;
-      cursor: pointer;
-  }
-
-  .notification-guide-trigger:hover {
-      color: #fff;
-      background: rgb(0 170 255 / 16%);
-  }
-
-  .notification-guide-modal-content {
-      overflow-y: auto;
-      padding: 2rem;
-      width: min(880px, calc(100vw - 2rem));
-      max-height: calc(100vh - 4rem);
-      background: rgb(30 30 30 / 97%);
-  }
-
-  .notification-guide {
-      padding: 1rem;
-      color: #b0c4de;
-      background: rgb(255 255 255 / 5%);
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: 10px;
-  }
-
-  .notification-guide h4 {
-      margin: 0 0 0.8rem;
-      font-size: 0.95rem;
-      color: #fff;
-  }
-
-  .notification-guide-item + .notification-guide-item {
-      padding-top: 0.85rem;
-      margin-top: 0.85rem;
-      border-top: 1px solid rgb(255 255 255 / 9%);
-  }
-
-  .notification-guide-item {
-      display: grid;
-      gap: 0.75rem;
-  }
-
-  .notification-guide-item strong {
-      display: block;
-      margin-bottom: 0.35rem;
-      font-size: 0.85rem;
-      color: #dce8f5;
-  }
-
-  .notification-guide-item p {
-      margin: 0;
-      font-size: 0.78rem;
-      line-height: 1.65;
-  }
-
-  .notification-guide-gallery {
-      display: grid;
-      gap: 0.55rem;
-  }
-
-  .notification-guide-gallery button {
-      display: block;
-      overflow: hidden;
-      padding: 0;
-      cursor: zoom-in;
-      background: rgb(255 255 255 / 5%);
-      border: 1px solid rgb(255 255 255 / 16%);
-      border-radius: 8px;
-  }
-
-  .wechat-guide-gallery {
-      grid-template-columns: repeat(6, max-content);
-      overflow-x: auto;
-      padding-bottom: 0.15rem;
-  }
-
-  .bark-guide-gallery {
-      grid-template-columns: max-content;
-      justify-content: start;
-  }
-
-  .bark-guide-gallery button {
-      width: max-content;
-      background: transparent;
-  }
-
-  .wechat-guide-gallery button {
-      width: max-content;
-      background: transparent;
-  }
-
-  .notification-guide-gallery img {
-      display: block;
-      width: auto;
-      height: 130px;
-      max-height: 130px;
-      object-fit: contain;
-      object-position: center;
-      background: #fff;
-      cursor: zoom-in;
-      transition: transform 0.2s ease, border-color 0.2s ease;
-  }
-
-  .notification-guide-gallery button:hover {
-      border-color: rgb(0 170 255 / 55%);
-  }
-
-  .notification-guide-gallery button:hover img {
-      transform: scale(1.02);
-  }
-
-  .bark-guide-gallery img {
-      background: transparent;
-  }
-
-  .bark-guide-gallery button:hover img {
-      transform: none;
-  }
-
-  .notification-image-viewer-backdrop {
-      z-index: 1300;
-  }
-
-  .notification-image-viewer {
-      position: relative;
-      display: grid;
-      padding: 1.25rem;
-      width: min(1100px, calc(100vw - 2rem));
-      height: min(760px, calc(100vh - 2rem));
-      background: rgb(12 16 22 / 96%);
-      border: 1px solid rgb(255 255 255 / 14%);
-      border-radius: 14px;
-      box-shadow: 0 20px 60px rgb(0 0 0 / 55%);
-      grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .image-viewer-stage {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 0;
-  }
-
-  .image-viewer-stage img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      min-height: 0;
-      background: #fff;
-      border-radius: 10px;
-  }
-
-  .image-viewer-close,
-  .image-viewer-nav {
-      position: absolute;
-      z-index: 2;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: #fff;
-      background: rgb(0 0 0 / 48%);
-      border: 1px solid rgb(255 255 255 / 20%);
-      border-radius: 999px;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-  }
-
-  .image-viewer-close {
-      top: 0.9rem;
-      right: 0.9rem;
-      z-index: 3;
-      width: 36px;
-      height: 36px;
-      font-size: 1.5rem;
-      line-height: 1;
-  }
-
-  .image-viewer-nav {
-      top: 50%;
-      padding: 0;
-      width: 52px;
-      height: 52px;
-      font-size: 0;
-      color: #111;
-      background: transparent;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-      line-height: 1;
-      transform: translateY(-50%);
-  }
-
-  .image-viewer-nav::before {
-      display: block;
-      font-size: 4rem;
-      font-weight: 700;
-      line-height: 1;
-      text-shadow: 0 1px 2px rgb(255 255 255 / 80%), 0 0 8px rgb(255 255 255 / 45%);
-  }
-
-  .image-viewer-prev::before {
-      content: '\2039';
-  }
-
-  .image-viewer-next::before {
-      content: '\203A';
-  }
-
-  .image-viewer-prev {
-      left: 1.75rem;
-  }
-
-  .image-viewer-next {
-      right: 1.75rem;
-  }
-
-  .image-viewer-caption {
-      padding-top: 0.9rem;
-      font-size: 0.9rem;
-      text-align: center;
-      color: #dce8f5;
-  }
-
-  .notification-options {
-      display: grid;
-      overflow: visible;
-      margin: 1.5rem 0;
-      box-sizing: border-box;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.6rem;
-  }
-
-  .notification-option {
-      position: relative;
-      display: flex;
-      justify-content: flex-start;
-      align-items: center;
-      padding: 0.65rem 0.75rem;
-      width: 100%;
-      min-height: 42px;
-      font-size: 0.82rem;
-      color: #dce8f5;
-      background: rgb(255 255 255 / 6%);
-      border-radius: 8px;
-      gap: 0.35rem;
-      box-sizing: border-box;
-      cursor: pointer;
-  }
-
-  .notification-option input {
-      flex: 0 0 auto;
-      margin: 0;
-  }
-
-  .notification-option-title {
-      flex: 1;
-      white-space: nowrap;
-  }
-
-  .notification-option-popover {
-      position: absolute;
-      bottom: calc(100% + 10px);
-      left: 50%;
-      z-index: 20;
-      display: grid;
-      padding: 0.8rem 0.9rem;
-      width: min(310px, calc(100vw - 3rem));
-      text-align: left;
-      color: #dce8f5;
-      background: rgb(12 18 28 / 96%);
-      border: 1px solid rgb(0 170 255 / 35%);
-      border-radius: 10px;
-      opacity: 0;
-      box-shadow: 0 12px 28px rgb(0 0 0 / 38%);
-      transition: opacity 0.18s ease, transform 0.18s ease;
-      gap: 0.45rem;
-      box-sizing: border-box;
-      pointer-events: none;
-      transform: translate(-50%, 6px);
-  }
-
-  .notification-option-popover::after {
-      position: absolute;
-      bottom: -6px;
-      left: 50%;
-      width: 10px;
-      height: 10px;
-      background: rgb(12 18 28 / 96%);
-      content: '';
-      border-right: 1px solid rgb(0 170 255 / 35%);
-      border-bottom: 1px solid rgb(0 170 255 / 35%);
-      transform: translateX(-50%) rotate(45deg);
-  }
-
-  .notification-option-popover strong {
-      font-size: 0.86rem;
-      color: #fff;
-  }
-
-  .notification-option-popover span,
-  .notification-option-popover em {
-      font-size: 0.76rem;
-      line-height: 1.55;
-  }
-
-  .notification-option-popover b {
-      color: #8fd8ff;
-      font-weight: 700;
-  }
-
-  .notification-option-popover em {
-      color: #b9c9dc;
-      font-style: normal;
-  }
-
-  .notification-option:hover .notification-option-popover,
-  .notification-option:focus-within .notification-option-popover {
-      opacity: 1;
-      transform: translate(-50%, 0);
-  }
-
-  .notification-save-button {
-      padding: 0 16px;
-      margin-top: 0;
-      width: 100%;
-      min-height: 44px;
-      color: #e8fffd;
-      background: linear-gradient(90deg, rgb(56 189 248 / 9%), transparent);
-      border: 1px solid rgb(56 189 248 / 72%);
-      border-radius: 7px;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 12%), 0 0 16px rgb(56 189 248 / 10%);
-      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-      font-weight: 700;
-      cursor: pointer;
-  }
-
-  .notification-save-button:hover:not(:disabled) {
-      background: linear-gradient(90deg, rgb(56 189 248 / 14%), transparent);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 20%), 0 0 22px rgb(56 189 248 / 18%);
-      transform: translateY(-1px);
-  }
-
-  .notification-save-button:disabled {
-      cursor: wait;
-      opacity: 0.65;
-  }
-
-  @media (width <= 576px) {
-      .notification-test-row {
-          grid-template-columns: 1fr;
-      }
-
-      .notification-test-button {
-          width: 100%;
-      }
-  }
-
-  .vip-modal-content {
-      max-width: 450px;
-
-      /* 弹窗可以小一些 */
-      text-align: center;
-  }
-
-  .vip-modal-content .modal-body p {
-      margin-bottom: 1rem;
-      color: #e0e0e0;
-      line-height: 1.7;
-  }
-
-  /* 微信ID的展示框样式 */
-  .wechat-box {
-      padding: 0.8rem 1rem;
-      margin: 1.5rem auto;
-
-      /* 让用户可以轻松选中并复制 */
-      width: fit-content;
-      font-size: 1.2rem;
-      color: #fff;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 30%);
-      border-radius: 8px;
-      font-weight: bold;
-      letter-spacing: 1px;
-      user-select: all;
-  }
-
-  /* 弹窗按钮样式 */
-  .vip-modal-button {
-      padding: 0 16px;
-      margin-top: 1rem;
-      width: 100%;
-      min-height: 44px;
-      font-size: 0.95rem;
-      color: #e8fffd;
-      background: linear-gradient(90deg, rgb(56 189 248 / 9%), transparent);
-      border: 1px solid rgb(56 189 248 / 72%);
-      border-radius: 7px;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 12%), 0 0 16px rgb(56 189 248 / 10%);
-      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-      font-weight: 700;
-      cursor: pointer;
-  }
-
-  .vip-modal-button:hover {
-      background: linear-gradient(90deg, rgb(56 189 248 / 14%), transparent);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 20%), 0 0 22px rgb(56 189 248 / 18%);
-      transform: translateY(-1px);
-  }
-
-  .vip-modal-desc {
-      margin-bottom: 1.5rem !important;
-      font-size: 1rem;
-      color: #e0e0e0;
-
-      /* 增加与价格标签的间距 */
-  }
-
-  /* 新增：价格标签样式 */
-  .price-tag {
-      padding: 0.75rem;
-      margin: 0 auto 1.5rem;
-      width: fit-content;
-      font-size: 0.9rem;
-      color: #e0e0e0;
-      background-color: rgb(255 215 0 / 10%);
-
-      /* 淡金色背景 */
-      border: 1px solid rgb(255 215 0 / 40%);
-
-      /* 金色边框 */
-      border-radius: 8px;
-  }
-
-  /* 新增：联系提示文本样式 */
-  .contact-prompt {
-      /* 使用次要文本颜色 */
-      margin-bottom: 0.8rem !important;
-      font-size: 0.9rem;
-      color: #b0c4de;
-
-      /* 减小与微信框的间距 */
-  }
-
-  /* ------------------------------------------- */
-
-  /* ======== 新增：会员充值弹窗样式 ======== */
-
-  /* ------------------------------------------- */
-
-
-  .recharge-desc {
-      margin-bottom: 1.5rem;
-      font-size: 0.9rem;
-      color: #b0c4de;
-  }
-
-  .recharge-form {
-      padding: 1rem;
-      margin-bottom: 1.5rem;
-      background: rgb(0 0 0 / 20%);
-      border-radius: 10px;
-  }
-
-  .form-label {
-      display: block;
-      margin-bottom: 0.45rem;
-      font-size: 1rem;
-      color: #e0e0e0;
-  }
-
-  .number-input-group {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 1rem;
-  }
-
-  .week-input {
-      width: 60px;
-      font-size: 1.5rem;
-      text-align: center;
-      color: #fff;
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid #0af;
-      font-weight: bold;
-  }
-
-  /* 去掉输入框的小箭头 */
-  .week-input::-webkit-inner-spin-button,
-  .week-input::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-  }
-
-  .control-btn {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 32px;
-      height: 32px;
-      font-size: 1.2rem;
-      color: #fff;
-      background: rgb(255 255 255 / 10%);
-      border: 1px solid rgb(255 255 255 / 20%);
-      border-radius: 50%;
-      transition: all 0.2s;
-      cursor: pointer;
-  }
-
-  .control-btn:hover:not(:disabled) {
-      background: #0af;
-      border-color: #0af;
-  }
-
-  .control-btn:disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
-  }
-
-  .amount-display {
-      margin-bottom: 2rem;
-      font-size: 1.2rem;
-  }
-
-  .amount-display .label {
-      margin-right: 0.5rem;
-      color: #e0e0e0;
-  }
-
-  .amount-display .price {
-      font-size: 1.8rem;
-      color: #ffd700;
-      font-weight: bold;
-  }
-
-  .ali-pay-btn {
-      padding: 0.8rem;
-
-      /* 支付宝蓝 */
-      margin-top: 0;
-      width: 100%;
-      font-size: 1.1rem;
-      color: #fff;
-      background: #1677ff;
-      border: none;
-      border-radius: 8px;
-      transition: transform 0.2s;
-      font-weight: bold;
-      cursor: pointer;
-  }
-
-  .ali-pay-btn:hover:not(:disabled) {
-      transform: translateY(-2px);
-      background: #4096ff;
-      box-shadow: 0 4px 12px rgb(22 119 255 / 40%);
-  }
-
-  .ali-pay-btn:disabled {
-      background: #4a5568;
-      cursor: wait;
-  }
-
-  .qr-code-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      animation: fadeInUp 0.3s ease-out;
-  }
-
-  .qr-img-wrapper {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 10px;
-      margin: 10px 0;
-      width: 180px;
-      height: 180px;
-      background: #fff;
-      border-radius: 8px;
-  }
-
-  .qr-img-wrapper img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-  }
-
-  .scan-tip {
-      margin-bottom: 0.5rem;
-      color: #0af;
-      font-weight: bold;
-  }
-
-  .expire-tip {
-      margin-bottom: 1rem;
-      font-size: 0.8rem;
-      color: #8392a5;
-  }
-
-  .text-btn {
-      font-size: 0.9rem;
-      text-decoration: underline;
-      color: #b0c4de;
-      background: none;
-      border: none;
-      cursor: pointer;
-  }
-
-  .text-btn:hover {
-      color: #fff;
-  }
-
-  /* ... 之后的响应式和其他样式都保持您原来的版本 ... */
-  .welcome-modal-content {
-      max-width: 600px;
-
-      /* 可以比图表弹窗窄一些 */
-  }
-
-  .welcome-modal-body {
-      text-align: left;
-      line-height: 1.8;
-      color: #e0e0e0;
-  }
-
-  .welcome-modal-body h4 {
-      margin-top: 1.5rem;
-      margin-bottom: 0.8rem;
-      font-size: 1.1rem;
-      color: #0af;
-  }
-
-  .welcome-modal-body ul {
-      list-style-type: none;
-      padding-left: 1rem;
-  }
-
-  .welcome-modal-body li {
-      position: relative;
-      padding-left: 1.5rem;
-      margin-bottom: 0.7rem;
-  }
-
-  .welcome-modal-body li::before {
-      position: absolute;
-      top: 2px;
-      left: 0;
-      color: #28a745;
-      content: '✓';
-      font-weight: bold;
-  }
-
-  .welcome-modal-body p:last-of-type {
-      margin-top: 1.5rem;
-      text-align: center;
-      color: #fff;
-      font-weight: 500;
-  }
-
-  .welcome-modal-button {
-      display: block;
-      padding: 0 16px;
-      margin: 1.5rem auto 0;
-      width: 50%;
-      min-height: 44px;
-      font-size: 0.95rem;
-      color: #e8fffd;
-      background: linear-gradient(90deg, rgb(56 189 248 / 9%), transparent);
-      border: 1px solid rgb(56 189 248 / 72%);
-      border-radius: 7px;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 12%), 0 0 16px rgb(56 189 248 / 10%);
-      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-      font-weight: 700;
-      cursor: pointer;
-  }
-
-  .welcome-modal-button:hover {
-      background: linear-gradient(90deg, rgb(56 189 248 / 14%), transparent);
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 1px rgb(56 189 248 / 20%), 0 0 22px rgb(56 189 248 / 18%);
-      transform: translateY(-1px);
-  }
-
-  .welcome-modal-body .highlight-box {
-      padding: 1rem;
-      margin: 1.5rem 0;
-      text-align: center;
-      color: #fff;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 30%);
-      border-radius: 8px;
-      line-height: 1.6;
-  }
-
-
-
   @media (max-width: 1024px) {
       .main-container {
           padding-right: 1rem;
@@ -8049,88 +6859,11 @@
           padding: 1rem;
       }
 
-      .password-modal-content {
-          padding: 1.5rem;
-      }
-
-      .password-modal-content .modal-header {
-          margin-bottom: 1.5rem;
-      }
-
-      .password-modal-content .modal-header h3 {
-          font-size: 1.15rem;
-      }
-
-      .password-modal-content .form-group {
-          margin-bottom: 1.5rem;
-      }
-
-      .password-modal-content .submit-btn {
-          margin-top: 0.5rem;
-      }
   }
 
   @media (max-width: 576px) {
       .home-page-wrapper {
           padding: 0.8rem 0.8rem 2rem;
-      }
-
-      .wechat-guide-gallery {
-          grid-template-columns: repeat(6, max-content);
-      }
-
-      .notification-guide-gallery img {
-          height: 130px;
-          max-height: 130px;
-      }
-
-      .notification-modal-content {
-          overflow-x: hidden;
-          overflow-y: auto;
-          padding: 1.35rem 1rem;
-          width: calc(100vw - 1.5rem);
-          max-height: calc(100vh - 1.5rem);
-      }
-
-      .notification-options {
-          grid-template-columns: 1fr;
-      }
-
-      .notification-option {
-          display: grid;
-          grid-template-columns: auto 1fr;
-          column-gap: 0.5rem;
-          row-gap: 0.55rem;
-          align-items: center;
-          min-width: 0;
-      }
-
-      .notification-option-title {
-          min-width: 0;
-      }
-
-      .notification-option-popover {
-          position: static;
-          display: none;
-          padding: 0.75rem 0.8rem;
-          margin-top: 0.2rem;
-          width: 100%;
-          max-width: none;
-          opacity: 1;
-          transition: none;
-          grid-column: 1 / -1;
-          pointer-events: auto;
-          transform: none;
-      }
-
-      .notification-option-popover::after {
-          display: none;
-      }
-
-      .notification-option:hover .notification-option-popover,
-      .notification-option:focus-within .notification-option-popover {
-          display: grid;
-          transform: none;
       }
 
       .main-container {
@@ -8298,13 +7031,12 @@
       }
 
       .realtime-chart-metrics {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 0.55rem;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0.45rem;
       }
 
-      .realtime-allocation-strip {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 0.55rem;
+      .realtime-chart-metrics strong {
+          font-size: 0.96rem;
       }
 
       .realtime-large-chart {
@@ -8352,18 +7084,6 @@
       .membership-footer {
           margin-top: 2.5rem;
           font-size: 0.8rem;
-      }
-
-      .welcome-modal-button {
-          width: 100%;
-      }
-
-      .welcome-modal-body ul {
-          padding-left: 0.5rem;
-      }
-
-      .welcome-modal-body li {
-          font-size: 0.9rem;
       }
 
       .echart-container {
@@ -8446,204 +7166,6 @@
   @media (min-width: 360px) and (max-width: 576px) {
       .quick-menu-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-  }
-
-  /* 套餐选择网格 */
-  .plans-grid {
-      display: flex;
-      justify-content: center; /* 居中 */
-      margin-bottom: 20px;
-  }
-
-  /* 针对最后两个大套餐，让它们在小屏下占据更多空间，或者直接流式布局 */
-
-  /* 这里我们为了简单，用 flex wrap 或者保持 grid */
-
-  /* .plans-grid {
-                                                                                          display: flex;
-                                                                                          flex-wrap: wrap;
-                                                                                          justify-content: space-between;
-                                                                                      } */
-
-  .plan-item {
-      position: relative;
-      padding: 10px 5px;
-      margin-bottom: 10px;
-      width: 100%; /* 或者设置一个固定宽度，比如 280px */
-      max-width: 300px;
-      text-align: center;
-      background: rgb(255 255 255 / 5%);
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: 10px;
-      transition: all 0.3s ease;
-      cursor: pointer;
-  }
-
-  .plan-item:hover {
-      background: rgb(255 255 255 / 10%);
-  }
-
-  /* 选中状态 */
-  .plan-item.active {
-      background: rgb(255 215 0 / 15%);
-      border-color: #ffd700;
-      box-shadow: 0 0 10px rgb(255 215 0 / 20%);
-  }
-
-  /* 推荐样式 */
-  .plan-item.recommend {
-      border-color: #ff4081;
-  }
-
-  .plan-item.recommend.active {
-      background: rgb(255 64 129 / 15%);
-      box-shadow: 0 0 10px rgb(255 64 129 / 30%);
-  }
-
-  /* 标签 */
-  .plan-tag {
-      position: absolute;
-      top: -8px;
-      right: -5px;
-      padding: 2px 6px;
-      font-size: 0.7rem;
-      color: white;
-      background: #ff4081;
-      border-radius: 4px;
-      transform: scale(0.9);
-  }
-
-  .plan-item.active .plan-tag {
-      background: #ff4081;
-  }
-
-  .plan-item.active.active .plan-tag {
-      color: #000;
-
-      /* 如果选中了非推荐的但有tag的 */
-      background: #ffd700;
-  }
-
-  .plan-item.recommend .plan-tag {
-      background: #ff4081;
-  }
-
-  .plan-name {
-      margin-bottom: 5px;
-      font-size: 0.9rem;
-      color: #e0e0e0;
-  }
-
-  .plan-price {
-      margin-bottom: 5px;
-      color: #ffd700;
-  }
-
-  .plan-price .currency {
-      font-size: 0.8rem;
-  }
-
-  .plan-price .num {
-      font-size: 1.4rem;
-      font-weight: bold;
-  }
-
-  .plan-duration {
-      font-size: 0.8rem;
-      color: #8392a5;
-  }
-
-  /* 调整原来的样式 */
-  .recharge-modal-content {
-      --account-modal-width: 480px;
-  }
-
-  /* 头部简明信息 */
-  .recharge-header {
-      margin-bottom: 2rem;
-      text-align: center;
-  }
-
-  .recharge-title {
-      margin-bottom: 0.5rem;
-      font-size: 1.1rem;
-      color: #e0e0e0;
-  }
-
-  .plan-name-highlight {
-      margin: 0 4px;
-      font-size: 1.2rem;
-      color: #0af;
-      font-weight: bold;
-  }
-
-  .price-highlight {
-      margin-left: 5px;
-      font-size: 1.5rem;
-      color: #ffd700;
-      font-weight: bold;
-  }
-
-  /* 加载状态容器 */
-  .loading-state {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 200px; /* 占位高度，防止弹窗忽大忽小 */
-      color: #8392a5;
-      flex-direction: column;
-  }
-
-  /* 一个简单的纯CSS旋转加载圈 */
-  .spinner {
-      margin-bottom: 1rem;
-      width: 40px;
-      height: 40px;
-      border: 3px solid rgb(255 255 255 / 10%);
-      border-top-color: #0af;
-      border-radius: 50%;
-      animation: spin 1s ease-in-out infinite;
-  }
-
-  @keyframes spin {
-      to {
-          transform: rotate(360deg);
-      }
-  }
-
-  @media (max-width: 576px) {
-      .plans-grid {
-          /* 移动端强制：一行2个 */
-          grid-template-columns: repeat(2, 1fr);
-          gap: 10px;
-      }
-
-      /* 让最后一个（2年卡）在手机上占满一行，显得霸气 */
-
-      /* .plan-item:last-child {
-                                                                                                                                                                                  width: 100%;
-                                                                                                                                                                                  display: flex;
-                                                                                                                                                                                  justify-content: space-between;
-                                                                                                                                                                                  align-items: center;
-                                                                                                                                                                                  padding: 0 20px;
-                                                                                                                                                                                  height: 60px;
-                                                                                                                                                                              } */
-      .recharge-modal-content {
-          padding: 1.5rem 1rem;
-      }
-
-      .contact-channel-backdrop {
-          justify-content: center;
-          align-items: center;
-          padding: 0.75rem;
-      }
-
-      .modal-content.contact-channel-modal-content {
-          padding: 1.2rem;
-          margin: auto;
-          width: min(100%, 360px);
-          max-height: calc(100dvh - 1.5rem);
       }
   }
 
@@ -8983,326 +7505,6 @@
           transition: none;
       }
   }
-  /* 首页账号弹窗沿用「关注与交流」的视觉样式。 */
-  .account-modal-backdrop {
-      inset: 0;
-      padding: 1rem;
-      height: auto;
-      box-sizing: border-box;
-      overscroll-behavior: none;
-  }
-
-  .modal-content.account-modal-content {
-      position: relative;
-      overflow-y: auto;
-      padding: 1.25rem;
-      width: min(var(--account-modal-width, 440px), 100%);
-      max-width: var(--account-modal-width, 440px);
-      max-height: min(calc(100dvh - 2rem), 880px);
-      text-align: left;
-      font-size: 0.82rem;
-      color: #dce8f5;
-      background:
-          radial-gradient(circle at 12% 8%, rgb(7 193 96 / 16%), transparent 32%),
-          radial-gradient(circle at 88% 18%, rgb(0 170 255 / 15%), transparent 32%),
-          #171a20;
-      border: 1px solid rgb(255 255 255 / 14%);
-      border-radius: 15px;
-      box-shadow: 0 20px 60px rgb(0 0 0 / 45%);
-      box-sizing: border-box;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
-      scrollbar-color: rgb(148 163 184 / 42%) transparent;
-      -webkit-overflow-scrolling: touch;
-  }
-
-  .account-modal-content.notification-modal-content {
-      --account-modal-width: 520px;
-  }
-
-  .account-modal-content.notification-guide-modal-content {
-      --account-modal-width: 880px;
-  }
-
-  .account-modal-content .account-modal-header {
-      position: sticky;
-      top: -1.25rem;
-      z-index: 5;
-      align-items: center;
-      padding: 0.85rem 1.25rem;
-      margin: -1.25rem -1.25rem 1rem;
-      text-align: left;
-      background: linear-gradient(180deg, rgb(19 33 45 / 99%), rgb(18 31 43 / 97%));
-      border-bottom: 1px solid rgb(148 163 184 / 12%);
-      backdrop-filter: blur(14px);
-  }
-
-  .account-modal-content .account-modal-header h3 {
-      margin: 0;
-      font-size: 1.05rem;
-      color: #f1f5f9;
-      line-height: 1.35;
-  }
-
-  .account-modal-content .modal-close-button {
-      display: grid;
-      padding: 0;
-      width: 28px;
-      height: 28px;
-      flex: 0 0 auto;
-      place-items: center;
-      font-size: 1.35rem;
-      line-height: 1;
-      color: #aab8c9;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      cursor: pointer;
-  }
-
-  .account-modal-content .modal-close-button:hover:not(:disabled) {
-      color: #fff;
-      background: rgb(255 255 255 / 7%);
-      border-color: rgb(148 163 184 / 16%);
-  }
-
-  .account-modal-intro,
-  .account-modal-content .contact-channel-intro,
-  .account-modal-content .notification-intro-body p {
-      margin: 0 0 1rem;
-      font-size: 0.82rem;
-      color: #aab8c9;
-      line-height: 1.65;
-  }
-
-  .account-modal-content .form-group {
-      margin-bottom: 0.9rem;
-  }
-
-  .account-modal-content .input-label {
-      display: block;
-      margin-bottom: 0.4rem;
-      font-size: 0.8rem;
-      color: #b6c5d6;
-  }
-
-  .account-modal-content .input-field,
-  .account-modal-content .notification-field input {
-      padding: 0.6rem 0.75rem;
-      width: 100%;
-      min-height: 40px;
-      font: inherit;
-      font-size: 0.82rem;
-      color: #f1f5f9;
-      background: rgb(7 12 20 / 56%);
-      border: 1px solid rgb(148 163 184 / 22%);
-      border-radius: 10px;
-      outline: none;
-      box-sizing: border-box;
-  }
-
-  .account-modal-content .input-field:focus,
-  .account-modal-content .notification-field input:focus {
-      border-color: rgb(56 189 248 / 65%);
-      box-shadow: 0 0 0 3px rgb(56 189 248 / 9%);
-  }
-
-  .account-modal-content .notification-option,
-  .account-modal-content .recharge-header,
-  .account-modal-content .payment-area {
-      padding: 1rem;
-      background: rgb(7 12 20 / 56%);
-      border: 1px solid rgb(148 163 184 / 16%);
-      border-radius: 14px;
-  }
-
-  .account-modal-content .notification-option {
-      padding: 0.6rem 0.65rem;
-      min-height: 38px;
-      font-size: 0.8rem;
-      border-radius: 10px;
-  }
-
-  .account-modal-content .notification-option:has(input:checked) {
-      background: rgb(0 170 255 / 9%);
-      border-color: rgb(0 170 255 / 32%);
-  }
-
-  .account-modal-content .notification-option input {
-      accent-color: #38bdf8;
-  }
-
-  .account-modal-content .submit-btn,
-  .account-modal-content .notification-intro-primary,
-  .account-modal-content .notification-intro-secondary {
-      padding: 0.6rem 0.85rem;
-      min-height: 40px;
-      font: inherit;
-      font-size: 0.82rem;
-      color: #cceeff;
-      background: rgb(0 170 255 / 10%);
-      border: 1px solid rgb(0 170 255 / 32%);
-      border-radius: 10px;
-      box-shadow: none;
-      font-weight: 600;
-      cursor: pointer;
-  }
-
-  .account-modal-content .submit-btn {
-      margin-top: 0.5rem;
-      width: 100%;
-  }
-
-  .account-modal-content .notification-intro-secondary {
-      color: #b6c5d6;
-      background: rgb(255 255 255 / 4%);
-      border-color: rgb(148 163 184 / 20%);
-  }
-
-  .account-modal-content .submit-btn:hover:not(:disabled),
-  .account-modal-content .notification-intro-primary:hover:not(:disabled) {
-      color: #fff;
-      background: rgb(0 170 255 / 18%);
-      border-color: rgb(0 170 255 / 48%);
-      box-shadow: none;
-      transform: none;
-  }
-
-  .account-modal-content button:disabled {
-      cursor: wait;
-      opacity: 0.55;
-  }
-
-  .account-modal-content button:focus-visible {
-      outline: 2px solid #38bdf8;
-      outline-offset: 3px;
-  }
-
-  .account-modal-content .recharge-header {
-      margin-bottom: 1rem;
-      text-align: left;
-      border-color: rgb(7 193 96 / 28%);
-  }
-
-  .account-modal-content .recharge-title {
-      margin: 0 0 0.5rem;
-      font-size: 0.82rem;
-      color: #aab8c9;
-  }
-
-  .account-modal-content .plan-name-highlight {
-      font-size: 0.9rem;
-      color: #e8f0f7;
-  }
-
-  .account-modal-content .recharge-price {
-      margin: 0;
-      font-size: 0.82rem;
-      color: #aab8c9;
-  }
-
-  .account-modal-content .price-highlight {
-      font-size: 1.4rem;
-      color: #79dcc6;
-  }
-
-  .account-modal-content .payment-area {
-      text-align: center;
-      border-color: rgb(0 170 255 / 28%);
-  }
-
-  .account-modal-content .qr-img-wrapper {
-      margin: 0.8rem 0;
-      width: min(190px, 100%);
-      height: auto;
-      aspect-ratio: 1;
-      border-radius: 14px;
-      box-sizing: border-box;
-      box-shadow: 0 12px 28px rgb(0 0 0 / 28%);
-  }
-
-  .account-modal-content.contact-channel-modal-content {
-      --account-modal-width: 700px;
-  }
-
-  .account-modal-content .contact-channel-card {
-      padding: 1rem;
-  }
-
-  .account-modal-content .contact-channel-card h4 {
-      margin-top: 0.65rem;
-      font-size: 0.95rem;
-  }
-
-  .account-modal-content .contact-channel-card p {
-      font-size: 0.78rem;
-  }
-
-  .account-modal-content .contact-channel-qr-frame {
-      width: min(100%, 190px);
-  }
-
-  .account-modal-content .notification-field {
-      margin-bottom: 0.9rem;
-      gap: 0.4rem;
-  }
-
-  .account-modal-content .notification-options {
-      margin: 1rem 0;
-  }
-
-  .account-modal-content .notification-guide-trigger {
-      padding: 0.6rem 0.75rem;
-      margin-bottom: 0.75rem;
-      font-size: 0.8rem;
-  }
-
-  @media (min-width: 577px) {
-      .account-modal-content .notification-option-popover {
-          left: 0;
-          display: none;
-          transform: translateY(6px);
-      }
-
-      .account-modal-content .notification-option:nth-child(even) .notification-option-popover {
-          right: 0;
-          left: auto;
-      }
-
-      .account-modal-content .notification-option-popover::after {
-          left: 20px;
-      }
-
-      .account-modal-content .notification-option:nth-child(even) .notification-option-popover::after {
-          right: 20px;
-          left: auto;
-      }
-
-      .account-modal-content .notification-option:hover .notification-option-popover,
-      .account-modal-content .notification-option:focus-within .notification-option-popover {
-          display: grid;
-          transform: translateY(0);
-      }
-  }
-
-  @media (max-width: 700px) {
-      .account-modal-backdrop {
-          padding: 0.75rem;
-      }
-
-      .modal-content.account-modal-content {
-          padding: 1rem;
-          margin: auto;
-          max-height: calc(100dvh - 1.5rem);
-      }
-
-      .account-modal-content .account-modal-header {
-          top: -1rem;
-          padding: 0.75rem 1rem;
-          margin: -1rem -1rem 0.9rem;
-      }
-  }
-
   /* =========================================================================
      方案 C：量化终端 × Linear 暗黑玻璃光影（含移动端自适应与静谧模式降级）
      ========================================================================= */
@@ -10253,6 +8455,266 @@
       .quick-menu-desc {
           font-size: 0.74rem;
           line-height: 1.5;
+      }
+  }
+
+  .realtime-rebalance-banner {
+      margin: 0;
+      min-height: 76px;
+      padding: 0.72rem 0.88rem;
+      text-align: left;
+      background: rgb(15 23 42 / 72%);
+      border: 1px solid rgb(148 180 210 / 20%);
+      border-radius: 10px;
+      box-sizing: border-box;
+  }
+
+  .realtime-rebalance-banner.is-action {
+      background: linear-gradient(135deg, rgb(245 158 11 / 12%), rgb(15 23 42 / 78%));
+      border-color: rgb(245 158 11 / 36%);
+  }
+
+  .realtime-rebalance-banner.is-loading {
+      padding: 0.55rem 0.9rem;
+  }
+
+  .realtime-rebalance-banner-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+  }
+
+  .realtime-rebalance-banner-title {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.85rem;
+      color: #f8fafc;
+  }
+
+  .realtime-rebalance-pill {
+      padding: 0.14rem 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: rgb(148 163 184 / 20%);
+      border-radius: 999px;
+  }
+
+  .realtime-rebalance-banner.is-action .realtime-rebalance-pill {
+      color: #0f172a;
+      background: #fbbf24;
+  }
+
+  .realtime-rebalance-schedule {
+      font-size: 0.75rem;
+      color: #8fa3bb;
+  }
+
+  .realtime-rebalance-banner-summary {
+      margin: 0;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+  }
+
+  .realtime-rebalance-warnings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.45rem;
+  }
+
+  .realtime-rebalance-warnings span {
+      padding: 0.16rem 0.48rem;
+      font-size: 0.74rem;
+      color: #fde68a;
+      background: rgb(245 158 11 / 12%);
+      border: 1px solid rgb(245 158 11 / 28%);
+      border-radius: 6px;
+  }
+
+  .realtime-rebalance-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.55rem;
+  }
+
+  .realtime-rebalance-tag {
+      padding: 0.2rem 0.5rem;
+      font-size: 0.75rem;
+      border-radius: 6px;
+  }
+
+  .realtime-rebalance-tag.is-buy {
+      color: #fecaca;
+      background: rgb(239 68 68 / 16%);
+      border: 1px solid rgb(248 113 113 / 34%);
+  }
+
+  .realtime-rebalance-tag.is-sell {
+      color: #a7f3d0;
+      background: rgb(16 185 129 / 16%);
+      border: 1px solid rgb(52 211 153 / 34%);
+  }
+
+  .realtime-rebalance-unlock {
+      margin-top: 0.5rem;
+      padding: 0.28rem 0.65rem;
+      font: inherit;
+      font-size: 0.76rem;
+      color: #fde68a;
+      background: rgb(245 158 11 / 14%);
+      border: 1px solid rgb(245 158 11 / 38%);
+      border-radius: 6px;
+      cursor: pointer;
+  }
+
+  .realtime-vip-lock-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 1.15rem 1.05rem;
+      text-align: left;
+      background:
+          radial-gradient(circle at 92% 8%, rgb(245 196 81 / 12%), transparent 46%),
+          linear-gradient(180deg, rgb(17 28 45 / 88%), rgb(10 18 30 / 94%));
+      border: 1px solid rgb(245 196 81 / 24%);
+      border-radius: 11px;
+      box-sizing: border-box;
+  }
+
+  .realtime-vip-lock-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      margin-bottom: 0.75rem;
+  }
+
+  .realtime-vip-lock-badge {
+      padding: 0.16rem 0.54rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #f6d586;
+      background: rgb(245 196 81 / 14%);
+      border: 1px solid rgb(245 196 81 / 36%);
+      border-radius: 999px;
+  }
+
+  .realtime-vip-lock-schedule {
+      font-size: 0.74rem;
+      color: #8fa3bb;
+  }
+
+  .realtime-vip-lock-card h4 {
+      margin: 0 0 0.4rem;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #f8fafc;
+  }
+
+  .realtime-vip-lock-desc {
+      margin: 0 0 0.9rem;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #94a3b8;
+  }
+
+  .realtime-vip-lock-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.62rem;
+      padding: 0;
+      margin: 0 0 1rem;
+      list-style: none;
+  }
+
+  .realtime-vip-lock-list li {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.16rem;
+      padding: 0.56rem 0.7rem 0.56rem 1.35rem;
+      background: rgb(11 19 32 / 68%);
+      border: 1px solid rgb(148 163 184 / 15%);
+      border-radius: 8px;
+  }
+
+  .realtime-vip-lock-list li::before {
+      position: absolute;
+      top: 0.85rem;
+      left: 0.62rem;
+      width: 6px;
+      height: 6px;
+      background: #f5c451;
+      border-radius: 50%;
+      content: '';
+  }
+
+  .realtime-vip-lock-list strong {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #e2e8f0;
+  }
+
+  .realtime-vip-lock-list span {
+      font-size: 0.73rem;
+      line-height: 1.45;
+      color: #8fa3bb;
+  }
+
+  .realtime-vip-lock-cta {
+      width: 100%;
+      margin-top: auto;
+      padding: 0.62rem 1rem;
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #f6d586;
+      background: linear-gradient(135deg, rgb(245 196 81 / 18%), rgb(217 146 98 / 14%));
+      border: 1px solid rgb(245 196 81 / 42%);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .realtime-vip-lock-cta:hover {
+      color: #0b1220;
+      background: linear-gradient(135deg, #f5c451, #e0a653);
+      border-color: transparent;
+  }
+
+  @media (max-width: 860px) {
+      .realtime-modal-body {
+          grid-template-columns: 1fr;
+          gap: 0.9rem;
+      }
+
+      .realtime-holdings-list {
+          max-height: none;
+      }
+  }
+
+  @media (max-width: 576px) {
+      .realtime-chart-header {
+          flex-wrap: wrap;
+          align-items: flex-start;
+      }
+
+      .realtime-header-actions {
+          width: 100%;
+          justify-content: space-between;
+          gap: 0.5rem;
+      }
+
+      .realtime-chart-metrics div {
+          padding: 0.55rem 0.5rem;
       }
   }
 

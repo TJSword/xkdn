@@ -407,7 +407,8 @@
 
   /* 基本页面布局和头部样式 (无变化) */
   .page-wrapper {
-      padding: 2rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
+      box-sizing: border-box;
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
@@ -418,7 +419,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 1200px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   .page-header {

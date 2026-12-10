@@ -41,7 +41,7 @@ module.exports = {
                 ignorePseudoClasses: ['deep']
             }
         ],
-        'property-no-vendor-prefix': false,
+        'property-no-vendor-prefix': null,
         'comment-no-empty': true, // 禁止空注释
         // 指定样式的排序
         'order/properties-order': [

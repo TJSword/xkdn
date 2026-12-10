@@ -9,8 +9,14 @@ export {}
 
 declare module '@vue/runtime-core' {
   export interface GlobalComponents {
+    AdminDataSourceTab: typeof import('./../src/components/admin/AdminDataSourceTab.vue')['default']
+    AdminDataViewTab: typeof import('./../src/components/admin/AdminDataViewTab.vue')['default']
+    AdminLiveDescriptionsTab: typeof import('./../src/components/admin/AdminLiveDescriptionsTab.vue')['default']
+    AdminRefreshTab: typeof import('./../src/components/admin/AdminRefreshTab.vue')['default']
+    AdminUsersTab: typeof import('./../src/components/admin/AdminUsersTab.vue')['default']
     AllWeatherMenuIcon: typeof import('./../src/components/AllWeatherMenuIcon.vue')['default']
     ChartDateRangePicker: typeof import('./../src/components/ChartDateRangePicker.vue')['default']
+    CookieSourceCard: typeof import('./../src/components/admin/CookieSourceCard.vue')['default']
     ElButton: typeof import('element-plus/es')['ElButton']
     ElConfigProvider: typeof import('element-plus/es')['ElConfigProvider']
     ElDialog: typeof import('element-plus/es')['ElDialog']
@@ -18,9 +24,17 @@ declare module '@vue/runtime-core' {
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     EtfPremiumSpread: typeof import('./../src/components/EtfPremiumSpread.vue')['default']
     FeaturePageIcon: typeof import('./../src/components/FeaturePageIcon.vue')['default']
+    GuestAccessBanner: typeof import('./../src/components/GuestAccessBanner.vue')['default']
+    HomeContactModal: typeof import('./../src/components/home/HomeContactModal.vue')['default']
+    HomeLogoutModal: typeof import('./../src/components/home/HomeLogoutModal.vue')['default']
+    HomeNotificationModal: typeof import('./../src/components/home/HomeNotificationModal.vue')['default']
+    HomePasswordModal: typeof import('./../src/components/home/HomePasswordModal.vue')['default']
+    HomeRechargeModal: typeof import('./../src/components/home/HomeRechargeModal.vue')['default']
     HomeTerminalIcon: typeof import('./../src/components/HomeTerminalIcon.vue')['default']
+    HomeWelcomeModal: typeof import('./../src/components/home/HomeWelcomeModal.vue')['default']
     Main: typeof import('./../src/components/loading/main.vue')['default']
     Message: typeof import('./../src/components/Message.vue')['default']
+    MonthlyRecapPosterModal: typeof import('./../src/components/MonthlyRecapPosterModal.vue')['default']
     MonthlyReturnCalendarModal: typeof import('./../src/components/MonthlyReturnCalendarModal.vue')['default']
     RecentPayments: typeof import('./../src/components/RecentPayments.vue')['default']
     RightsIntradayComparison: typeof import('./../src/components/RightsIntradayComparison.vue')['default']
@@ -28,6 +42,7 @@ declare module '@vue/runtime-core' {
     RouterView: typeof import('vue-router')['RouterView']
     StrategyLoading: typeof import('./../src/components/StrategyLoading.vue')['default']
     StrategyMenuIcon: typeof import('./../src/components/StrategyMenuIcon.vue')['default']
+    StrategyPremiumLock: typeof import('./../src/components/StrategyPremiumLock.vue')['default']
     StrategyUpdateBadge: typeof import('./../src/components/StrategyUpdateBadge.vue')['default']
   }
   export interface ComponentCustomProperties {

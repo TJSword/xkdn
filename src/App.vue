@@ -1,6 +1,7 @@
 
 <template>
   <el-config-provider :locale="locale">
+    <GuestAccessBanner />
     <router-view v-slot="{ Component }">
       <component :is="Component" v-if="Component" />
     </router-view>
@@ -14,6 +15,7 @@
   import { THEME_KEY } from 'vue-echarts'
   import { ensureXkdnCoreEChartsTheme, XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/darkTheme'
   import { useMessage } from './composables/useMessage'
+  import GuestAccessBanner from '@/components/GuestAccessBanner.vue'
   import MessageComponent from '@/components/Message.vue'
 
   ensureXkdnCoreEChartsTheme()

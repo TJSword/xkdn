@@ -2930,10 +2930,11 @@
 
   .page-wrapper {
       overflow-x: hidden;
-      padding: 3rem 1rem;
+      padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
       color: #fff;
+      box-sizing: border-box;
       background: radial-gradient(circle at 20% 50%, #1e1b4b, transparent 40%),
           radial-gradient(circle at 80% 20%, #312e81, transparent 40%), #121212;
       background-color: #121212;
@@ -2941,7 +2942,9 @@
 
   .main-container {
       margin: 0 auto;
-      max-width: 1100px;
+      width: 100%;
+      max-width: var(--xk-page-max-width, 1200px);
+      box-sizing: border-box;
   }
 
   /* 头部 */
@@ -4157,7 +4160,6 @@
   @media (max-width: 768px) {
       .page-wrapper {
           overflow-x: hidden;
-          padding: 1.5rem 0.8rem;
       }
 
       .main-title {

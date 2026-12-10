@@ -114,8 +114,7 @@ export const constantRoutes = [
     path: '/tools',
     component: () => import('@/views/tools.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: '投资小工具',
       description: '提供组合再平衡、复利计算、资产消耗和定投模拟等投资工具，辅助资产配置和长期规划。'
     }
@@ -125,21 +124,17 @@ export const constantRoutes = [
     path: '/bond-market',
     component: () => import('@/views/bond-market.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: '转债全景',
       description: '用价格分层、市场广度、估值位置和成交热度观察可转债市场状态。'
     }
   },
 
-
-
   {
     path: '/etf-premium',
     component: () => import('@/views/etf-premium.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: '纳指溢价监控',
       description: '查看纳斯达克100 ETF 场内价格、单位净值、IOPV 与折溢价。'
     }
@@ -148,8 +143,7 @@ export const constantRoutes = [
     path: '/lof',
     component: () => import('@/views/lof.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: 'LOF 溢价监控',
       description: '实时监控 LOF 基金场内价格、估算净值、折溢价率、成交额和申购状态，发现潜在套利与风险信号。'
     }
@@ -179,8 +173,7 @@ export const constantRoutes = [
     path: '/about',
     component: () => import('@/views/about.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: '关于本站',
       description: '了解何以有数的建站初衷、投资工具、策略服务、会员权益、开发者信息和联系方式。'
     }
@@ -199,8 +192,7 @@ export const constantRoutes = [
     path: '/live-account',
     component: () => import('@/views/live-account.vue'),
     meta: {
-      requiresAuth: true,
-      capability: 'app:read',
+      requiresAuth: false,
       title: '老何实盘',
       description: '查看老何实盘的账户概览、收益走势和持仓配置。'
     }
@@ -267,6 +259,12 @@ router.beforeEach(async (to, from, next) => {
 
   if (!requiresAuth) {
     if (to.path === '/login' && isLoggedIn) return next({ path: '/' });
+    if (isLoggedIn && !userStore.hasSyncedInCurrentApp) {
+      void userStore.refreshUserInfo().catch(error => {
+        if (error instanceof AuthExpiredError) return;
+        console.warn('公开页后台同步用户资料失败:', error);
+      });
+    }
     return next();
   }
 
