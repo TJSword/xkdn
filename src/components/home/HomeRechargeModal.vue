@@ -4,7 +4,7 @@
       <div class="modal-content account-modal-content recharge-modal-content" @click.stop>
         <div class="modal-header account-modal-header">
           <h3>会员充值</h3>
-          <button class="modal-close-button" @click="handleClose">×</button>
+          <ModalCloseButton aria-label="关闭会员充值弹窗" @click="handleClose" />
         </div>
         <div class="modal-body">
           <div class="plans-grid">

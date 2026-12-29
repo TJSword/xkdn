@@ -1,8 +1,5 @@
 <template>
-    <div
-        ref="ledgerCaptureTarget"
-        class="page-wrapper"
-        :class="{ 'ledger-capturing': capturingLedgerImage }">
+    <div class="page-wrapper">
         <main class="main-container">
             <div class="page-header">
                 <router-link to="/home" class="back-button">← 返回主页</router-link>
@@ -32,7 +29,6 @@
                         <div
                             ref="ledgerMoreMenuRef"
                             class="ledger-more-menu"
-                            data-capture-hidden="true"
                             @click.stop>
                             <button
                                 class="ledger-more-button"
@@ -45,10 +41,6 @@
                                 <span></span>
                             </button>
                             <div v-if="showLedgerMoreMenu" class="ledger-more-dropdown">
-                                <button type="button" @click="runLedgerMoreAction(captureLedgerPage)">
-                                    <span class="more-action-icon capture"></span>
-                                    下载长图
-                                </button>
                                 <button
                                     v-if="hasLedgerData"
                                     type="button"
@@ -102,20 +94,7 @@
                         </strong>
                         <div v-if="hasLedgerData" class="profit-recovery-line metric-label-with-help">
                             <span>盈利前高 {{ formatCompactMoney(profitRecovery.peakProfit) }}</span>
-                            <button
-                                class="metric-help"
-                                type="button"
-                                aria-label="查看累计盈利前高详情"
-                                aria-describedby="profit-recovery-tooltip"
-                                @click="showProfitRecoveryHelp = !showProfitRecoveryHelp"
-                                @blur="showProfitRecoveryHelp = false">
-                                i
-                            </button>
-                            <span
-                                id="profit-recovery-tooltip"
-                                class="metric-help-tooltip"
-                                :class="{ 'is-visible': showProfitRecoveryHelp }"
-                                role="tooltip">
+                            <HelpTooltip icon="info" aria-label="查看累计盈利前高详情" :max-width="240">
                                 累计盈利前高 {{ displayMoney(profitRecovery.peakProfit) }}<br />
                                 <template v-if="profitRecovery.gap > 0">
                                     距前高还差 {{ displayMoney(profitRecovery.gap) }}
@@ -124,7 +103,7 @@
                                     </template>
                                 </template>
                                 <template v-else>累计盈利已到前高</template>
-                            </span>
+                            </HelpTooltip>
                         </div>
                     </article>
                     <article>
@@ -137,15 +116,11 @@
                     <article>
                         <span class="metric-label-with-help">
                             资金加权收益率
-                            <span
-                                class="metric-help"
-                                tabindex="0"
-                                aria-label="查看资金加权收益率说明">
-                                ?
-                                <span class="metric-help-tooltip" role="tooltip">
-                                    资金加权收益率（XIRR）根据每笔转入、转出的金额和发生时间计算年化收益，更贴近实际投入资金获得的回报。
-                                </span>
-                            </span>
+                            <HelpTooltip
+                                icon="help"
+                                aria-label="查看资金加权收益率说明"
+                                :max-width="270"
+                                text="资金加权收益率（XIRR）根据每笔转入、转出的金额和发生时间计算年化收益，更贴近实际投入资金获得的回报。" />
                         </span>
                         <strong
                             :class="
@@ -277,18 +252,26 @@
             <nav
                 ref="ledgerSectionNavRef"
                 class="ledger-section-nav"
-                data-capture-hidden="true"
                 aria-label="账本分区导航">
-                <div class="ledger-section-tabs" role="tablist" aria-label="账本视图分组">
+                <div
+                    ref="sectionTabsRef"
+                    :class="['xk-tabs', 'ledger-section-tabs', { 'has-sliding-pill': sectionIndicatorState.ready }]"
+                    role="tablist"
+                    aria-label="账本视图分组">
+                    <span
+                        v-if="sectionIndicatorState.ready"
+                        :class="['xk-tabs-indicator', { 'is-animated': sectionIndicatorState.animate }]"
+                        aria-hidden="true"
+                        :style="sectionIndicatorStyle" />
                     <button
                         v-for="tab in ledgerSectionTabs"
                         :key="tab.value"
                         type="button"
                         role="tab"
-                        class="ledger-section-tab"
+                        class="xk-tab ledger-section-tab"
                         :class="{
-                            active: activeSectionTab === tab.value,
-                            'is-all-tab': tab.value === 'all'
+                            'is-active': activeSectionTab === tab.value,
+                            'xk-tab-push-end': tab.value === 'all'
                         }"
                         :aria-selected="activeSectionTab === tab.value"
                         @click="selectSectionTab(tab.value)">
@@ -320,7 +303,6 @@
                         <button
                             v-if="hasLedgerData"
                             class="share-download-button"
-                            data-capture-hidden="true"
                             type="button"
                             @click="isRecapPosterVisible = true">
                             复盘海报
@@ -385,14 +367,13 @@
                     <article v-for="item in accountSignals" :key="item.label" class="signal-card">
                         <span class="signal-label">
                             {{ item.label }}
-                            <span
+                            <HelpTooltip
                                 v-if="item.help"
-                                class="signal-help"
-                                tabindex="0"
-                                :aria-label="`${item.label}算法说明`">
-                                ?
-                                <span class="signal-help-tooltip">{{ item.help }}</span>
-                            </span>
+                                icon="help"
+                                size="sm"
+                                :aria-label="`${item.label}算法说明`"
+                                :max-width="280"
+                                :text="item.help" />
                         </span>
                         <strong :class="item.tone">{{ displayText(item.value) }}</strong>
                         <div class="signal-track">
@@ -828,22 +809,12 @@
                         <article class="attribution-metric-card">
                             <div class="attribution-metric-label">
                                 <span>区间组合收益</span>
-                                <button
-                                    class="attribution-help"
-                                    type="button"
+                                <HelpTooltip
+                                    icon="info"
+                                    size="sm"
                                     aria-label="查看区间组合收益说明"
-                                    :aria-expanded="showAttributionReturnHelp"
-                                    @click="showAttributionReturnHelp = !showAttributionReturnHelp">
-                                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="6.1" fill="none" stroke="currentColor" stroke-width="1.5" />
-                                        <path d="M8 7.1v4.1M8 4.7h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
-                                    </svg>
-                                    <span
-                                        role="tooltip"
-                                        :class="{ visible: showAttributionReturnHelp }">
-                                        按区间末权重和各策略区间收益估算的组合收益率贡献，不计资金流带来的表面变化。
-                                    </span>
-                                </button>
+                                    :max-width="270"
+                                    text="按区间末权重和各策略区间收益估算的组合收益率贡献，不计资金流带来的表面变化。" />
                             </div>
                             <strong :class="returnClass(attributionAccountReturn)">
                                 {{ formatPercent(attributionAccountReturn) }}
@@ -852,22 +823,12 @@
                         <article class="attribution-metric-card">
                             <div class="attribution-metric-label">
                                 <span>整体账户区间盈亏</span>
-                                <button
-                                    class="attribution-help"
-                                    type="button"
+                                <HelpTooltip
+                                    icon="info"
+                                    size="sm"
                                     aria-label="查看整体账户区间盈亏说明"
-                                    :aria-expanded="showAttributionProfitHelp"
-                                    @click="showAttributionProfitHelp = !showAttributionProfitHelp">
-                                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="6.1" fill="none" stroke="currentColor" stroke-width="1.5" />
-                                        <path d="M8 7.1v4.1M8 4.7h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
-                                    </svg>
-                                    <span
-                                        role="tooltip"
-                                        :class="{ visible: showAttributionProfitHelp }">
-                                        各策略期末资产减期初资产再扣除区间资金流后汇总得到的真实盈亏金额。
-                                    </span>
-                                </button>
+                                    :max-width="270"
+                                    text="各策略期末资产减期初资产再扣除区间资金流后汇总得到的真实盈亏金额。" />
                             </div>
                             <strong :class="returnClass(attributionAccountProfit)">
                                 {{ displayMoneyChange(attributionAccountProfit) }}
@@ -944,15 +905,13 @@
                         </div>
                         <div class="recovery-estimate">
                             <span class="status-pill warning-pill">{{ recoveryEstimateLabel }}</span>
-                            <span
-                                class="recovery-help"
-                                tabindex="0"
-                                aria-label="查看修复天数算法">
-                                ?
-                                <span class="recovery-help-tooltip" role="tooltip">
-                                    {{ recoveryEstimateHint }}
-                                </span>
-                            </span>
+                            <HelpTooltip
+                                icon="help"
+                                size="md"
+                                accent="#f4c95d"
+                                aria-label="查看修复天数算法"
+                                :max-width="310"
+                                :text="recoveryEstimateHint" />
                         </div>
                     </div>
                     <div class="recovery-trend-strip">
@@ -1240,14 +1199,7 @@
                             <span>盘后录入</span>
                             <h3>录入今日策略金额</h3>
                         </div>
-                        <button
-                            type="button"
-                            class="icon-button"
-                            aria-label="关闭"
-                            title="关闭"
-                            @click="showDailyEntryModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showDailyEntryModal = false" />
                     </div>
                     <div class="daily-modal-toolbar">
                         <div class="entry-date">
@@ -1400,14 +1352,7 @@
                             <span>{{ editingRecordId ? '记录维护' : '历史补录' }}</span>
                             <h3>{{ editingRecordId ? '编辑账本记录' : '新增一条账本记录' }}</h3>
                         </div>
-                        <button
-                            type="button"
-                            class="icon-button"
-                            aria-label="关闭"
-                            title="关闭"
-                            @click="showEntryModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showEntryModal = false" />
                     </div>
                     <div class="form-grid">
                         <label
@@ -1503,7 +1448,7 @@
                             <span>删除记录</span>
                             <h3>确认删除这条账本记录？</h3>
                         </div>
-                        <button class="icon-button" type="button" aria-label="关闭" @click="showDeleteModal = false">×</button>
+                        <ModalCloseButton aria-label="关闭" @click="showDeleteModal = false" />
                     </div>
                     <p class="confirm-copy">
                         {{ pendingDeleteRecord?.date }} · {{ pendingDeleteRecord?.strategy }} ·
@@ -1528,13 +1473,7 @@
                             <span>策略管理</span>
                             <h3>修改策略名称</h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showStrategyModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showStrategyModal = false" />
                     </div>
                     <div class="strategy-name-list">
                         <p class="strategy-empty-copy">改名会保留旧名、生效日期和操作时间；首次留痕前的旧名无法自动恢复。生效当天采用最后一次改名后的名称。</p>
@@ -1653,13 +1592,7 @@
                                 }}
                             </h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showArchiveStrategyModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showArchiveStrategyModal = false" />
                     </div>
                     <p class="confirm-copy">
                         {{
@@ -1698,13 +1631,7 @@
                             <span>删除策略</span>
                             <h3>确认删除“{{ pendingDeleteStrategy?.name }}”？</h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showDeleteStrategyModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showDeleteStrategyModal = false" />
                     </div>
                     <p class="confirm-copy">
                         该策略及其 {{ pendingStrategyRecordCount }} 条账本记录都会被永久删除。此操作不可撤销。
@@ -1741,13 +1668,7 @@
                             <span>数据审计 · 待核对 {{ anomalyRecordDetails.length }} 条</span>
                             <h3 id="anomaly-detail-title">金额异常详情</h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showAnomalyDetailModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showAnomalyDetailModal = false" />
                     </div>
                     <p class="modal-muted-copy">逐条核对前后记录。忽略只保存在当前浏览器，不会修改账本；金额或现金流修改后会重新判定。</p>
                     <div class="anomaly-view-tabs">
@@ -1832,13 +1753,7 @@
                             <span>数据审计</span>
                             <h3>缺失交易日详情</h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showMissingDetailModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showMissingDetailModal = false" />
                     </div>
                     <p class="modal-muted-copy">
                         以下日期没有覆盖全部策略。忽略后只会隐藏提醒，不会修改账本记录。
@@ -1885,13 +1800,7 @@
                             <span>数据审计</span>
                             <h3>非交易日记录详情</h3>
                         </div>
-                        <button
-                            class="icon-button"
-                            type="button"
-                            aria-label="关闭"
-                            @click="showNonTradingDetailModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showNonTradingDetailModal = false" />
                     </div>
                     <p class="modal-muted-copy">
                         以下记录落在上交所非交易日。这里只做提醒，不会自动删除或修改账本记录。
@@ -1944,14 +1853,7 @@
                             <span>历史数据迁移</span>
                             <h3>导入 Excel 账本</h3>
                         </div>
-                        <button
-                            type="button"
-                            class="icon-button"
-                            aria-label="关闭"
-                            title="关闭"
-                            @click="showImportModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showImportModal = false" />
                     </div>
                     <label
                         class="upload-zone"
@@ -2055,14 +1957,7 @@
                             <span>日期区间</span>
                             <h3>{{ rangeModalTitle }}</h3>
                         </div>
-                        <button
-                            type="button"
-                            class="icon-button"
-                            aria-label="关闭"
-                            title="关闭"
-                            @click="showRangeModal = false">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="showRangeModal = false" />
                     </div>
                     <div class="range-option-grid">
                         <button
@@ -2111,7 +2006,7 @@
                             <span>策略配置</span>
                             <h3 id="allocation-target-title">设置目标比例</h3>
                         </div>
-                        <button class="icon-button" type="button" aria-label="关闭目标设置" :disabled="allocationTargetSaving" @click="closeAllocationTargetModal">×</button>
+                        <ModalCloseButton aria-label="关闭目标设置" :disabled="allocationTargetSaving" @click="closeAllocationTargetModal" />
                     </div>
                     <p class="allocation-note">保存到账本后，将按最新资产金额自动计算偏离。各策略目标合计须为 100%。</p>
                     <div class="target-editor allocation-target-editor">
@@ -2144,14 +2039,7 @@
                             <span>年度目标</span>
                             <h3>设置 {{ annualTargetYearLabel }} 年收益目标</h3>
                         </div>
-                        <button
-                            type="button"
-                            class="icon-button"
-                            aria-label="关闭"
-                            title="关闭"
-                            @click="closeAnnualTargetModal">
-                            ×
-                        </button>
+                        <ModalCloseButton aria-label="关闭" @click="closeAnnualTargetModal" />
                     </div>
                     <label class="annual-target-field">
                         <span>目标收益金额</span>
@@ -2214,6 +2102,17 @@ import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GraphicComponent, GridComponent, LegendComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import FeaturePageIcon from '@/components/FeaturePageIcon.vue'
+import { useSlidingTabIndicator } from '@/composables/useSlidingTabIndicator'
+import {
+    createEvilBarGradient,
+    createEvilBenchmarkSeriesVisual,
+    createEvilGradientArea,
+    createEvilLineSeriesVisual,
+    createEvilStrategyLineVisual,
+    EVIL_CHART_BASE_OPTIONS,
+    formatEvilTooltipCard,
+    hexToRgba
+} from '@/plugins/echarts/evilChartPreset'
 import StrategyLoading from '@/components/StrategyLoading.vue'
 import MonthlyRecapPosterModal from '@/components/MonthlyRecapPosterModal.vue'
 import type { RecapPosterPayload } from '@/components/MonthlyRecapPosterModal.vue'
@@ -2340,6 +2239,12 @@ function loadIgnoredAnomalyKeys() {
 const periods = ['近30日', '近90日', '本月', '今年', '全部']
 const activeSectionTab = ref<LedgerSectionTab>('overview')
 const ledgerSectionNavRef = ref<HTMLElement | null>(null)
+const sectionTabsRef = ref<HTMLElement | null>(null)
+const { indicatorState: sectionIndicatorState, indicatorStyle: sectionIndicatorStyle } = useSlidingTabIndicator(
+    sectionTabsRef,
+    () => [activeSectionTab.value, hasAuditAttention.value, recentRecords.value.length],
+    { defaultAccent: '#38bdf8' }
+)
 const ledgerSectionTabs: Array<{ value: LedgerSectionTab; label: string }> = [
     { value: 'overview', label: '总览与调仓' },
     { value: 'performance', label: '曲线与热力' },
@@ -2348,7 +2253,7 @@ const ledgerSectionTabs: Array<{ value: LedgerSectionTab; label: string }> = [
     { value: 'all', label: '全部平铺' }
 ]
 const isSectionGroupVisible = (group: Exclude<LedgerSectionTab, 'all'>) =>
-    capturingLedgerImage.value || activeSectionTab.value === 'all' || activeSectionTab.value === group
+    activeSectionTab.value === 'all' || activeSectionTab.value === group
 const selectSectionTab = (tab: LedgerSectionTab) => {
     activeSectionTab.value = tab
     nextTick(() => {
@@ -2444,9 +2349,7 @@ const importStep = computed(() => {
 const ledgerLoading = ref(true)
 const ledgerError = ref('')
 const ledgerLoaded = ref(false)
-const ledgerCaptureTarget = ref<HTMLElement | null>(null)
 const ledgerMoreMenuRef = ref<HTMLElement | null>(null)
-const capturingLedgerImage = ref(false)
 const showLedgerMoreMenu = ref(false)
 const dailyNewStrategy = reactive({
     name: '',
@@ -2465,32 +2368,43 @@ const emptyDemoOption = {
     grid: { top: 14, right: 12, bottom: 24, left: 38 },
     tooltip: {
         trigger: 'axis',
-        backgroundColor: '#101820',
-        borderColor: '#30404f',
-        textStyle: { color: '#e8eef5' }
+        ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+        axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+        formatter: (params: any) => {
+            const items = Array.isArray(params) ? params : [params]
+            if (!items.length) return ''
+            return formatEvilTooltipCard(String(items[0].axisValueLabel || items[0].name || ''), [
+                {
+                    label: String(items[0].seriesName || '示例组合净值'),
+                    value: Number(items[0].value).toFixed(3),
+                    color: '#4ecdc4'
+                }
+            ])
+        }
     },
     xAxis: {
         type: 'category',
         boundaryGap: false,
         data: ['1月', '2月', '3月', '4月', '5月', '6月'],
-        axisLine: { lineStyle: { color: '#30404f' } },
-        axisLabel: { color: '#718294' }
+        axisTick: { show: false },
+        axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+        axisLabel: { color: '#8fa3b8', fontSize: 11 }
     },
     yAxis: {
         type: 'value',
         min: 0.98,
-        axisLabel: { color: '#718294' },
-        splitLine: { lineStyle: { color: '#23303c', type: 'dashed' } }
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: '#8fa3b8', fontSize: 11 },
+        splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
     },
     series: [
         {
             name: '示例组合净值',
             type: 'line',
-            smooth: 0.32,
-            symbol: 'none',
+            smooth: 0.28,
             data: [1, 1.025, 1.018, 1.064, 1.052, 1.086],
-            lineStyle: { width: 3, color: '#4ecdc4' },
-            areaStyle: { color: 'rgba(78,205,196,.10)' }
+            ...createEvilStrategyLineVisual('#4ecdc4')
         }
     ]
 }
@@ -2706,9 +2620,6 @@ const cashFlowRange = reactive({
     end: ''
 })
 const attributionPeriod = ref('本月')
-const showAttributionReturnHelp = ref(false)
-const showAttributionProfitHelp = ref(false)
-const showProfitRecoveryHelp = ref(false)
 const attributionRange = reactive({
     start: '',
     end: ''
@@ -4041,30 +3952,45 @@ const attributionWaterfallOption = computed(() => {
         grid: { left: 8, right: 8, top: 22, bottom: 8, containLabel: true },
         tooltip: {
             trigger: 'axis',
-            axisPointer: { type: 'shadow' },
+            ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+            axisPointer: {
+                type: 'shadow',
+                shadowStyle: { color: 'rgba(56, 189, 248, 0.06)' }
+            },
             formatter: (params: Array<{ dataIndex: number }>) => {
                 const index = params[0]?.dataIndex
                 if (index === undefined) return ''
-                if (index === rows.length) return `整体账户<br/>${displayMoneyChange(attributionAccountProfit.value)}`
-                const item = rows[index]
-                return `${item.name}<br/>${displayMoneyChange(item.amount)}`
+                const isTotal = index === rows.length
+                const label = isTotal ? '整体账户' : rows[index].name
+                const amount = isTotal ? attributionAccountProfit.value : rows[index].amount
+                const tone = amount >= 0 ? '#f87171' : '#34d399'
+                return formatEvilTooltipCard('收益归因', [
+                    {
+                        label,
+                        value: displayMoneyChange(amount),
+                        color: tone,
+                        valueColor: tone
+                    }
+                ])
             }
         },
         xAxis: {
             type: 'category',
             data: [...rows.map(item => item.name), '整体账户'],
-            axisLabel: { color: '#8a9aaa', fontSize: 11, interval: 0 },
-            axisLine: { lineStyle: { color: '#31404d' } },
+            axisLabel: { color: '#8fa3b8', fontSize: 11, interval: 0 },
+            axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
             axisTick: { show: false }
         },
         yAxis: {
             type: 'value',
+            axisLine: { show: false },
+            axisTick: { show: false },
             axisLabel: {
-                color: '#718294',
+                color: '#8fa3b8',
                 fontSize: 10,
                 formatter: (value: number) => displayMoney(value + offset)
             },
-            splitLine: { lineStyle: { color: 'rgba(255,255,255,0.07)' } }
+            splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
         },
         series: [
             {
@@ -4081,11 +4007,15 @@ const attributionWaterfallOption = computed(() => {
                 data: [
                     ...values.map((value, index) => ({
                         value,
-                        itemStyle: { color: rows[index].amount >= 0 ? '#ef6f6c' : '#4ecdc4' }
+                        itemStyle: rows[index].amount >= 0
+                            ? createEvilBarGradient('#f87171', '#ef4444', [5, 5, 5, 5])
+                            : createEvilBarGradient('#4ecdc4', '#14b8a6', [5, 5, 5, 5])
                     })),
                     {
                         value: totalValue,
-                        itemStyle: { color: attributionAccountProfit.value >= 0 ? '#ef6f6c' : '#4ecdc4' }
+                        itemStyle: attributionAccountProfit.value >= 0
+                            ? createEvilBarGradient('#f87171', '#ef4444', [5, 5, 5, 5])
+                            : createEvilBarGradient('#4ecdc4', '#14b8a6', [5, 5, 5, 5])
                     }
                 ]
             }
@@ -4580,21 +4510,37 @@ onBeforeUnmount(() => {
 })
 
 const baseTooltip = {
-    backgroundColor: '#101820',
-    borderColor: '#30404f',
-    textStyle: { color: '#e8eef5' },
-    extraCssText: 'box-shadow:none;border-radius:6px;'
+    ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+    axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer
 }
 
 const allocationOption = computed(() => ({
-    tooltip: { ...baseTooltip, trigger: 'item', formatter: '{b}<br/>{d}%' },
+    animationDuration: 520,
+    animationEasing: 'cubicOut' as const,
+    tooltip: {
+        ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+        trigger: 'item',
+        formatter: (params: any) =>
+            formatEvilTooltipCard('资产配置', [
+                {
+                    label: String(params.name || ''),
+                    value: `${Number(params.percent || 0).toFixed(2)}%`,
+                    color: typeof params.color === 'string' ? params.color : '#38bdf8'
+                }
+            ])
+    },
     series: [
         {
             type: 'pie',
             radius: ['46%', '64%'],
             center: ['50%', '50%'],
             avoidLabelOverlap: true,
-            itemStyle: { borderColor: '#111820', borderWidth: 4 },
+            itemStyle: { borderColor: '#0b1320', borderWidth: 3, borderRadius: 6 },
+            emphasis: {
+                scale: true,
+                scaleSize: 5,
+                itemStyle: { shadowBlur: 16, shadowColor: 'rgba(0, 0, 0, 0.45)' }
+            },
             label: {
                 show: true,
                 position: 'outside',
@@ -4690,9 +4636,6 @@ const performanceSeriesColorMap = computed(() => {
     return colorMap
 })
 
-const renderTooltipMarker = (color: string) =>
-    `<span style="display:inline-block;margin-right:6px;width:8px;height:8px;border-radius:50%;background-color:${color};vertical-align:1px;"></span>`
-
 const performanceOption = computed(() => {
     const isNavMode = performanceChartMode.value === 'nav'
     const moneySeriesName = performanceChartMode.value === 'assets' ? '总金额' : '累计盈亏'
@@ -4703,7 +4646,10 @@ const performanceOption = computed(() => {
 
     if (!isNavMode) {
         return {
-            animationDuration: 500,
+            animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+            animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+            animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+            animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
             tooltip: {
                 ...baseTooltip,
                 trigger: 'axis',
@@ -4722,56 +4668,62 @@ const performanceOption = computed(() => {
                             const color =
                                 performanceSeriesColorMap.value[item.seriesName] ||
                                 (typeof item.color === 'string' ? item.color : '#9aabba')
-                            return `${renderTooltipMarker(color)}${item.seriesName}&nbsp;&nbsp;<strong>${displayMoney(Number(item.value))}</strong>`
+                            return {
+                                label: item.seriesName,
+                                value: displayMoney(Number(item.value)),
+                                color
+                            }
                         })
-                    return [title, ...rows].join('<br/>')
+                    return formatEvilTooltipCard(title, rows)
                 }
             },
             legend: {
+                ...EVIL_CHART_BASE_OPTIONS.legend,
                 top: 0,
-                left: 'center',
-                textStyle: { color: '#9aabba' },
-                itemWidth: 16,
-                itemHeight: 3
+                left: 'center'
             },
             grid: { left: 58, right: 20, top: 42, bottom: 34 },
             xAxis: {
                 type: 'category',
                 data: filteredActualPerformanceData.value.map(item => displayText(item.label)),
                 boundaryGap: false,
-                axisLine: { lineStyle: { color: '#30404f' } },
-                axisLabel: { color: '#718294' },
+                axisTick: { show: false },
+                axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+                axisLabel: { color: '#8fa3b8', fontSize: 11 },
                 splitLine: { show: false }
             },
             yAxis: {
                 type: 'value',
+                axisLine: { show: false },
+                axisTick: { show: false },
                 axisLabel: {
-                    color: '#718294',
+                    color: '#8fa3b8',
+                    fontSize: 11,
                     formatter: (value: number) => formatCompactMoney(value)
                 },
-                splitLine: { lineStyle: { color: '#23303c', type: 'dashed' } }
+                splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
             },
             series: [
                 {
                     name: moneySeriesName,
                     type: 'line',
-                    smooth: 0.28,
-                    symbol: 'none',
+                    smooth: 0.24,
                     data: filteredActualPerformanceData.value.map(item =>
                         performanceChartMode.value === 'assets'
                             ? item.amount
                             : item.cumulativeProfit
                     ),
-                    itemStyle: { color: moneySeriesColor },
-                    lineStyle: { width: 3, color: moneySeriesColor },
-                    areaStyle: { color: 'rgba(244,201,93,.10)' }
+                    ...createEvilStrategyLineVisual(moneySeriesColor)
                 }
             ]
         }
     }
 
     return {
-        animationDuration: 500,
+        animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+        animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+        animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+        animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
         tooltip: {
             ...baseTooltip,
             trigger: 'axis',
@@ -4789,22 +4741,24 @@ const performanceOption = computed(() => {
                     .filter(item => typeof item.value === 'number' && Number.isFinite(item.value))
                     .map(item => {
                         const value = Number(item.value)
-                        const formatted =
-                            item.seriesName === '回撤' ? `${value.toFixed(2)}%` : value.toFixed(4)
+                        const isDrawdown = item.seriesName === '回撤'
                         const color =
                             performanceSeriesColorMap.value[item.seriesName] ||
                             (typeof item.color === 'string' ? item.color : '#9aabba')
-                        return `${renderTooltipMarker(color)}${item.seriesName}&nbsp;&nbsp;<strong>${formatted}</strong>`
+                        return {
+                            label: item.seriesName,
+                            value: isDrawdown ? `${value.toFixed(2)}%` : value.toFixed(4),
+                            color,
+                            valueColor: isDrawdown && value < 0 ? '#34d399' : '#f1f5f9'
+                        }
                     })
-                return [title, ...rows].join('<br/>')
+                return formatEvilTooltipCard(title, rows)
             }
         },
         legend: {
+            ...EVIL_CHART_BASE_OPTIONS.legend,
             top: 0,
-            left: 'center',
-            textStyle: { color: '#9aabba' },
-            itemWidth: 16,
-            itemHeight: 3
+            left: 'center'
         },
         grid: [
             { left: 42, right: 16, top: 38, height: '53%' },
@@ -4815,8 +4769,9 @@ const performanceOption = computed(() => {
                 type: 'category',
                 data: filteredPerformanceData.value.map(item => displayText(item.label)),
                 boundaryGap: false,
-                axisLine: { lineStyle: { color: '#30404f' } },
-                axisLabel: { color: '#718294' },
+                axisTick: { show: false },
+                axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+                axisLabel: { color: '#8fa3b8', fontSize: 11 },
                 splitLine: { show: false }
             },
             {
@@ -4824,43 +4779,46 @@ const performanceOption = computed(() => {
                 gridIndex: 1,
                 data: filteredPerformanceData.value.map(item => displayText(item.label)),
                 boundaryGap: false,
-                axisLine: { lineStyle: { color: '#30404f' } },
-                axisLabel: { color: '#718294' }
+                axisTick: { show: false },
+                axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+                axisLabel: { color: '#8fa3b8', fontSize: 11 }
             }
         ],
         yAxis: [
             {
                 type: 'value',
                 min: (value: { min: number }) => Math.min(0.98, value.min),
+                axisLine: { show: false },
+                axisTick: { show: false },
                 axisLabel: {
-                    color: '#718294',
+                    color: '#8fa3b8',
+                    fontSize: 11,
                     formatter: (value: number) => value.toFixed(2)
                 },
-                splitLine: { lineStyle: { color: '#23303c', type: 'dashed' } }
+                splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
             },
             {
                 type: 'value',
                 gridIndex: 1,
                 max: 0,
                 min: (value: { min: number }) => Math.min(-1, value.min),
-                axisLabel: { color: '#718294', formatter: '{value}%' },
-                splitLine: { lineStyle: { color: '#23303c', type: 'dashed' } }
+                axisLine: { show: false },
+                axisTick: { show: false },
+                axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: '{value}%' },
+                splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
             }
         ],
         series: [
             {
                 name: '整体账户净值',
                 type: 'line',
-                smooth: 0.3,
-                symbol: 'none',
+                smooth: 0.24,
                 data: filteredPerformanceData.value.map(item => item.nav),
-                itemStyle: { color: performanceFixedSeriesColors.portfolio },
-                lineStyle: { width: 3, color: performanceFixedSeriesColors.portfolio },
-                areaStyle: { color: 'rgba(244,247,251,.08)' },
+                ...createEvilStrategyLineVisual(performanceFixedSeriesColors.portfolio),
                 markPoint: {
-                    symbolSize: 42,
-                    label: { color: '#101820', fontWeight: 700, formatter: '高' },
-                    itemStyle: { color: '#f4c95d' },
+                    symbolSize: 40,
+                    label: { color: '#0b1320', fontWeight: 700, formatter: '高' },
+                    itemStyle: { color: '#f4c95d', shadowColor: 'rgba(244, 201, 93, 0.45)', shadowBlur: 12 },
                     data: [{ type: 'max' }]
                 }
             },
@@ -4869,21 +4827,20 @@ const performanceOption = computed(() => {
                 name: '沪深300',
                 type: 'line',
                 smooth: 0.2,
-                symbol: 'none',
                 data: filteredPerformanceData.value.map(item => item.benchmark || null),
-                itemStyle: { color: performanceFixedSeriesColors.benchmark },
-                lineStyle: { width: 2, color: performanceFixedSeriesColors.benchmark, type: 'dashed' }
+                ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.68)')
             },
             {
                 name: '回撤',
                 type: 'line',
                 xAxisIndex: 1,
                 yAxisIndex: 1,
-                symbol: 'none',
                 data: filteredPerformanceData.value.map(item => item.drawdown),
-                itemStyle: { color: performanceFixedSeriesColors.drawdown },
-                lineStyle: { width: 2, color: performanceFixedSeriesColors.drawdown },
-                areaStyle: { color: 'rgba(53,194,232,.18)' }
+                ...createEvilLineSeriesVisual({
+                    color: performanceFixedSeriesColors.drawdown,
+                    glowColor: hexToRgba(performanceFixedSeriesColors.drawdown, 0.34)
+                }),
+                areaStyle: createEvilGradientArea(performanceFixedSeriesColors.drawdown, 0.22, 0.06, 0)
             }
         ]
     }
@@ -4976,13 +4933,6 @@ const notify = (message: string, type: 'info' | 'success' | 'error' = 'info') =>
     showMessage?.(message, type)
 }
 
-const waitForCaptureFrame = () =>
-    new Promise<void>(resolve => {
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => window.setTimeout(resolve, 80))
-        })
-    })
-
 const downloadBlob = (blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -4992,73 +4942,6 @@ const downloadBlob = (blob: Blob, fileName: string) => {
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-const captureLedgerPage = async () => {
-    if (capturingLedgerImage.value) return
-
-    const target = ledgerCaptureTarget.value
-    if (!target) {
-        notify('当前页面暂时无法生成长图', 'error')
-        return
-    }
-
-    capturingLedgerImage.value = true
-    try {
-        await nextTick()
-        await waitForCaptureFrame()
-
-        const { default: html2canvas } = await import('html2canvas')
-        const width = Math.ceil(target.scrollWidth)
-        const height = Math.ceil(target.scrollHeight)
-        const canvas = await html2canvas(target, {
-            backgroundColor: '#121212',
-            logging: false,
-            scale: Math.min(window.devicePixelRatio || 1, 2),
-            useCORS: true,
-            width,
-            height,
-            windowWidth: Math.max(document.documentElement.scrollWidth, width),
-            windowHeight: Math.max(document.documentElement.scrollHeight, height),
-            onclone: clonedDocument => {
-                clonedDocument
-                    .querySelectorAll<HTMLElement>('[data-capture-hidden="true"]')
-                    .forEach(element => {
-                        element.style.display = 'none'
-                    })
-
-                const style = clonedDocument.createElement('style')
-                style.textContent = `
-                    .page-header,
-                    .content-card {
-                        opacity: 1 !important;
-                        animation: none !important;
-                    }
-
-                    .header-actions {
-                        display: none !important;
-                    }
-
-                    .content-card:hover {
-                        border-color: rgb(255 255 255 / 10%) !important;
-                    }
-                `
-                clonedDocument.head.appendChild(style)
-            }
-        })
-
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-        if (!blob) throw new Error('图片生成失败')
-
-        const fileName = `投资账本长图-${latestLedgerDate.value || todayDate}.png`
-        downloadBlob(blob, fileName)
-        notify('长图已生成并下载', 'success')
-    } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        notify(error instanceof Error ? error.message : '长图生成失败', 'error')
-    } finally {
-        capturingLedgerImage.value = false
-    }
 }
 
 const resetDailyNewStrategy = () => {
@@ -5856,6 +5739,7 @@ button {
 .page-wrapper {
     --ledger-accent: #4ecdc4;
     --ledger-accent-rgb: 78 205 196;
+    --xk-help-accent: var(--ledger-accent);
 
     padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
     min-height: 100vh;
@@ -6064,12 +5948,6 @@ p {
     flex: 0 0 auto;
 }
 
-.more-action-icon.capture {
-    border: 1.5px solid currentcolor;
-    border-radius: 4px;
-}
-
-.more-action-icon.capture::before,
 .more-action-icon.export::before,
 .more-action-icon.import::before,
 .more-action-icon.target::before,
@@ -6078,15 +5956,6 @@ p {
 .more-action-icon.add::after {
     position: absolute;
     content: '';
-}
-
-.more-action-icon.capture::before {
-    top: -4px;
-    right: -4px;
-    width: 7px;
-    height: 7px;
-    border-top: 1.5px solid currentcolor;
-    border-right: 1.5px solid currentcolor;
 }
 
 .more-action-icon.export,
@@ -6399,84 +6268,20 @@ p {
 
 .asset-summary-grid .profit-recovery-line {
     position: relative;
-    gap: 4px;
+    gap: 5px;
     white-space: nowrap;
 }
 
-.asset-summary-grid .profit-recovery-line .metric-help {
-    padding: 0;
-    font-size: 11px;
-    font-family: Georgia, serif;
-    background: transparent;
-    flex: 0 0 auto;
-}
-
-.asset-summary-grid .profit-recovery-line .metric-help-tooltip {
-    right: 0;
-    width: 220px;
-    max-width: calc(100vw - 48px);
-    white-space: normal;
+.asset-summary-grid .profit-recovery-line > span:first-child {
+    line-height: 1;
 }
 
 .asset-summary-grid .metric-label-with-help {
     display: flex;
     align-items: center;
-    gap: 6px;
-}
-
-.asset-summary-grid .metric-help {
-    position: relative;
-    display: inline-grid;
-    width: 15px;
-    height: 15px;
-    font-size: 12px;
-    font-family: Arial, sans-serif;
-    color: var(--ledger-accent);
-    border: 1px solid rgb(var(--ledger-accent-rgb) / 55%);
-    border-radius: 50%;
-    cursor: help;
-    font-weight: 700;
+    min-height: 17px;
+    gap: 5px;
     line-height: 1;
-    place-items: center;
-}
-
-.asset-summary-grid .metric-help-tooltip {
-    position: absolute;
-    top: 22px;
-    right: -8px;
-    z-index: 20;
-    display: block;
-    padding: 10px 12px;
-    width: 260px;
-    font-size: 12px;
-    color: #dfe8f1;
-    background: #0d141b;
-    border: 1px solid #344758;
-    border-radius: 6px;
-    opacity: 0;
-    visibility: hidden;
-    box-shadow: 0 12px 30px rgb(0 0 0 / 38%);
-    line-height: 1.6;
-    transform: translateY(-3px);
-    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
-    pointer-events: none;
-}
-
-.asset-summary-grid .metric-help:hover .metric-help-tooltip,
-.asset-summary-grid .metric-help:focus .metric-help-tooltip,
-.asset-summary-grid .profit-recovery-line .metric-help:focus-visible + .metric-help-tooltip,
-.asset-summary-grid .profit-recovery-line .metric-help-tooltip.is-visible {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-}
-
-@media (hover: hover) {
-    .asset-summary-grid .profit-recovery-line .metric-help:hover + .metric-help-tooltip {
-        opacity: 1;
-        visibility: visible;
-        transform: translateY(0);
-    }
 }
 
 .asset-summary-grid strong {
@@ -6708,7 +6513,13 @@ label {
     background-repeat: no-repeat;
     background-size: 12px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23dce8f7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    -webkit-appearance: none;
+    -moz-appearance: none;
     appearance: none;
+}
+
+.strategy-picker select::picker-icon {
+    display: none;
 }
 
 input,
@@ -6724,13 +6535,24 @@ select {
 }
 
 input[type='date'] {
-    /* color-scheme: dark; */
+    position: relative;
+    padding-right: 34px;
+    background-position: right 10px center;
+    background-repeat: no-repeat;
+    background-size: 16px 16px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23eff4f8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+    color-scheme: dark;
 }
 
 input[type='date']::-webkit-calendar-picker-indicator {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 34px;
+    height: auto;
+    opacity: 0;
     cursor: pointer;
-    opacity: 0.92;
-    filter: invert(1) brightness(1.65);
 }
 
 input:focus,
@@ -6962,43 +6784,6 @@ select:focus {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-}
-
-.signal-card .signal-help {
-    position: relative;
-    display: inline-grid;
-    width: 15px;
-    height: 15px;
-    font-size: 10px;
-    color: #4ecdc4;
-    border: 1px solid rgb(78 205 196 / 65%);
-    border-radius: 50%;
-    place-items: center;
-    line-height: 1;
-    cursor: help;
-}
-
-.signal-card .signal-help-tooltip {
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    z-index: 20;
-    display: none;
-    padding: 9px 10px;
-    width: min(280px, 72vw);
-    text-align: left;
-    white-space: normal;
-    color: #d7e7f5;
-    background: #0d141b;
-    border: 1px solid #2b3946;
-    border-radius: 8px;
-    box-shadow: 0 14px 35px rgb(0 0 0 / 30%);
-    transform: translateX(-50%);
-}
-
-.signal-card .signal-help:hover .signal-help-tooltip,
-.signal-card .signal-help:focus .signal-help-tooltip {
-    display: block;
 }
 
 .signal-card strong {
@@ -7515,13 +7300,21 @@ select:focus {
     padding: 0 28px 0 12px;
     width: 108px;
     height: 34px;
+    min-height: 34px;
+    white-space: nowrap;
     color: #e8fffd;
     background: transparent;
     border: 0;
     outline: 0;
+    -webkit-appearance: none;
+    -moz-appearance: none;
     appearance: none;
     cursor: pointer;
     font-weight: 700;
+}
+
+.heatmap-select-control select::picker-icon {
+    display: none;
 }
 
 .heatmap-select-control.wide select {
@@ -7864,58 +7657,6 @@ select:focus {
     display: block;
     margin-top: 4px;
     font-size: 26px;
-}
-
-.attribution-help {
-    position: relative;
-    display: inline-grid;
-    width: 16px;
-    height: 16px;
-    padding: 0;
-    color: #91aaa9;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    cursor: pointer;
-    place-items: center;
-}
-
-.attribution-help svg {
-    display: block;
-    width: 13px;
-    height: 13px;
-}
-
-.attribution-help span {
-    position: absolute;
-    left: 0;
-    bottom: calc(100% + 9px);
-    z-index: 12;
-    padding: 10px 12px;
-    width: 270px;
-    color: #cbd7e1;
-    text-align: left;
-    background: #0d151c;
-    border: 1px solid #40505d;
-    border-radius: 6px;
-    box-shadow: 0 10px 28px rgb(0 0 0 / 34%);
-    font-size: 12px;
-    font-style: normal;
-    font-weight: 400;
-    line-height: 1.6;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
-    visibility: hidden;
-}
-
-.attribution-help:hover span,
-.attribution-help:focus-visible span,
-.attribution-help span.visible {
-    opacity: 1;
-    transform: translateY(0);
-    visibility: visible;
 }
 
 .attribution-waterfall {
@@ -8276,43 +8017,6 @@ select:focus {
 
 .recovery-estimate .status-pill {
     white-space: nowrap;
-}
-
-.recovery-help {
-    position: relative;
-    display: inline-grid;
-    width: 18px;
-    height: 18px;
-    font-size: 12px;
-    color: #f4c95d;
-    border: 1px solid rgb(244 201 93 / 55%);
-    border-radius: 50%;
-    cursor: help;
-    font-weight: 700;
-    place-items: center;
-}
-
-.recovery-help-tooltip {
-    position: absolute;
-    top: calc(100% + 9px);
-    right: 0;
-    z-index: 12;
-    display: none;
-    padding: 10px 12px;
-    width: 310px;
-    font-size: 12px;
-    color: #dce7ef;
-    background: #0d151c;
-    border: 1px solid #40505d;
-    border-radius: 6px;
-    box-shadow: 0 10px 28px rgb(0 0 0 / 34%);
-    font-weight: 400;
-    line-height: 1.6;
-}
-
-.recovery-help:hover .recovery-help-tooltip,
-.recovery-help:focus .recovery-help-tooltip {
-    display: block;
 }
 
 .recovery-step {
@@ -8741,8 +8445,14 @@ select:focus {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b9c8d5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 10px center;
+    -webkit-appearance: none;
+    -moz-appearance: none;
     appearance: none;
     cursor: pointer;
+}
+
+.record-pagination-controls select::picker-icon {
+    display: none;
 }
 
 .record-page-position {
@@ -8843,18 +8553,18 @@ td {
     inset: 0;
     display: grid;
     padding: 20px;
-    background: rgb(3 8 13 / 76%);
-    backdrop-filter: blur(6px);
+    background: var(--xk-modal-backdrop);
+    backdrop-filter: var(--xk-modal-blur);
     place-items: center;
 }
 
 .modal-panel {
     padding: 22px;
     width: min(640px, 100%);
-    background: #111820;
-    border: 1px solid #334452;
-    border-radius: 8px;
-    box-shadow: 0 18px 60px rgb(0 0 0 / 45%);
+    background: var(--xk-modal-surface);
+    border: 1px solid color-mix(in srgb, var(--ledger-accent) 24%, rgb(148 163 184 / 22%));
+    border-radius: var(--xk-modal-radius);
+    box-shadow: var(--xk-modal-shadow);
     box-sizing: border-box;
 }
 
@@ -8914,13 +8624,6 @@ td {
 
 .range-date-fields input {
     color-scheme: dark;
-}
-
-.range-date-fields input[type='date']::-webkit-calendar-picker-indicator {
-    color: #fff;
-    background-color: transparent;
-    opacity: 1;
-    filter: brightness(0) invert(1);
 }
 
 .daily-modal-toolbar {
@@ -9048,18 +8751,6 @@ td {
 .modal-header h3 {
     margin-top: 4px;
     font-size: 20px;
-}
-
-.icon-button {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    color: #a7b5c3;
-    background: #151d25;
-    border: 1px solid #30404f;
-    border-radius: 5px;
-    cursor: pointer;
-    place-items: center;
 }
 
 .form-grid {
@@ -10396,18 +10087,6 @@ label small {
         height: 190px;
     }
 
-    .attribution-help span {
-        left: 50%;
-        width: min(270px, calc(100vw - 72px));
-        transform: translate(-50%, 4px);
-    }
-
-    .attribution-help:hover span,
-    .attribution-help:focus-visible span,
-    .attribution-help span.visible {
-        transform: translate(-50%, 0);
-    }
-
     .attribution-table-head {
         display: none;
     }
@@ -10755,67 +10434,10 @@ label small {
     top: 12px;
     z-index: 30;
     margin: 0 0 1.25rem;
-    padding: 6px;
-    border: 1px solid rgb(148 163 184 / 16%);
-    border-radius: 14px;
-    background: rgb(11 18 28 / 88%);
-    box-shadow: 0 12px 28px rgb(0 0 0 / 34%);
-    backdrop-filter: blur(16px);
 }
 
 .ledger-section-tabs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.ledger-section-tabs::-webkit-scrollbar {
-    display: none;
-}
-
-.ledger-section-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: 0 0 auto;
-    padding: 8px 14px;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: #94a3b8;
-    background: transparent;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.ledger-section-tab:hover {
-    color: #e2e8f0;
-    background: rgb(255 255 255 / 5%);
-}
-
-.ledger-section-tab:focus-visible {
-    outline: 2px solid rgb(78 205 196 / 80%);
-    outline-offset: 2px;
-}
-
-.ledger-section-tab.active {
-    color: #f8fafc;
-    border-color: rgb(78 205 196 / 40%);
-    background: linear-gradient(135deg, rgb(78 205 196 / 20%), rgb(56 189 248 / 12%));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
-}
-
-.ledger-section-tab.is-all-tab {
-    margin-left: auto;
-    border-color: rgb(148 163 184 / 16%);
-}
-
-.ledger-section-tab.is-all-tab.active {
-    border-color: rgb(78 205 196 / 45%);
+    --xk-tab-accent: #4ecdc4;
 }
 
 .ledger-tab-alert-dot {
@@ -10835,7 +10457,7 @@ label small {
     background: rgb(148 163 184 / 18%);
 }
 
-.ledger-section-tab.active .ledger-tab-count {
+.ledger-section-tab.is-active .ledger-tab-count {
     color: #99f6e4;
     background: rgb(78 205 196 / 22%);
 }
@@ -10844,17 +10466,6 @@ label small {
     .ledger-section-nav {
         top: 8px;
         margin-bottom: 1rem;
-        padding: 5px;
-        border-radius: 12px;
-    }
-
-    .ledger-section-tab {
-        padding: 7px 11px;
-        font-size: 0.84rem;
-    }
-
-    .ledger-section-tab.is-all-tab {
-        margin-left: 0;
     }
 }
 </style>

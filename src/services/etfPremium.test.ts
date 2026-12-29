@@ -42,6 +42,19 @@ async function checkCalendar() {
         await assert.rejects(() => isEtfTradingDay('2026-10-02', signal))
         globalThis.fetch = async () => { throw new Error('offline') }
         await assert.rejects(() => isEtfTradingDay('2026-10-03', signal))
+        globalThis.fetch = (async (input: string | URL | Request) => {
+            const url = String(input)
+            if (url.includes('apihubs.cn')) {
+                throw new Error('apihubs unavailable')
+            }
+            assert.ok(url.includes('action=readTradingDayStatus'))
+            assert.ok(url.includes('date=2026-10-09'))
+            return {
+                ok: true,
+                json: async () => ({ success: true, data: { date: '2026-10-09', isTradingDay: true, source: 'fuyao_trading_days' } })
+            } as Response
+        }) as typeof globalThis.fetch
+        assert.equal(await isEtfTradingDay('2026-10-09', signal), true)
     } finally { globalThis.fetch = originalFetch }
 }
 checkCalendar().then(() => console.log('ETF premium: quote parsing, missing values, session boundaries and calendar checks passed'))

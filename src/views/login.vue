@@ -83,7 +83,7 @@
         <div class="modal-content admin-contact-modal" role="dialog" aria-modal="true" aria-labelledby="admin-contact-title" @click.stop>
           <div class="modal-header">
             <h3 id="admin-contact-title">联系管理员</h3>
-            <button type="button" class="modal-close-button" aria-label="关闭联系管理员弹窗" @click="closeAdminContactModal">×</button>
+            <ModalCloseButton aria-label="关闭联系管理员弹窗" @click="closeAdminContactModal" />
           </div>
           <div class="modal-body admin-contact-body">
             <p class="admin-contact-desc">登录异常、注册咨询或账号续费，均可添加管理员微信联系处理。</p>
@@ -106,7 +106,7 @@
         <div class="modal-content" @click.stop>
           <div class="modal-header">
             <h3>会员时光已尽，期待与您再续前缘</h3>
-            <button class="modal-close-button" @click="closeExpiryModal">×</button>
+            <ModalCloseButton aria-label="关闭会员过期提示弹窗" @click="closeExpiryModal" />
           </div>
           <div class="modal-body">
             <p>感谢曾经的陪伴！您的会员体验已到期。</p>
@@ -749,8 +749,8 @@
       align-items: center;
       width: 100%;
       height: 100%;
-      background-color: rgb(0 0 0 / 70%);
-      backdrop-filter: blur(8px);
+      background-color: var(--xk-modal-backdrop);
+      backdrop-filter: var(--xk-modal-blur);
   }
 
   .modal-content {
@@ -758,10 +758,10 @@
       width: 90%;
       max-width: 450px;
       color: #e0e0e0;
-      background: #1e1e1e;
-      border: 1px solid rgb(255 255 255 / 20%);
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
       transform: scale(1);
   }
 
@@ -778,15 +778,6 @@
       margin: 0;
       font-size: 1.2rem;
       color: #fff;
-  }
-
-  .modal-close-button {
-      font-size: 2rem;
-      color: #fff;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      line-height: 1;
   }
 
   .modal-body {
@@ -1190,9 +1181,9 @@
           radial-gradient(circle at 12% 8%, rgb(45 212 191 / 14%), transparent 38%),
           radial-gradient(circle at 88% 18%, rgb(56 189 248 / 14%), transparent 38%),
           #101824;
-      border-color: rgb(148 180 210 / 22%);
-      border-radius: 16px;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 22px 54px rgb(0 0 0 / 55%);
+      border-color: var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), var(--xk-modal-shadow);
   }
 
   @media (max-width: 768px) {

@@ -90,17 +90,34 @@
         <!-- 投资组合配置 (无变化) -->
         <div class="content-card">
           <h2 class="card-title">投资组合配置</h2>
-          <div class="tabs-container">
-            <button :class="['tab-button', { active: activeTab === 'on-exchange' }]" @click="activeTab = 'on-exchange'">
+          <div class="tabs-container" role="tablist" aria-label="投资组合配置方式">
+            <span
+              :class="['tab-active-indicator', { 'is-second': activeTab === 'off-exchange' }]"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'on-exchange'"
+              :class="['tab-button', { active: activeTab === 'on-exchange' }]"
+              @click="activeTab = 'on-exchange'"
+            >
               场内配置 (ETFs)
             </button>
-            <button :class="['tab-button', { active: activeTab === 'off-exchange' }]" @click="activeTab = 'off-exchange'">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'off-exchange'"
+              :class="['tab-button', { active: activeTab === 'off-exchange' }]"
+              @click="activeTab = 'off-exchange'"
+            >
               场外配置 (公募基金)
             </button>
           </div>
 
-          <!-- Tabs 内容... (无变化) -->
-          <div v-if="activeTab === 'on-exchange'" class="tab-content">
+          <!-- Tabs 内容 -->
+          <Transition name="xk-tab-swap" mode="out-in">
+          <div v-if="activeTab === 'on-exchange'" key="on-exchange" class="tab-content" role="tabpanel">
             <p class="card-description">适合有证券账户、偏好低费率和灵活交易的投资者。</p>
             <table class="portfolio-table">
               <thead>
@@ -141,7 +158,7 @@
               </tbody>
             </table>
           </div>
-          <div v-if="activeTab === 'off-exchange'" class="tab-content">
+          <div v-else key="off-exchange" class="tab-content" role="tabpanel">
             <p class="card-description">适合希望定投、没有证券账户的投资者，申赎便利。</p>
             <table class="portfolio-table">
               <thead>
@@ -181,6 +198,7 @@
               </tbody>
             </table>
           </div>
+          </Transition>
         </div>
 
         <!-- ==================== 新增卡片：年度业绩回测 ==================== -->
@@ -344,7 +362,11 @@
           <div class="card-header-row">
             <div class="chart-title-row">
               <h2 class="card-title no-margin">全天候策略 vs 沪深300</h2>
-              <div class="chart-scale-toggle" aria-label="净值坐标类型">
+              <div class="chart-scale-toggle" style="--xk-scale-accent: #5ca8d8" aria-label="净值坐标类型">
+                <span
+                  :class="['chart-scale-thumb', { 'is-log': chartScaleMode === 'log' }]"
+                  aria-hidden="true"
+                />
                 <button
                   type="button"
                   :class="['chart-scale-button', { active: chartScaleMode === 'value' }]"
@@ -522,12 +544,24 @@
           <h2 class="card-title">常见问题 (FAQ)</h2>
           <div class="faq-container">
             <div v-for="(item, index) in faqList" :key="index" class="faq-item">
-              <button class="faq-question" @click="toggleFaq(index)">
+              <button
+                type="button"
+                class="faq-question"
+                :aria-expanded="openFaqIndex === index"
+                @click="toggleFaq(index)"
+              >
                 <span>{{ item.question }}</span>
                 <span :class="['faq-icon', { 'is-open': openFaqIndex === index }]">+</span>
               </button>
-              <div v-if="openFaqIndex === index" class="faq-answer">
-                <p>{{ item.answer }}</p>
+              <div
+                :class="['faq-answer-shell', { 'is-open': openFaqIndex === index }]"
+                :aria-hidden="openFaqIndex !== index"
+              >
+                <div class="faq-answer-inner">
+                  <div class="faq-answer">
+                    <p>{{ item.answer }}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -550,6 +584,12 @@
   import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
+  import {
+      createEvilBenchmarkSeriesVisual,
+      createEvilLineSeriesVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilComparisonTooltip
+  } from '@/plugins/echarts/evilChartPreset'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
@@ -798,23 +838,6 @@
 
   const formatLogAxisLabel = (value: number) => Math.round(10 ** value).toLocaleString('zh-CN')
 
-  const formatChartTooltip = (params: any[]) => {
-      const items = Array.isArray(params) ? params : [params]
-      if (!items.length) return ''
-
-      const lines = [items[0].axisValueLabel || items[0].name || '']
-      items.forEach(item => {
-          const plottedValue = Number(item.value)
-          const value = chartScaleMode.value === 'log' ? 10 ** plottedValue : plottedValue
-          const valueLabel = Number.isFinite(value)
-              ? value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-              : '--'
-          lines.push(`${item.marker || ''}${item.seriesName} ${valueLabel}`)
-      })
-
-      return lines.join('<br/>')
-  }
-
   const getChartYAxisOption = (
       strategyDisplayData: Array<number | null>,
       benchmarkDisplayData: Array<number | null>
@@ -827,9 +850,12 @@
                 scale: true
             }
           : { ...getAdaptiveYAxisRange(strategyDisplayData, benchmarkDisplayData), scale: true }),
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
       axisLabel: {
-          color: '#8392A5',
+          color: '#8fa3b8',
+          fontSize: 11,
           hideOverlap: true,
           ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {})
       }
@@ -1028,24 +1054,40 @@
 
       const option = {
           backgroundColor: 'transparent',
-          tooltip: { trigger: 'axis', formatter: formatChartTooltip },
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          tooltip: {
+              trigger: 'axis',
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilComparisonTooltip(params, {
+                      isLogScale: chartScaleMode.value === 'log',
+                      rebaseValue: CHART_REBASE_VALUE
+                  })
+          },
           grid: getChartGridOption(),
           legend: {
               data: ['全天候策略', '沪深300'],
-              textStyle: { color: '#b0c4de' },
-              top: 0
+              ...EVIL_CHART_BASE_OPTIONS.legend,
+              top: 2
           },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: xAxisData,
+              axisTick: { show: false },
               axisLabel: {
-                  color: '#8392A5',
+                  color: '#8fa3b8',
+                  fontSize: 11,
                   hideOverlap: true,
                   showMinLabel: true,
                   showMaxLabel: true,
                   formatter: formatChartDateAxisLabel
               },
-              axisLine: { lineStyle: { color: '#8392A5' } }
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }
           },
           yAxis: getChartYAxisOption(initialStrategyDisplayData, initialBenchmarkDisplayData),
           series: [
@@ -1054,19 +1096,20 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2024-12-05'),
-                  itemStyle: { color: '#5ca8d8' }, // 保持橙色主题
-                  showSymbol: false,
-                  lineStyle: { width: 3 },
-                  smooth: true
+                  ...createEvilLineSeriesVisual({
+                      color: '#56c2ff',
+                      glowColor: 'rgba(56, 189, 248, 0.42)',
+                      areaTop: 'rgba(56, 189, 248, 0.28)',
+                      areaMid: 'rgba(56, 189, 248, 0.08)'
+                  }),
+                  smooth: 0.22
               },
               {
                   name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
-                  itemStyle: { color: '#00bcd4' },
-                  showSymbol: false,
-                  lineStyle: { width: 1, type: 'dashed' },
-                  smooth: true
+                  ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.72)'),
+                  smooth: 0.22
               }
           ]
       }
@@ -1497,32 +1540,32 @@
       transition: border-color 0.3s ease;
       backdrop-filter: blur(10px);
       flex-direction: column; /* 让卡片内部的 h2, p, table 等元素垂直排列 */
-      animation: fade-in-up 0.5s ease-out forwards;
+      animation: fade-in-up 0.36s var(--xk-ease-out, ease-out) forwards;
   }
 
   .content-card:hover {
       border-color: rgb(92 168 216 / 50%);
   }
 
-  /* --- 新增：为卡片设置交错加载动画 --- */
+  /* --- 实验版：收紧交错入场延迟，切换更跟手 --- */
   .content-card:nth-child(1) {
-      animation-delay: 0.2s;
+      animation-delay: 0.03s;
   }
 
   .content-card:nth-child(2) {
-      animation-delay: 0.3s;
+      animation-delay: 0.06s;
   }
 
   .content-card:nth-child(3) {
-      animation-delay: 0.4s;
+      animation-delay: 0.09s;
   }
 
   .content-card:nth-child(4) {
-      animation-delay: 0.5s;
+      animation-delay: 0.12s;
   }
 
   .content-card:nth-child(5) {
-      animation-delay: 0.6s;
+      animation-delay: 0.15s;
   }
 
   /* 如果有更多卡片，可以继续添加 */
@@ -1585,46 +1628,10 @@
       line-height: 1.7;
   }
 
-  .chart-scale-toggle {
-      display: inline-flex;
-      align-items: center;
-      box-sizing: border-box;
-      height: 34px;
-      padding: 2px;
-      background: rgb(0 0 0 / 28%);
-      border: 1px solid rgb(176 196 222 / 24%);
-      border-radius: 7px;
-  }
-
   .chart-title-row {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-  }
-
-  .chart-scale-button {
-      display: inline-flex;
-      align-items: center;
-      height: 28px;
-      padding: 0 0.65rem;
-      font-size: 0.82rem;
-      font-family: inherit;
-      line-height: 1;
-      color: #b0c4de;
-      background: transparent;
-      border: none;
-      border-radius: 5px;
-      cursor: pointer;
-  }
-
-  .chart-scale-button.active {
-      color: #fff;
-      background: #5ca8d8;
-  }
-
-  .chart-scale-button:focus-visible {
-      outline: 2px solid rgb(92 168 216 / 65%);
-      outline-offset: 1px;
   }
 
   .idea-list {
@@ -1634,33 +1641,86 @@
       line-height: 1.8;
   }
 
-  /* Tabs 样式 */
+  /* Tabs 样式（实验版：滑动指示条 + 内容切换微动效） */
   .tabs-container {
-      display: flex;
-      gap: 0.5rem;
-      border-bottom: 1px solid rgb(255 255 255 / 10%);
-      margin-bottom: 1.5rem;
+      position: relative;
+      display: inline-grid;
+      align-self: flex-start;
+      padding: 4px;
+      margin-bottom: 1.35rem;
+      background: rgb(8 14 24 / 58%);
+      border: 1px solid rgb(148 180 210 / 16%);
+      border-radius: 10px;
+      grid-template-columns: repeat(2, minmax(152px, 1fr));
+  }
+
+  .tab-active-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      z-index: 0;
+      width: calc(50% - 4px);
+      background: linear-gradient(135deg, rgb(56 189 248 / 24%), rgb(92 168 216 / 16%));
+      border: 1px solid rgb(56 189 248 / 46%);
+      border-radius: 7px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 0 14px rgb(56 189 248 / 16%);
+      pointer-events: none;
+      transition: transform var(--xk-dur-base, 220ms) var(--xk-ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+  }
+
+  .tab-active-indicator.is-second {
+      transform: translateX(100%);
   }
 
   .tab-button {
-      padding: 0.75rem 1.5rem;
-      font-size: 1rem;
-      color: #b0c4de;
+      position: relative;
+      z-index: 1;
+      padding: 0.58rem 1.2rem;
+      font-size: 0.94rem;
+      font-family: inherit;
+      white-space: nowrap;
+      color: #9cb0c6;
       background: transparent;
       border: none;
-      transition: all 0.3s ease;
+      border-radius: 7px;
+      transition: color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease), transform var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
       cursor: pointer;
-      border-bottom: 3px solid transparent;
+  }
+
+  .tab-button:active {
+      transform: scale(0.98);
   }
 
   .tab-button.active {
-      color: #fff;
-      border-bottom-color: #5ca8d8;
-      font-weight: bold;
+      color: #f8fafc;
+      font-weight: 600;
   }
 
   .tab-button:hover:not(.active) {
-      background-color: rgb(255 255 255 / 10%);
+      color: #e2e8f0;
+  }
+
+  .xk-tab-swap-enter-active {
+      transition:
+          opacity var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          transform var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+  }
+
+  .xk-tab-swap-leave-active {
+      transition:
+          opacity var(--xk-dur-fast, 140ms) ease,
+          transform var(--xk-dur-fast, 140ms) ease;
+  }
+
+  .xk-tab-swap-enter-from {
+      opacity: 0;
+      transform: translateY(5px);
+  }
+
+  .xk-tab-swap-leave-to {
+      opacity: 0;
+      transform: translateY(-4px);
   }
 
   /* 表格样式 */
@@ -1685,6 +1745,14 @@
 
   .portfolio-table td {
       color: #b0c4de;
+  }
+
+  .portfolio-table tbody tr {
+      transition: background-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
+  }
+
+  .portfolio-table tbody tr:hover {
+      background-color: rgb(92 168 216 / 7%);
   }
 
   .portfolio-table tr:last-child td {
@@ -1824,6 +1892,10 @@
       transform: translateY(-1px);
   }
 
+  .rebalance-cta:active {
+      transform: translateY(0) scale(0.98);
+  }
+
   /* FAQ 样式 */
   .faq-container {
       display: flex;
@@ -1843,31 +1915,61 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1rem 0;
+      padding: 1rem 0.5rem;
       width: 100%;
       font-size: 1rem;
       text-align: left;
       color: #fff;
       background: none;
       border: none;
+      border-radius: 8px;
+      transition: color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease), background-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
       cursor: pointer;
   }
 
+  .faq-question:hover {
+      color: #e0f2fe;
+      background-color: rgb(92 168 216 / 7%);
+  }
+
   .faq-icon {
-      font-size: 1.5rem;
+      font-size: 1.45rem;
       color: #5ca8d8;
-      transition: transform 0.3s ease;
+      transition: transform var(--xk-dur-base, 220ms) var(--xk-ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
       font-weight: bold;
+      flex-shrink: 0;
   }
 
   .faq-icon.is-open {
       transform: rotate(45deg);
   }
 
+  .faq-answer-shell {
+      display: grid;
+      opacity: 0;
+      grid-template-rows: 0fr;
+      transition:
+          grid-template-rows var(--xk-dur-slow, 320ms) var(--xk-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+          opacity var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+  }
+
+  .faq-answer-shell.is-open {
+      opacity: 1;
+      grid-template-rows: 1fr;
+  }
+
+  .faq-answer-inner {
+      overflow: hidden;
+  }
+
   .faq-answer {
-      padding-bottom: 1rem;
+      padding: 0 0.5rem 1rem;
       color: #b0c4de;
       line-height: 1.7;
+  }
+
+  .faq-answer p {
+      margin: 0;
   }
 
   /* EChart容器样式 */
@@ -1879,13 +1981,45 @@
 
   .stats-bar {
       display: grid;
-      padding: 1rem;
+      padding: 0.75rem;
       margin-top: 1rem;
       text-align: center;
-      background: rgb(0 0 0 / 20%);
-      border-radius: 8px;
+      background: rgb(8 14 24 / 52%);
+      border: 1px solid rgb(148 180 210 / 12%);
+      border-radius: 10px;
       grid-template-columns: repeat(5, 1fr);
-      gap: 1rem;
+      gap: 0.65rem;
+  }
+
+  .stat-item {
+      padding: 0.65rem 0.5rem;
+      background: rgb(15 24 38 / 38%);
+      border: 1px solid rgb(148 180 210 / 8%);
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+      transition:
+          transform var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          border-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          background-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+  }
+
+  .stat-item:hover {
+      background: rgb(20 34 52 / 62%);
+      border-color: rgb(56 189 248 / 34%);
+      transform: translateY(-2px);
+  }
+
+  .strategy-fact-item {
+      transition:
+          transform var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          border-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          background-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+  }
+
+  .strategy-fact-item:hover {
+      background: rgb(15 26 42 / 72%);
+      border-color: rgb(56 189 248 / 32%);
+      transform: translateY(-2px);
   }
 
   .stat-label {
@@ -1950,6 +2084,11 @@
       color: inherit;
       background: transparent;
       border: 0;
+      transition:
+          color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+          background-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+          box-shadow var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+          transform var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
       cursor: pointer;
   }
 
@@ -1957,7 +2096,12 @@
   .month-return-button:focus-visible {
       color: #fff;
       background: rgb(255 255 255 / 14%);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
       outline: none;
+  }
+
+  .month-return-button:active {
+      transform: scale(0.95);
   }
 
   .modal-fade-enter-active,
@@ -2168,8 +2312,19 @@
       padding: 1.5rem 1rem;
       text-align: center;
       background: rgb(255 255 255 / 3%);
-      border: 1px solid rgb(255 255 255 / 5%);
-      border-radius: 8px;
+      border: 1px solid rgb(148 180 210 / 12%);
+      border-radius: 10px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+      transition:
+          transform var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          border-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+          background-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+  }
+
+  .risk-box:hover {
+      background: rgb(20 34 52 / 54%);
+      border-color: rgb(56 189 248 / 34%);
+      transform: translateY(-2px);
   }
 
   .risk-label {
@@ -2261,6 +2416,14 @@
       white-space: nowrap;
       color: #b0c4de;
       border: 1px solid rgb(255 255 255 / 10%);
+  }
+
+  .risk-table tbody tr {
+      transition: background-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
+  }
+
+  .risk-table tbody tr:hover {
+      background-color: rgb(92 168 216 / 7%);
   }
 
   .risk-table .negative {
@@ -2390,14 +2553,16 @@
 
       /* --- 其他元素适配 --- */
       .tabs-container {
+          display: grid;
+          align-self: stretch;
           width: 100%;
+          grid-template-columns: repeat(2, 1fr);
       }
 
       .tab-button {
-          padding: 0.75rem 0.5rem;
-          font-size: 0.9rem;
+          padding: 0.62rem 0.5rem;
+          font-size: 0.88rem;
           text-align: center;
-          flex: 1;
       }
 
       .rebalance-cta-box {
@@ -2489,6 +2654,32 @@
 
       .monthly-calendar-cell strong {
           font-size: 0.72rem;
+      }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+      .content-card,
+      .chart-scale-thumb,
+      .chart-scale-button,
+      .tab-active-indicator,
+      .tab-button,
+      .xk-tab-swap-enter-active,
+      .xk-tab-swap-leave-active,
+      .faq-icon,
+      .faq-answer-shell,
+      .stat-item,
+      .strategy-fact-item,
+      .risk-box,
+      .month-return-button,
+      .rebalance-cta,
+      .portfolio-table tbody tr,
+      .risk-table tbody tr {
+          animation: none;
+          transition: none;
+      }
+
+      .content-card {
+          opacity: 1;
       }
   }
 </style>

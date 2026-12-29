@@ -162,7 +162,7 @@
       <div class="modal-content" @click.stop>
         <div class="modal-header">
           <h3>会员时长调整</h3>
-          <button class="modal-close-button" type="button" @click="closeModal">×</button>
+          <ModalCloseButton aria-label="关闭会员时长调整弹窗" @click="closeModal" />
         </div>
         <div class="modal-body">
           <div v-if="selectedUser" class="modal-form">
@@ -256,7 +256,7 @@
       <div class="modal-content edit-modal-content" @click.stop>
         <div class="modal-header">
           <h3>编辑用户资料</h3>
-          <button class="modal-close-button" type="button" @click="closeEditModal">×</button>
+          <ModalCloseButton aria-label="关闭编辑用户资料弹窗" @click="closeEditModal" />
         </div>
         <form class="modal-form" @submit.prevent="saveUserProfile">
           <div class="form-group">
@@ -971,8 +971,8 @@ onUnmounted(() => {
   justify-content: center;
   align-items: center;
   padding: 20px;
-  background: rgb(0 0 0 / 68%);
-  backdrop-filter: blur(10px);
+  background: var(--xk-modal-backdrop);
+  backdrop-filter: var(--xk-modal-blur);
 }
 
 .modal-content {
@@ -980,10 +980,10 @@ onUnmounted(() => {
   width: min(560px, 100%);
   max-height: 90vh;
   color: #f4f7fb;
-  background: #101925;
-  border: 1px solid rgb(124 201 255 / 20%);
-  border-radius: 12px;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 42%);
+  background: var(--xk-modal-surface);
+  border: 1px solid var(--xk-modal-border);
+  border-radius: var(--xk-modal-radius);
+  box-shadow: var(--xk-modal-shadow);
 }
 
 .edit-modal-content {
@@ -1008,19 +1008,6 @@ onUnmounted(() => {
 
 .modal-header h3 {
   margin: 0;
-}
-
-.modal-close-button {
-  display: inline-grid;
-  width: 32px;
-  height: 32px;
-  font-size: 1.2rem;
-  color: #b8cce2;
-  background: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 8px;
-  place-items: center;
-  cursor: pointer;
 }
 
 .modal-body,

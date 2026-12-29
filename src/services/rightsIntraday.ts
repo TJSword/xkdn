@@ -43,7 +43,9 @@ export function startForegroundRefresh(refresh: () => void) {
 export interface ComparisonContext {
     tradeDate: string
     isTradingDay: boolean
-    holdings: Array<{ stockCode: string; recordDate: string; currentRank: number | null }>
+    portfolioSize?: number
+    bufferRank?: number
+    holdings: Array<{ stockCode: string; recordDate: string; timedOut?: boolean; currentRank: number | null }>
 }
 
 export function suggestComparisonPairs(
@@ -52,15 +54,21 @@ export function suggestComparisonPairs(
 ) {
     if (!context?.isTradingDay) return []
     const { tradeDate, holdings } = context
-    const thursday = new Date(tradeDate + 'T12:00:00+08:00').getUTCDay() === 4
-    const expired = (row: { recordDate?: string }) => Boolean(row.recordDate && row.recordDate <= tradeDate)
+    const portfolioSize = context.portfolioSize ?? 4
+    const bufferRank = context.bufferRank ?? 9
+    const expired = (row: { recordDate?: string; timedOut?: boolean }) => Boolean((row.recordDate && row.recordDate <= tradeDate) || row.timedOut)
     const heldCodes = new Set(holdings.map(row => row.stockCode))
     const buys = rows.filter(row => typeof row.currentRank === 'number' && row.currentRank > 0 &&
-        !heldCodes.has(row.stockCode) && !expired(row) && (!thursday || row.currentRank <= 5))
+        !heldCodes.has(row.stockCode) && !expired(row))
         .sort((a, b) => Number(a.currentRank) - Number(b.currentRank))
-    const sells = holdings.filter(row => expired(row) || (thursday && (row.currentRank === null || row.currentRank > 5)))
+    const sells = holdings.filter(row => expired(row) || row.currentRank === null || row.currentRank > bufferRank)
         .sort((a, b) => Number(expired(b)) - Number(expired(a)) || (b.currentRank ?? Infinity) - (a.currentRank ?? Infinity) || a.stockCode.localeCompare(b.stockCode))
-    return buys.slice(0, sells.length).map((buy, index) => ({ sell: sells[index].stockCode, buy: buy.stockCode }))
+    const survivingCount = holdings.length - sells.length
+    const needed = Math.max(sells.length, Math.max(0, portfolioSize - survivingCount))
+    return buys.slice(0, needed).map((buy, index) => ({
+        sell: sells[index]?.stockCode || '',
+        buy: buy.stockCode
+    }))
 }
 
 export function parseMinutes(rows: unknown, date: string): MinutePrice[] {

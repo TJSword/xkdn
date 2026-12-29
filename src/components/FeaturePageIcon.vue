@@ -18,6 +18,7 @@
 
   const TERMINAL_ICON_TYPES = new Set([
       'strategy-observation',
+      'strategy-watch',
       'portfolio-lab',
       'live-account',
       'bond-market',
@@ -43,6 +44,7 @@
 
 <style scoped>
   .feature-page-icon-nasdaq-premium { --menu-accent: #60a5fa; }
+
   .feature-page-icon {
       display: inline-grid;
       width: var(--feature-page-icon-size);
@@ -73,11 +75,16 @@
 
   .feature-page-icon-live-account {
       --menu-accent: #5eb5d8;
+
       filter: none;
   }
 
   .feature-page-icon-strategy-observation {
       --menu-accent: #60a5fa;
+  }
+
+  .feature-page-icon-strategy-watch {
+      --menu-accent: #e5be73;
   }
 
   .feature-page-icon-bond-market {

@@ -17,17 +17,15 @@
       </div>
 
       <!-- 2. 工具切换导航 -->
-      <nav class="tool-tabs" aria-label="选择投资小工具">
-        <button
-          v-for="tab in toolTabs"
-          :key="tab.key"
-          type="button"
-          :aria-pressed="activeTool === tab.key"
-          @click="activeTool = tab.key"
-        >
-          {{ tab.label }}
-        </button>
-      </nav>
+      <SegmentedTabs
+        :model-value="activeTool"
+        class="tool-tabs-bar"
+        :items="toolTabs"
+        align="stretch"
+        accent="#c084fc"
+        aria-label="选择投资小工具"
+        @change="selectTool"
+      />
 
       <!-- 3. 工具卡片容器 -->
       <div class="tools-grid">
@@ -156,9 +154,54 @@
         </div>
 
         <!-- 复利计算器 -->
-        <div v-show="activeTool === 'compound'" class="content-card compound-calculator">
-          <h2 class="card-title">复利与定投计算器</h2>
+        <div v-show="activeTool === 'compound'" class="content-card compound-calculator" :class="{ 'yujie-dream-mode': isYujieDreamMode }">
+          <div v-if="isYujieDreamMode" class="yujie-dream-ambient" aria-hidden="true"></div>
+          <div class="compound-card-header">
+            <h2
+              class="card-title compound-easter-title"
+              :class="{ 'is-hinting': yujieTitleHintActive, 'is-dreaming': isYujieDreamMode }"
+              @click="handleCompoundTitleClick"
+            >
+              复利与定投计算器
+              <span v-if="isYujieDreamMode" class="yujie-title-badge">· 雨姐做梦中 💤</span>
+            </h2>
+            <button
+              v-if="isYujieDreamMode"
+              type="button"
+              class="yujie-wake-btn"
+              @click="exitYujieDreamMode"
+            >
+              ⏰ 闹钟响了，醒醒
+            </button>
+          </div>
           <p class="card-description">输入本金、年化收益、定投与通胀预期，实时测算名义终值与实际购买力。</p>
+
+          <transition name="yujie-dream-fade">
+            <div v-if="isYujieDreamMode" class="yujie-dream-panel">
+              <div class="yujie-dream-top">
+                <div class="yujie-dream-meta">
+                  <span class="yujie-dream-count">✨ 雨姐第 <strong>{{ yujieDreamCount }}</strong> 次来做梦</span>
+                  <span class="yujie-dream-stage">{{ yujieDreamStatus.stage }}</span>
+                  <span v-if="yujieDreamStatus.rateNote" class="yujie-dream-rate-note">{{ yujieDreamStatus.rateNote }}</span>
+                </div>
+                <div class="template-pills yujie-dream-pills" role="group" aria-label="雨姐梦境档位">
+                  <button
+                    v-for="preset in yujiePresetList"
+                    :key="preset.key"
+                    type="button"
+                    :class="{ active: activeYujiePresetKey === preset.key }"
+                    @click="applyYujiePreset(preset.key)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                  <button type="button" class="yujie-add-zero-btn" @click="yujieAddZero">
+                    ✨ 再加个 0
+                  </button>
+                </div>
+              </div>
+              <p class="yujie-dream-comment">💭 {{ yujieDreamStatus.comment }}</p>
+            </div>
+          </transition>
 
           <!-- 输入区域 -->
           <div class="calculator-inputs">
@@ -348,7 +391,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, inject, onMounted, ref, watch } from 'vue'
+  import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { use } from 'echarts/core'
   import { CanvasRenderer } from 'echarts/renderers'
   import { BarChart, LineChart } from 'echarts/charts'
@@ -359,6 +402,14 @@
       LegendComponent
   } from 'echarts/components'
   import VChart from 'vue-echarts'
+  import SegmentedTabs from '@/components/SegmentedTabs.vue'
+  import {
+      createEvilBarGradient,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilTooltipCard,
+      hexToRgba
+  } from '@/plugins/echarts/evilChartPreset'
   import { useUserStore } from '@/store/user'
   const userStore = useUserStore()
   const showMessage: any = inject('showMessage')
@@ -374,6 +425,12 @@
       { key: 'recovery', label: '补仓与回本' }
   ]
   const activeTool = ref<ToolKey>('rebalance')
+
+  function selectTool(key: string) {
+      if (toolTabs.some(tab => tab.key === key)) {
+          activeTool.value = key as ToolKey
+      }
+  }
 
   // --- 1. 类型定义 ---
 
@@ -500,6 +557,168 @@
 
   const formatMoney = (value: number) =>
       value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+  // --- 雨姐梦境模式彩蛋 ---
+  type YujiePresetKey = 'slacking' | 'midnight' | 'yacht'
+  const YUJIE_DREAM_COUNT_KEY = 'xkdn:tools:compound:yujie-dream-count:v1'
+  const YUJIE_MAX_MONEY = 1e11
+  const YUJIE_PRESETS: Record<YujiePresetKey, { label: string; inputs: CompoundInputs }> = {
+      slacking: {
+          label: '🌧️ 摸鱼微醺',
+          inputs: { principal: 50000, rate: 18, years: 20, monthlyContribution: 2000, inflationRate: 0 }
+      },
+      midnight: {
+          label: '🌙 深夜上头',
+          inputs: { principal: 100000, rate: 30, years: 25, monthlyContribution: 5000, inflationRate: 0 }
+      },
+      yacht: {
+          label: '🚀 选游艇版',
+          inputs: { principal: 200000, rate: 45, years: 30, monthlyContribution: 10000, inflationRate: 0 }
+      }
+  }
+  const yujiePresetList: Array<{ key: YujiePresetKey; label: string }> = [
+      { key: 'slacking', label: YUJIE_PRESETS.slacking.label },
+      { key: 'midnight', label: YUJIE_PRESETS.midnight.label },
+      { key: 'yacht', label: YUJIE_PRESETS.yacht.label }
+  ]
+
+  function loadYujieDreamCount(): number {
+      try {
+          const raw = localStorage.getItem(YUJIE_DREAM_COUNT_KEY)
+          const parsed = Number(raw)
+          return Number.isInteger(parsed) && parsed > 0 ? parsed : 0
+      } catch {
+          return 0
+      }
+  }
+
+  function saveYujieDreamCount(count: number) {
+      try {
+          localStorage.setItem(YUJIE_DREAM_COUNT_KEY, String(count))
+      } catch {
+          // ignore storage quota failures
+      }
+  }
+
+  const isYujieDreamMode = ref(false)
+  const yujieTitleHintActive = ref(false)
+  const yujieDreamCount = ref<number>(loadYujieDreamCount())
+  const yujieBackupInputs = ref<CompoundInputs | null>(null)
+  let yujieTapCount = 0
+  let yujieTapTimer: number | null = null
+
+  const activeYujiePresetKey = computed<YujiePresetKey | null>(() => {
+      const current = compoundInputs.value
+      for (const { key } of yujiePresetList) {
+          const target = YUJIE_PRESETS[key].inputs
+          if (
+              current.principal === target.principal &&
+              current.rate === target.rate &&
+              current.years === target.years &&
+              current.monthlyContribution === target.monthlyContribution &&
+              current.inflationRate === target.inflationRate
+          ) {
+              return key
+          }
+      }
+      return null
+  })
+
+  const yujieDreamStatus = computed(() => {
+      const finalValue = compoundSummary.value?.finalValue ?? 0
+      const rate = Number(compoundInputs.value.rate) || 0
+      const rateNote = rate >= 30 ? `年化 ${rate}%，建议枕头垫高点睡得更香` : ''
+      if (finalValue < 1_000_000) {
+          return {
+              stage: '浅眠热身',
+              comment: '刚闭上眼，雨姐还没完全入睡——试试点上面的做梦档位，或者把收益拉高一点？',
+              rateNote
+          }
+      }
+      if (finalValue < 10_000_000) {
+          return {
+              stage: '嘴角失控',
+              comment: '嘴角已经压不住了，开始默默盘算辞职信怎么写，顺便收藏了几篇退休攻略。',
+              rateNote
+          }
+      }
+      if (finalValue < 100_000_000) {
+          return {
+              stage: '深度 REM 睡眠',
+              comment: '已进入深度 REM 睡眠，正在对比海景房朝向，并认真纠结先买游艇还是先买岛。',
+              rateNote
+          }
+      }
+      return {
+          stage: '白日飞升',
+          comment: '巴菲特连夜来向雨姐取经，全宇宙都在为你复利——不过闹钟一响，明天好像还要上班。',
+          rateNote
+      }
+  })
+
+  const enterYujieDreamMode = () => {
+      yujieBackupInputs.value = { ...compoundInputs.value }
+      yujieDreamCount.value += 1
+      saveYujieDreamCount(yujieDreamCount.value)
+      isYujieDreamMode.value = true
+      calculateCompoundInterest(false)
+      showMessage?.(`💤 欢迎回到梦乡，这是雨姐第 ${yujieDreamCount.value} 次来做梦`, 'info')
+  }
+
+  const handleCompoundTitleClick = () => {
+      if (isYujieDreamMode.value) return
+      yujieTapCount += 1
+      if (yujieTapTimer !== null) {
+          window.clearTimeout(yujieTapTimer)
+          yujieTapTimer = null
+      }
+      if (yujieTapCount === 2) {
+          yujieTitleHintActive.value = true
+      }
+      if (yujieTapCount >= 3) {
+          yujieTapCount = 0
+          yujieTitleHintActive.value = false
+          enterYujieDreamMode()
+          return
+      }
+      yujieTapTimer = window.setTimeout(() => {
+          yujieTapCount = 0
+          yujieTitleHintActive.value = false
+          yujieTapTimer = null
+      }, 800)
+  }
+
+  const applyYujiePreset = (key: YujiePresetKey) => {
+      compoundInputs.value = { ...YUJIE_PRESETS[key].inputs }
+  }
+
+  const yujieAddZero = () => {
+      const { principal, monthlyContribution } = compoundInputs.value
+      if (principal <= 0 && monthlyContribution <= 0) {
+          compoundInputs.value.principal = 100000
+          return
+      }
+      if (principal >= YUJIE_MAX_MONEY && monthlyContribution >= YUJIE_MAX_MONEY) {
+          showMessage?.('雨姐再加 0 地球央行都要印不过来了！', 'info')
+          return
+      }
+      if (principal > 0) {
+          compoundInputs.value.principal = Math.min(YUJIE_MAX_MONEY, principal * 10)
+      }
+      if (monthlyContribution > 0) {
+          compoundInputs.value.monthlyContribution = Math.min(YUJIE_MAX_MONEY, monthlyContribution * 10)
+      }
+  }
+
+  const exitYujieDreamMode = () => {
+      isYujieDreamMode.value = false
+      if (yujieBackupInputs.value) {
+          compoundInputs.value = { ...yujieBackupInputs.value }
+          yujieBackupInputs.value = null
+      }
+      calculateCompoundInterest(false)
+      showMessage?.('⏰ 闹钟响了，雨姐醒醒，继续老实搬砖！', 'info')
+  }
 
   // --- 3. 方法 ---
 
@@ -782,58 +1001,74 @@
           realValue: safeInflation > 0 ? finalTotal / Math.pow(1 + safeInflation / 100, years) : null
       }
 
+      const principalLabel = isYujieDreamMode.value ? '现实搬砖钱' : '累计本金'
+      const interestLabel = isYujieDreamMode.value ? '梦里复利钱' : '累计收益'
+      const totalLabel = isYujieDreamMode.value ? '梦境总资产' : '资产总计'
+
       chartOption.value = {
           backgroundColor: 'transparent',
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
           tooltip: {
               trigger: 'axis',
-              axisPointer: { type: 'shadow' },
-              backgroundColor: 'rgba(18, 18, 18, 0.9)',
-              borderColor: '#8a2be2',
-              borderWidth: 1,
-              textStyle: { color: '#fff' },
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(192, 132, 252, 0.08)' } },
               formatter: (params: any) => {
-                  const year = params[0].name
-                  const principalVal = params[0].value
-                  const interestVal = params[1].value
+                  const items = Array.isArray(params) ? params : [params]
+                  if (!items.length) return ''
+                  const year = String(items[0].name || '')
+                  const principalVal = Number(items[0]?.value || 0)
+                  const interestVal = Number(items[1]?.value || 0)
                   const totalVal = principalVal + interestVal
-                  return `<strong>${year}</strong><br/>
-                                                            累计本金: ${principalVal.toLocaleString()} 元<br/>
-                                                            累计收益: ${interestVal.toLocaleString()} 元<br/>
-                                                            <strong style="color: #8a2be2;">资产总计: ${totalVal.toLocaleString()} 元</strong>`
+                  return formatEvilTooltipCard(
+                      year,
+                      [
+                          { label: principalLabel, value: `${principalVal.toLocaleString()} 元`, color: '#38bdf8' },
+                          { label: interestLabel, value: `${interestVal.toLocaleString()} 元`, color: '#fbbf24' }
+                      ],
+                      {
+                          label: totalLabel,
+                          value: `${totalVal.toLocaleString()} 元`,
+                          color: '#e9d5ff',
+                          bg: 'rgba(192, 132, 252, 0.18)'
+                      }
+                  )
               }
           },
-          legend: { data: ['累计本金', '累计收益'], textStyle: { color: '#b0c4de' }, top: '0%' },
+          legend: { data: [principalLabel, interestLabel], ...EVIL_CHART_BASE_OPTIONS.legend, top: 0 },
           grid: { left: '3%', right: '4%', bottom: '3%', top: '16%', containLabel: true },
           xAxis: {
               type: 'category',
               data: xAxisData,
-              axisLine: { lineStyle: { color: '#b0c4de' } },
-              axisLabel: { color: '#b0c4de' }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11 }
           },
           yAxis: {
               type: 'value',
               name: '金额 (元)',
-              nameTextStyle: { color: '#b0c4de' },
-              axisLine: { show: true, lineStyle: { color: '#b0c4de' } },
-              axisLabel: { color: '#b0c4de' },
-              splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.1)' } }
+              nameTextStyle: { color: '#8fa3b8', fontSize: 11 },
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 11 },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
           },
           series: [
               {
-                  name: '累计本金',
+                  name: principalLabel,
                   type: 'bar',
                   stack: 'total',
                   emphasis: { focus: 'series' },
                   data: principalData,
-                  itemStyle: { color: '#465A7A' }
+                  itemStyle: createEvilBarGradient('#38bdf8', '#0284c7', [0, 0, 0, 0])
               },
               {
-                  name: '累计收益',
+                  name: interestLabel,
                   type: 'bar',
                   stack: 'total',
                   emphasis: { focus: 'series' },
                   data: interestData,
-                  itemStyle: { color: '#FFBF00' }
+                  itemStyle: createEvilBarGradient('#fbbf24', '#d97706', [5, 5, 0, 0])
               }
           ]
       }
@@ -920,75 +1155,89 @@
       // 配置 ECharts
       fireChartOption.value = {
           backgroundColor: 'transparent',
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
           tooltip: {
               trigger: 'axis',
-              axisPointer: { type: 'cross' },
-              backgroundColor: 'rgba(18, 18, 18, 0.9)',
-              borderColor: '#ff4081',
-              textStyle: { color: '#fff' }
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) => {
+                  const items = Array.isArray(params) ? params : [params]
+                  if (!items.length) return ''
+                  return formatEvilTooltipCard(
+                      String(items[0].axisValueLabel || items[0].name || ''),
+                      items.map((p: any) => {
+                          const isExpense = p.seriesName === '当年支出'
+                          return {
+                              label: String(p.seriesName || ''),
+                              value: `${Number(p.value || 0).toLocaleString()} 元`,
+                              color: isExpense ? '#f472b6' : '#38bdf8'
+                          }
+                      })
+                  )
+              }
           },
           legend: {
               data: ['剩余资产', '当年支出'],
-              textStyle: { color: '#b0c4de' },
-              top: '0%'
+              ...EVIL_CHART_BASE_OPTIONS.legend,
+              top: 0
           },
           grid: { left: '3%', right: '4%', bottom: '3%', top: '16%', containLabel: true },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: xAxisData,
-              axisLine: { lineStyle: { color: '#b0c4de' } },
-              axisLabel: { color: '#b0c4de' }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11 }
           },
           yAxis: [
               {
                   type: 'value',
                   name: '剩余资产',
                   position: 'left',
-                  nameTextStyle: { color: '#465A7A' },
-                  axisLine: { show: true, lineStyle: { color: '#465A7A' } },
-                  splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.1)' } },
-                  axisLabel: { color: '#b0c4de' }
+                  nameTextStyle: { color: '#38bdf8', fontSize: 11 },
+                  axisLine: { show: false },
+                  axisTick: { show: false },
+                  splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
+                  axisLabel: { color: '#8fa3b8', fontSize: 11 }
               },
               {
                   type: 'value',
                   name: '当年支出',
                   position: 'right',
-                  nameTextStyle: { color: '#ff4081' },
-                  axisLine: { show: true, lineStyle: { color: '#ff4081' } },
+                  nameTextStyle: { color: '#f472b6', fontSize: 11 },
+                  axisLine: { show: false },
+                  axisTick: { show: false },
                   splitLine: { show: false },
-                  axisLabel: { color: '#ff4081' }
+                  axisLabel: { color: '#f472b6', fontSize: 11 }
               }
           ],
           series: [
               {
                   name: '剩余资产',
                   type: 'line',
-                  smooth: true,
-                  showSymbol: false,
-                  areaStyle: {
-                      color: {
-                          type: 'linear',
-                          x: 0,
-                          y: 0,
-                          x2: 0,
-                          y2: 1,
-                          colorStops: [
-                              { offset: 0, color: 'rgba(70, 90, 122, 0.8)' },
-                              { offset: 1, color: 'rgba(70, 90, 122, 0.1)' }
-                          ]
-                      }
-                  },
-                  itemStyle: { color: '#465A7A' },
+                  smooth: 0.24,
                   data: assetsData,
-                  yAxisIndex: 0
+                  yAxisIndex: 0,
+                  ...createEvilStrategyLineVisual('#38bdf8')
               },
               {
                   name: '当年支出',
                   type: 'line',
-                  smooth: true,
+                  smooth: 0.24,
                   showSymbol: false,
-                  lineStyle: { type: 'dashed' },
-                  itemStyle: { color: '#ff4081' },
+                  symbol: 'circle',
+                  symbolSize: 7,
+                  lineStyle: {
+                      width: 2.2,
+                      color: '#f472b6',
+                      type: [5, 4],
+                      shadowColor: hexToRgba('#f472b6', 0.35),
+                      shadowBlur: 10,
+                      cap: 'round'
+                  },
+                  itemStyle: { color: '#f472b6', borderColor: '#0b1320', borderWidth: 1.5 },
                   data: expenseData,
                   yAxisIndex: 1
               }
@@ -1044,6 +1293,13 @@
       if (isTargetBalanced.value) calculateRebalance()
       calculateCompoundInterest(false)
       calculateFire(false)
+  })
+
+  onBeforeUnmount(() => {
+      if (yujieTapTimer !== null) {
+          window.clearTimeout(yujieTapTimer)
+          yujieTapTimer = null
+      }
   })
 </script>
 
@@ -1123,42 +1379,8 @@
   }
 
   /* 工具网格和卡片 */
-  .tool-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      padding: 0.4rem;
+  .tool-tabs-bar {
       margin-bottom: 1.25rem;
-      background: rgb(255 255 255 / 4%);
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: 12px;
-      backdrop-filter: blur(10px);
-  }
-
-  .tool-tabs button {
-      flex: 1 1 130px;
-      padding: 0.62rem 0.9rem;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: transparent;
-      color: #b0c4de;
-      font: inherit;
-      font-size: 0.9rem;
-      cursor: pointer;
-      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-  }
-
-  .tool-tabs button:hover {
-      color: #fff;
-      background: rgb(192 132 252 / 10%);
-  }
-
-  .tool-tabs button[aria-pressed='true'] {
-      color: #fff;
-      font-weight: 700;
-      background: linear-gradient(135deg, rgb(138 43 226 / 28%), rgb(192 132 252 / 14%));
-      border-color: rgb(192 132 252 / 55%);
-      box-shadow: 0 4px 14px rgb(138 43 226 / 22%);
   }
 
   .tool-card-top {
@@ -1928,6 +2150,244 @@
       .chart-container {
           margin-top: 1.5rem;
           height: 350px;
+      }
+  }
+
+  /* --- 雨姐梦境模式彩蛋 --- */
+  @keyframes yujie-dream-glow {
+      0%,
+      100% {
+          box-shadow: 0 0 0 1px rgb(251 191 36 / 18%), 0 0 26px rgb(138 43 226 / 22%);
+      }
+
+      50% {
+          box-shadow: 0 0 0 1px rgb(251 191 36 / 36%), 0 0 38px rgb(251 191 36 / 18%), 0 0 52px rgb(138 43 226 / 28%);
+      }
+  }
+
+  @keyframes yujie-rain-drift {
+      from {
+          transform: translate3d(0, -18px, 0);
+      }
+
+      to {
+          transform: translate3d(-18px, 42px, 0);
+      }
+  }
+
+  @keyframes yujie-hint-pulse {
+      0%,
+      100% {
+          text-shadow: 0 0 8px rgb(192 132 252 / 55%);
+      }
+
+      50% {
+          text-shadow: 0 0 16px rgb(251 191 36 / 75%), 0 0 24px rgb(192 132 252 / 80%);
+      }
+  }
+
+  .compound-calculator {
+      position: relative;
+  }
+
+  .compound-calculator > :not(.yujie-dream-ambient) {
+      position: relative;
+      z-index: 1;
+  }
+
+  .compound-calculator.yujie-dream-mode {
+      border-color: rgb(251 191 36 / 45%);
+      animation: fadeInUp 0.5s ease-out forwards, yujie-dream-glow 4.2s ease-in-out infinite;
+  }
+
+  .yujie-dream-ambient {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      border-radius: inherit;
+      pointer-events: none;
+  }
+
+  .yujie-dream-ambient::before {
+      position: absolute;
+      inset: -12%;
+      content: '';
+      background: radial-gradient(circle at 15% 18%, rgb(192 132 252 / 18%), transparent 46%),
+          radial-gradient(circle at 86% 12%, rgb(251 191 36 / 14%), transparent 42%),
+          radial-gradient(circle at 75% 88%, rgb(138 43 226 / 16%), transparent 46%);
+  }
+
+  .yujie-dream-ambient::after {
+      position: absolute;
+      inset: -48px;
+      content: '';
+      background-image: radial-gradient(1.5px 1.5px at 24px 36px, rgb(253 230 138 / 85%), transparent),
+          radial-gradient(1.2px 1.2px at 96px 14px, rgb(216 180 254 / 75%), transparent),
+          radial-gradient(1.4px 1.4px at 142px 78px, rgb(253 230 138 / 65%), transparent),
+          linear-gradient(160deg, transparent 48%, rgb(216 180 254 / 22%) 50%, transparent 52%);
+      background-size: 180px 120px, 180px 120px, 180px 120px, 140px 96px;
+      opacity: 0.45;
+      animation: yujie-rain-drift 6.5s linear infinite;
+  }
+
+  .compound-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+  }
+
+  .compound-card-header .card-title {
+      margin-bottom: 0;
+  }
+
+  .compound-easter-title {
+      user-select: none;
+      transition: border-left-color 0.25s ease, text-shadow 0.25s ease;
+  }
+
+  .compound-easter-title.is-hinting {
+      animation: yujie-hint-pulse 0.45s ease-in-out 2;
+  }
+
+  .compound-easter-title.is-dreaming {
+      border-left-color: #fbbf24;
+  }
+
+  .yujie-title-badge {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 0.45rem;
+      font-size: 0.9rem;
+      color: #fde68a;
+      font-weight: 600;
+      vertical-align: middle;
+  }
+
+  .yujie-wake-btn {
+      padding: 0.42rem 0.9rem;
+      font: inherit;
+      font-size: 0.82rem;
+      color: #fef3c7;
+      background: rgb(251 191 36 / 14%);
+      border: 1px solid rgb(251 191 36 / 55%);
+      border-radius: 999px;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+      font-weight: 600;
+      cursor: pointer;
+  }
+
+  .yujie-wake-btn:hover {
+      background: rgb(251 191 36 / 26%);
+      border-color: rgb(253 230 138 / 85%);
+      transform: translateY(-1px);
+  }
+
+  .yujie-dream-panel {
+      padding: 0.9rem 1.05rem;
+      margin-bottom: 1.25rem;
+      background: linear-gradient(135deg, rgb(138 43 226 / 16%), rgb(251 191 36 / 10%));
+      border: 1px solid rgb(251 191 36 / 30%);
+      border-radius: 10px;
+  }
+
+  .yujie-dream-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+  }
+
+  .yujie-dream-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: #e9d5ff;
+  }
+
+  .yujie-dream-count strong {
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .yujie-dream-stage {
+      padding: 0.14rem 0.55rem;
+      font-size: 0.75rem;
+      color: #fef3c7;
+      background: rgb(251 191 36 / 18%);
+      border: 1px solid rgb(251 191 36 / 40%);
+      border-radius: 999px;
+      font-weight: 600;
+  }
+
+  .yujie-dream-rate-note {
+      font-size: 0.76rem;
+      color: #fcd34d;
+  }
+
+  .yujie-dream-pills button.active {
+      color: #fef3c7;
+      background: linear-gradient(135deg, rgb(138 43 226 / 38%), rgb(251 191 36 / 24%));
+      border-color: rgb(251 191 36 / 70%);
+  }
+
+  .yujie-dream-pills .yujie-add-zero-btn {
+      color: #fde68a;
+      background: rgb(251 191 36 / 14%);
+      border-color: rgb(251 191 36 / 48%);
+  }
+
+  .yujie-dream-pills .yujie-add-zero-btn:hover {
+      color: #fff;
+      background: rgb(251 191 36 / 28%);
+      border-color: rgb(253 230 138 / 80%);
+  }
+
+  .yujie-dream-comment {
+      margin: 0.7rem 0 0;
+      font-size: 0.88rem;
+      color: #f3e8ff;
+      line-height: 1.6;
+  }
+
+  .yujie-dream-fade-enter-active,
+  .yujie-dream-fade-leave-active {
+      transition: opacity 0.28s ease, transform 0.28s ease;
+  }
+
+  .yujie-dream-fade-enter-from,
+  .yujie-dream-fade-leave-to {
+      opacity: 0;
+      transform: translateY(-6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+      .compound-calculator.yujie-dream-mode {
+          animation: none;
+          opacity: 1;
+      }
+
+      .yujie-dream-ambient::after,
+      .compound-easter-title.is-hinting {
+          animation: none;
+      }
+  }
+
+  @media (max-width: 768px) {
+      .compound-card-header {
+          align-items: flex-start;
+          flex-direction: column;
+      }
+
+      .yujie-dream-top {
+          align-items: flex-start;
+          flex-direction: column;
       }
   }
 

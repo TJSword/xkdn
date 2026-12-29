@@ -32,7 +32,7 @@ module.exports = {
         'selector-pseudo-element-no-unknown': [
             true,
             {
-                ignorePseudoElements: ['v-deep']
+                ignorePseudoElements: ['v-deep', 'picker-icon']
             }
         ],
         'selector-pseudo-class-no-unknown': [

@@ -114,7 +114,8 @@ h2 { padding-left: 1rem; margin: 0 0 0.5rem; color: #fff; border-left: 4px solid
 .payments-filters { margin: 0; padding: 0.55rem; background: rgb(0 0 0 / 18%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 8px; }
 input, select, button { padding: 0.5rem 0.75rem; border: 1px solid rgb(255 255 255 / 15%); border-radius: 6px; background: #262626; color: inherit; font: inherit; }
 .payments-select { position: relative; }
-.payments-select select { appearance: none; padding-right: 2.5rem; color-scheme: dark; }
+.payments-select select { -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 2.5rem; color-scheme: dark; }
+.payments-select select::picker-icon { display: none; }
 .payments-select::after { content: ''; position: absolute; right: 1rem; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid #b0c4de; border-bottom: 1.5px solid #b0c4de; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }

@@ -19,6 +19,8 @@
     :placeholder="source.placeholder"
     :help-text="source.helpText"
     :preview-label="source.previewLabel"
+    :input-label="source.inputLabel"
+    :save-button-label="source.saveButtonLabel"
     :status="statuses[source.key]"
     :expanded="expandedSource === source.key"
     :saving="loadingState[source.key].saving"
@@ -40,7 +42,7 @@ import CookieSourceCard, {
   type CookieSourceStatus
 } from './CookieSourceCard.vue'
 
-type SourceKey = 'jisilu' | 'guoren' | 'tonghuashun'
+type SourceKey = 'jisilu' | 'guoren' | 'tonghuashun' | 'fuyao'
 
 interface SourceConfig {
   key: SourceKey
@@ -49,6 +51,8 @@ interface SourceConfig {
   placeholder: string
   helpText: string
   previewLabel: string
+  inputLabel?: string
+  saveButtonLabel?: string
   supportsReset: boolean
   configFn: string
   checkCall: { name: string; data: Record<string, any> }
@@ -100,6 +104,21 @@ const sourceConfigs: readonly SourceConfig[] = [
     checkCall: { name: 'tonghuashunAccountConfig', data: { action: 'check' } },
     checkSuccessFallback: '同花顺子账户数据正常',
     resetSuccessFallback: ''
+  },
+  {
+    key: 'fuyao',
+    title: '同花顺金融数据 API Key',
+    description: '用于纳指场外 QDII 申购额度参考、LOF 场内行情官方兜底与交易日历对账，完整凭据仅保存在云数据库。',
+    placeholder: '在这里粘贴同花顺金融数据平台（fuyao.aicubes.cn/admin）签发的 API Key',
+    helpText: '保存后点击“检查有效性”会同时校验 API Key 连通性与交易日历对账（只读，不修改现有日历）。',
+    previewLabel: 'API Key 状态',
+    inputLabel: 'API Key',
+    saveButtonLabel: '保存 API Key',
+    supportsReset: false,
+    configFn: 'fuyaoApiConfig',
+    checkCall: { name: 'fuyaoApiConfig', data: { action: 'check' } },
+    checkSuccessFallback: '同花顺金融数据 API Key 状态正常',
+    resetSuccessFallback: ''
   }
 ]
 
@@ -117,7 +136,8 @@ function createEmptyStatus(): CookieSourceStatus {
 const statuses = reactive<Record<SourceKey, CookieSourceStatus>>({
   jisilu: createEmptyStatus(),
   guoren: createEmptyStatus(),
-  tonghuashun: createEmptyStatus()
+  tonghuashun: createEmptyStatus(),
+  fuyao: createEmptyStatus()
 })
 
 const loadingState = reactive<
@@ -125,7 +145,8 @@ const loadingState = reactive<
 >({
   jisilu: { saving: false, checking: false, resetting: false },
   guoren: { saving: false, checking: false, resetting: false },
-  tonghuashun: { saving: false, checking: false, resetting: false }
+  tonghuashun: { saving: false, checking: false, resetting: false },
+  fuyao: { saving: false, checking: false, resetting: false }
 })
 
 const expandedSource = ref<SourceKey | null>(null)
@@ -174,6 +195,8 @@ async function fetchSourceStatus(key: SourceKey) {
       statuses[key].lastCheckStatus = normalizeHealthStatus(data.lastCheckStatus)
       if (!statuses[key].configured) {
         statuses[key].lastCheckMessage = ''
+      } else if (!statuses[key].lastCheckMessage && data.lastCheckMessage) {
+        statuses[key].lastCheckMessage = data.lastCheckMessage
       }
     }
   } catch (error) {
@@ -187,9 +210,10 @@ function toggleSource(key: SourceKey) {
 
 async function saveSourceCookie(key: SourceKey, cookie: string) {
   const config = getSourceConfig(key)
+  const credentialLabel = config.inputLabel || 'Cookie'
   const trimmed = cookie.trim()
   if (!trimmed) {
-    showMessage('Cookie 不能为空', 'warning')
+    showMessage(`${credentialLabel}不能为空`, 'warning')
     return
   }
 
@@ -209,7 +233,7 @@ async function saveSourceCookie(key: SourceKey, cookie: string) {
     expandedSource.value = null
     showMessage(`${config.title}已保存`, 'success')
   } catch (error: any) {
-    showMessage(error.message || 'Cookie 保存失败', 'error')
+    showMessage(error.message || `${credentialLabel}保存失败`, 'error')
   } finally {
     loadingState[key].saving = false
   }

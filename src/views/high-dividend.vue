@@ -189,9 +189,10 @@
           <div class="card-header-row nav-chart-header">
             <div class="chart-title-row">
               <h2 class="card-title">高股息策略 vs 沪深300</h2>
-              <div class="chart-scale-toggle" aria-label="净值坐标类型">
-                <button type="button" :class="{ active: chartScaleMode === 'value' }" @click="chartScaleMode = 'value'">线性</button>
-                <button type="button" :class="{ active: chartScaleMode === 'log' }" @click="chartScaleMode = 'log'">对数</button>
+              <div class="chart-scale-toggle" style="--xk-scale-accent: #5bb8ad" aria-label="净值坐标类型">
+                <span :class="['chart-scale-thumb', { 'is-log': chartScaleMode === 'log' }]" aria-hidden="true" />
+                <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'value' }]" @click="chartScaleMode = 'value'">线性</button>
+                <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'log' }]" @click="chartScaleMode = 'log'">对数</button>
               </div>
             </div>
             <ChartDateRangePicker
@@ -223,7 +224,7 @@
                 <tr v-for="row in monthlyRows" :key="row.year">
                   <td class="year-col">{{ row.year }}</td>
                   <td v-for="(month, index) in row.months" :key="index" :style="getHeatmapStyle(month)" class="cell-val">
-                    <button v-if="month !== null" type="button" @click="openMonthlyCalendar(row.year, index + 1, month)">{{ month }}%</button>
+                    <button v-if="month !== null" class="month-return-button" type="button" @click="openMonthlyCalendar(row.year, index + 1, month)">{{ month }}%</button>
                   </td>
                   <td :style="getHeatmapStyle(row.total)" class="year-total">{{ row.total }}%</td>
                 </tr>
@@ -262,10 +263,14 @@
           <h2 class="card-title">常见问题 (FAQ)</h2>
           <div class="faq-container">
             <div v-for="(item, index) in faqList" :key="item.question" class="faq-item">
-              <button type="button" class="faq-question" @click="toggleFaq(index)">
-                <span>{{ item.question }}</span><em :class="{ open: openFaqIndex === index }">+</em>
+              <button type="button" class="faq-question" :aria-expanded="openFaqIndex === index" @click="toggleFaq(index)">
+                <span>{{ item.question }}</span><span :class="['faq-icon', { 'is-open': openFaqIndex === index }]">+</span>
               </button>
-              <div v-if="openFaqIndex === index" class="faq-answer"><p>{{ item.answer }}</p></div>
+              <div :class="['faq-answer-shell', { 'is-open': openFaqIndex === index }]" :aria-hidden="openFaqIndex !== index">
+                <div class="faq-answer-inner">
+                  <div class="faq-answer"><p>{{ item.answer }}</p></div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -310,6 +315,12 @@
   import { CanvasRenderer } from 'echarts/renderers'
   import VChart from 'vue-echarts'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
+  import {
+      createEvilBenchmarkSeriesVisual,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilComparisonTooltip
+  } from '@/plugins/echarts/evilChartPreset'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
   import StrategyUpdateBadge from '@/components/StrategyUpdateBadge.vue'
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
@@ -442,16 +453,28 @@
   }
 
   const navChartOption = computed(() => ({
-      animationDuration: 650,
-      color: ['#5bb8ad', '#64748b'],
-      tooltip: { trigger: 'axis', valueFormatter: (value: number) => Number(value).toFixed(3) },
-      legend: { top: 0, data: ['高股息策略', '沪深300'], textStyle: { color: '#d8e4f2' } },
+      animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+      animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+      animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+      animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+      color: ['#5bb8ad', '#94a3b8'],
+      tooltip: {
+          trigger: 'axis',
+          ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+          axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+          formatter: (params: any) =>
+              formatEvilComparisonTooltip(params, {
+                  isLogScale: false,
+                  rebaseValue: 1000
+              })
+      },
+      legend: { top: 2, data: ['高股息策略', '沪深300'], ...EVIL_CHART_BASE_OPTIONS.legend },
       grid: { top: 52, left: 24, right: 30, bottom: 42, containLabel: true },
-      xAxis: { type: 'category', data: selectedRange.value.dates, boundaryGap: false, axisLine: { lineStyle: { color: '#52677d' } }, axisLabel: { color: '#b0c4de', hideOverlap: true } },
-      yAxis: { type: chartScaleMode.value, axisLabel: { color: '#b0c4de' }, splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)' } } },
+      xAxis: { type: 'category', data: selectedRange.value.dates, boundaryGap: false, axisTick: { show: false }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }, axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true } },
+      yAxis: { type: chartScaleMode.value, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#8fa3b8', fontSize: 11 }, splitLine: EVIL_CHART_BASE_OPTIONS.splitLine },
       series: [
-          { name: '高股息策略', type: 'line', data: rebase(selectedRange.value.strategy), markLine: createStrategyLiveMarker(series.value.dates, '2026-07-21', selectedRange.value.dates), symbol: 'none', lineStyle: { width: 3 }, areaStyle: { color: 'rgba(22, 101, 52, 0.18)' } },
-          { name: '沪深300', type: 'line', data: rebase(selectedRange.value.benchmark), symbol: 'none', lineStyle: { width: 1.8, type: 'dashed' } }
+          { name: '高股息策略', type: 'line', data: rebase(selectedRange.value.strategy), markLine: createStrategyLiveMarker(series.value.dates, '2026-07-21', selectedRange.value.dates), ...createEvilStrategyLineVisual('#5bb8ad'), smooth: 0.2 },
+          { name: '沪深300', type: 'line', data: rebase(selectedRange.value.benchmark), ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.72)'), smooth: 0.2 }
       ]
   }))
 
@@ -671,12 +694,12 @@
 
   .nav-chart-header { align-items: flex-end; }
   .chart-title-row { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
-  .chart-scale-toggle { display: inline-flex; padding: 0.2rem; background: rgb(0 0 0 / 24%); border: 1px solid rgb(255 255 255 / 8%); border-radius: 7px; }
-  .chart-scale-toggle button { padding: 0.3rem 0.62rem; font-size: 0.75rem; color: #8392a5; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-toggle button.active { color: #1c1917; background: var(--accent); }
+
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   .echart-container { margin-top: 0.5rem; width: 100%; height: 350px; }
-  .stats-bar { padding: 1rem; margin-top: 1rem; background: rgb(0 0 0 / 20%); border-radius: 8px; grid-template-columns: repeat(5, 1fr); }
+  .stats-bar { padding: 0.75rem; margin-top: 1rem; background: rgb(8 14 24 / 52%); border: 1px solid rgb(148 180 210 / 12%); border-radius: 10px; grid-template-columns: repeat(5, 1fr); gap: 0.65rem; }
+  .stats-bar > div { padding: 0.6rem 0.5rem; background: rgb(15 24 38 / 38%); border: 1px solid rgb(148 180 210 / 8%); border-radius: 8px; transition: transform var(--xk-dur-base) var(--xk-ease-out), border-color var(--xk-dur-base) var(--xk-ease-out), background-color var(--xk-dur-base) var(--xk-ease-out); }
+  .stats-bar > div:hover { background: rgb(20 34 52 / 60%); border-color: rgb(91 184 173 / 36%); transform: translateY(-2px); }
   .stats-bar strong { font-size: 1.05rem; }
 
   .heatmap-table { min-width: 840px; table-layout: fixed; }
@@ -686,7 +709,8 @@
   .year-col, .year-total { font-weight: 700; }
 
   .risk-summary-grid { margin-bottom: 1.6rem; grid-template-columns: repeat(3, 1fr); }
-  .risk-summary-grid div { padding: 1.1rem; background: rgb(0 0 0 / 20%); border: 1px solid rgb(255 255 255 / 7%); border-radius: 8px; }
+  .risk-summary-grid div { padding: 1.1rem; background: rgb(0 0 0 / 20%); border: 1px solid rgb(148 180 210 / 12%); border-radius: 10px; transition: transform var(--xk-dur-base) var(--xk-ease-out), border-color var(--xk-dur-base) var(--xk-ease-out), background-color var(--xk-dur-base) var(--xk-ease-out); }
+  .risk-summary-grid div:hover { background: rgb(20 34 52 / 54%); border-color: rgb(91 184 173 / 36%); transform: translateY(-2px); }
   .risk-summary-grid strong, .risk-summary-grid small { display: block; }
   .risk-summary-grid strong { margin-bottom: 0.35rem; font-size: 1.35rem; color: var(--accent); }
   .risk-summary-grid small { font-size: 0.73rem; color: #8392a5; }
@@ -701,8 +725,7 @@
   .faq-item { border-bottom: 1px solid rgb(255 255 255 / 9%); }
   .faq-item:last-child { border-bottom: 0; }
   .faq-question { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; width: 100%; text-align: left; color: #fff; background: none; border: 0; cursor: pointer; }
-  .faq-question em { font-size: 1.4rem; color: var(--accent); font-style: normal; transition: transform 0.2s ease; }
-  .faq-question em.open { transform: rotate(45deg); }
+  .faq-icon { font-size: 1.45rem; font-weight: 700; color: var(--accent); }
   .faq-answer p { padding: 0 0 1rem; margin: 0; font-size: 0.88rem; color: #9fb2cc; line-height: 1.75; }
   @keyframes fade-in-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 

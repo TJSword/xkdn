@@ -31,20 +31,20 @@
           <div class="content-card">
             <h2 class="card-title">策略简介</h2>
             <p class="card-description">
-              含权策略围绕可转债发行前的正股机会展开，用量化方式寻找单位股价中嵌入更多配债价值的股票。策略以事件驱动和权利价值重估为基础，按照动态含权量对候选标的进行排序，选择排名靠前的 5 只股票等权持有，并在每个交易日更新行情。常规调仓安排在每周四；若持仓股到达股权登记日，则会生成临时调出建议。
+              含权策略围绕可转债发行前的正股机会展开，通过量化模型综合评估发行进度确定性、事件时间窗口与隐含配债价值，筛选更具性价比的正股组合；同时引入持仓排名缓冲与风控退出机制，在降低无效换手的同时，于股权登记日等关键事件边界坚决离场并补位。
             </p>
             <div class="strategy-facts-grid" aria-label="策略要素速览">
               <div class="strategy-fact-item">
                 <span>配置标的</span>
-                <strong>拟发行可转债的正股</strong>
+                <strong>拟发行可转债的优质正股</strong>
               </div>
               <div class="strategy-fact-item">
                 <span>持仓结构</span>
-                <strong>动态含权前 5 只 · 等权分散</strong>
+                <strong>4 只精选正股 · 目标等权配置</strong>
               </div>
               <div class="strategy-fact-item">
                 <span>调仓节奏</span>
-                <strong>周四 14:40 常规 · 登记日临时调出</strong>
+                <strong>交易日尾盘检查 · 信号触发调仓</strong>
               </div>
               <div class="strategy-fact-item">
                 <span>参与提示</span>
@@ -59,9 +59,9 @@
               本策略将“未来可配债权利”视为正股价格里会被市场逐步重估的隐含价值，不依赖对单只股票短期涨跌的主观判断，而是系统化捕捉权利价值重估过程：
             </p>
             <ul class="idea-list">
-              <li><b>百元含权定价：</b>当发债确定性提高后，百元含权量越高的正股，单位股价中嵌入的转债配售价值越丰厚。</li>
-              <li><b>事件催化关注：</b>配债权利越便宜、临近发行的标的，越容易吸引抢权资金与套利资金提前布局。</li>
-              <li><b>分散与低换手纪律：</b>坚持 Top5 等权分散个股与事件落空风险，交易日跟踪检查、持仓不变则不操作以减少无效换手。</li>
+              <li><b>事件窗口与进度过滤：</b>结合发行审核进度与排队时间窗口进行多维筛选，过滤长期滞留或不确定性较高的标的，聚焦临近发行窗口的机会。</li>
+              <li><b>隐含含权与排名缓冲：</b>以动态配债价值为核心进行综合排序，并对已有持仓设置排名缓冲区，减少震荡行情下的无效换手。</li>
+              <li><b>尾盘纪律与事件退出：</b>每个交易日尾盘检查组合信号，未触发条件时静默持有；到达股权登记日或触发风控退出条件时坚决离场并补位。</li>
             </ul>
           </div>
         </div>
@@ -89,80 +89,83 @@
               </button>
             </div>
           </div>
-          <p class="card-description">
-            {{ latestPortfolioDescription }}
+          <div class="holdings-note">
+            <strong>前 4 买入，前 9 持有</strong>
+            <span>本期排名依据 {{ realtimeTradeDate || staticLatestDate }} 尾盘数据生成；现有持仓跌出持仓缓冲区、到达股权登记日或触发风控条件时调出。</span>
+          </div>
+          <div class="rank-rule-strip" aria-label="排名缓冲规则">
+            <span class="entry">第 1—4 名 · 买入候选区</span>
+            <span class="buffer">第 5—9 名 · 持有缓冲区</span>
+            <span class="exit">第 10 名以后 · 退出区</span>
+          </div>
+          <div class="position-management-note">
+            <strong>组合与风控规则</strong>
+            <span>模型结合发行进度与含权价值综合排序，目标持有 4 只等权配置（各 25%）；单只持仓在跌出持仓区、到达股权登记日或触发持有期风控时自动轮换。</span>
+          </div>
+          <div class="portfolio-view-header">
+            <h3 class="section-heading">持仓与排名</h3>
+            <div class="portfolio-view-toggle" aria-label="持仓与排名视图">
+              <button type="button" :class="{ active: portfolioView === 'holdings' }" :aria-pressed="portfolioView === 'holdings'" @click="portfolioView = 'holdings'">
+                <span>当前持仓</span><em>{{ sortedPortfolioRows.length }}</em>
+              </button>
+              <button type="button" :class="{ active: portfolioView === 'ranking' }" :aria-pressed="portfolioView === 'ranking'" @click="portfolioView = 'ranking'">
+                <span>完整排名</span><em>{{ rankingCandidateRows.length }}</em>
+              </button>
+            </div>
+          </div>
+          <p class="adjustment-note">
+            {{ portfolioView === 'holdings'
+              ? '当前持仓按本期综合排名由前到后展示；位于第 5—9 名的已有持仓仍处于持有缓冲区。'
+              : '排名前 4 只作为新股买入候选，第 5—9 名只对已有持仓提供缓冲，不代表组合同时持有 9 只股票。' }}
           </p>
-          <div v-if="latestPortfolioRows.length" class="table-wrapper">
-            <table class="portfolio-table">
+          <div class="table-container combined-table-container">
+            <table class="combined-portfolio-table" :class="{ 'is-ranking-view': portfolioView === 'ranking' }">
               <thead>
                 <tr>
-                  <th>代码</th>
-                  <th>名称</th>
-                  <th>价格</th>
-                  <th>每股配售额</th>
-                  <th :aria-sort="rightsSortDirection === 'desc' ? 'descending' : 'ascending'">
-                    <button class="rights-sort-button" type="button" :aria-label="rightsSortDirection === 'desc' ? '动态含权量当前降序，点击升序排列' : '动态含权量当前升序，点击降序排列'" @click="rightsSortDirection = rightsSortDirection === 'desc' ? 'asc' : 'desc'">动态含权量 <span aria-hidden="true">{{ rightsSortDirection === 'desc' ? '↓' : '↑' }}</span></button>
-                  </th>
-                  <th>权重</th>
-                  <th>股权登记日</th>
+                  <th>本期排名</th><th>股票代码</th><th>股票名称</th><th>最新价</th><th>动态含权量</th><th>公告日期</th><th>股权登记日</th><th>排名区域</th><th>最新权重</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in sortedPortfolioRows" :key="`${row.code}-${row.bondName}`">
-                  <td>{{ row.code }}</td>
-                  <td>{{ row.name }}</td>
-                  <td>{{ formatNumber(row.price, 2) }}</td>
-                  <td>{{ formatNumber(row.ration, 3) }}</td>
-                  <td class="text-red">{{ formatNumber(row.dynamicRights, 2) }}</td>
-                  <td>{{ row.weight }}</td>
+                <tr
+                  v-for="row in displayedPortfolioRows"
+                  :key="`${portfolioView}-${row.stockCode}`"
+                  :class="{
+                    'ranking-buffer-start': portfolioView === 'ranking' && row.currentRank === 5,
+                    'ranking-exit-start': portfolioView === 'ranking' && row.currentRank === 10,
+                    'portfolio-ranking-row': portfolioCodes.has(row.stockCode)
+                  }"
+                >
+                  <td class="rank-cell">{{ row.currentRank || '池外' }}</td>
+                  <td class="code-cell">{{ row.stockCode }}</td>
+                  <td class="name-cell">{{ row.stockName }}</td>
+                  <td>{{ formatNumber(row.latestPrice, 2) }}</td>
+                  <td class="rights-cell">{{ formatNumber(row.dynamicRights, 2) }}</td>
+                  <td
+                    :class="[
+                      'announce-date-cell',
+                      {
+                        'is-timeout-exceeded': canForceRefresh && isTimeoutExceeded(getStageNaturalDays(row)),
+                        'is-timeout-near': canForceRefresh && isTimeoutNear(getStageNaturalDays(row))
+                      }
+                    ]"
+                  >
+                    <span>{{ formatRecordDate(row.stageDate || row.progressDate || '') }}</span>
+                    <small v-if="canForceRefresh && getStageNaturalDays(row) !== null">{{ getStageNaturalDays(row) }}天</small>
+                  </td>
                   <td :class="['record-date-cell', { 'is-imminent': getRecordDateStatus(row.recordDate) }]">
                     <span>{{ formatRecordDate(row.recordDate) }}</span>
                     <small v-if="getRecordDateStatus(row.recordDate)">{{ getRecordDateStatus(row.recordDate) }}</small>
                   </td>
+                  <td><span :class="['rank-zone-badge', getRankZoneClass(row.currentRank)]">{{ getRankZoneLabel(row.currentRank) }}</span></td>
+                  <td :class="{ 'target-weight': portfolioCodes.has(row.stockCode) }">{{ formatWeight(getRowWeight(row)) }}</td>
                 </tr>
+                <tr v-if="!displayedPortfolioRows.length"><td colspan="9">暂无持仓与排名数据</td></tr>
               </tbody>
             </table>
           </div>
-          <div v-else class="empty-state">暂无最新组合数据。</div>
-          <section class="rotation-watch" aria-labelledby="rotation-watch-title">
-            <div class="rotation-watch-header">
-              <div>
-                <h3 id="rotation-watch-title" class="rotation-watch-title">未来轮入观察</h3>
-                <p class="rotation-watch-description">展示当前持仓之外、值得持续关注的候选标的。</p>
-              </div>
-              <span class="rotation-watch-badge">观察中</span>
-            </div>
-            <div v-if="rotationWatchRows.length" class="rotation-candidate-grid">
-              <article v-for="row in rotationWatchRows" :key="row.stockCode" class="rotation-candidate-card">
-                <div class="rotation-candidate-card-header">
-                  <span class="rotation-candidate-label">候选标的</span>
-                  <span class="rotation-candidate-status">观察中</span>
-                </div>
-                <div class="rotation-candidate-security">
-                  <strong>{{ row.stockName }}</strong>
-                  <span>{{ row.stockCode }}</span>
-                </div>
-                <div class="rotation-candidate-data-grid">
-                  <div>
-                    <span>最新价</span>
-                    <strong>{{ formatNumber(row.latestPrice, 2) }}</strong>
-                  </div>
-                  <div>
-                    <span>动态含权量</span>
-                    <strong class="text-red">{{ formatNumber(row.dynamicRights, 2) }}</strong>
-                  </div>
-                  <div>
-                    <span>当前排名</span>
-                    <strong>{{ row.currentRank ? `第 ${row.currentRank} 名` : '—' }}</strong>
-                  </div>
-                </div>
-              </article>
-            </div>
-            <div v-else class="rotation-watch-empty">本周观察名单将在下一次策略刷新后展示。</div>
-            <p class="rotation-watch-note">候选标的不计入当前持仓，不构成即时调仓建议。</p>
-          </section>
           <template v-if="realtimeRows.length">
-            <h3 class="card-subtitle">组合调仓指引</h3>
+            <h3 class="card-subtitle">调仓安排</h3>
+            <p class="adjustment-note">{{ latestPortfolioDescription }}</p>
             <div class="adjustments-grid">
               <div class="adjustment-block">
                 <h4 class="adjustment-title sell">↓ 建议调出</h4>
@@ -198,15 +201,16 @@
           title="最新持仓与调仓建议"
           description="最新持仓、动态含权量及调入调出建议属于会员内容，开通后可查看完整操作指引。"
           accent="#8f97d8"
-          :highlights="['前 5 高含权正股持仓', '周四 14:40 与登记日预警', '实时排名与分时换仓对比']"
-          :preview-columns="['股票名称', '动态含权量', '当前排名', '登记日', '操作']"
+          :highlights="['4 只精选含权正股（目标等权）', '交易日尾盘检查与事件风控', '持仓与完整排名实时追踪']"
+          :preview-columns="['股票名称', '动态含权量', '公告日期', '排名区域', '最新权重']"
         />
 
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
             <div class="chart-title-row">
               <h2 class="card-title">含权策略 vs 沪深300</h2>
-              <div class="chart-scale-toggle" aria-label="净值坐标类型">
+              <div class="chart-scale-toggle" style="--xk-scale-accent: #8f97d8" aria-label="净值坐标类型">
+                <span :class="['chart-scale-thumb', { 'is-log': chartScaleMode === 'log' }]" aria-hidden="true" />
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'value' }]" :aria-pressed="chartScaleMode === 'value'" @click="chartScaleMode = 'value'">线性</button>
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'log' }]" :aria-pressed="chartScaleMode === 'log'" @click="chartScaleMode = 'log'">对数</button>
               </div>
@@ -350,12 +354,16 @@
           <h2 class="card-title">常见问题 (FAQ)</h2>
           <div class="faq-container">
             <div v-for="(item, index) in faqList" :key="item.question" class="faq-item">
-              <button class="faq-question" @click="toggleFaq(index)">
+              <button type="button" class="faq-question" :aria-expanded="openFaqIndex === index" @click="toggleFaq(index)">
                 <span>{{ item.question }}</span>
                 <span :class="['faq-icon', { 'is-open': openFaqIndex === index }]">+</span>
               </button>
-              <div v-if="openFaqIndex === index" class="faq-answer">
-                <p>{{ item.answer }}</p>
+              <div :class="['faq-answer-shell', { 'is-open': openFaqIndex === index }]" :aria-hidden="openFaqIndex !== index">
+                <div class="faq-answer-inner">
+                  <div class="faq-answer">
+                    <p>{{ item.answer }}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -415,6 +423,17 @@
   import VChart from 'vue-echarts'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import {
+      createEvilBenchmarkSeriesVisual,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilComparisonTooltip
+  } from '@/plugins/echarts/evilChartPreset'
+  import {
+      extractRightsRealtimeWeightSources,
+      mergeRightsPortfolioWeights,
+      type RightsWeightHolding
+  } from '@/utils/rightsWeights'
+  import {
       calculateDrawdownAnalysis,
       calculateMonthlyReturns,
       calculateMonthlySummary,
@@ -438,6 +457,8 @@
       dateList: string[]
       strategyData: number[]
       dailyReturn?: number[]
+      latestHoldings?: RightsWeightHolding[]
+      latestClosingHoldings?: RightsWeightHolding[]
   }
 
   interface RealtimeRow {
@@ -456,23 +477,16 @@
       currentRank?: number | null
       weight?: number
       reason?: string
+      tier?: number | null
+      stageLabel?: string
+      stageDate?: string
+      daysInStage?: number | null
   }
 
   interface RealtimeAdjustments {
       buys: RealtimeRow[]
       sells: RealtimeRow[]
       unchanged: RealtimeRow[]
-  }
-
-  interface PortfolioDisplayRow {
-      code: string
-      name: string
-      bondName: string
-      price: number | string | null
-      ration: number | string | null
-      dynamicRights: number | string | null
-      weight: string
-      recordDate: string
   }
 
   const router = useRouter()
@@ -511,7 +525,9 @@
   const selectedEndIndex = ref(0)
 
   const realtimeRows = ref<RealtimeRow[]>([])
-  const rotationWatchRows = ref<RealtimeRow[]>([])
+  const realtimeCandidates = ref<RealtimeRow[]>([])
+  const realtimeWeightSources = ref<RightsWeightHolding[][]>([])
+  const portfolioView = ref<'holdings' | 'ranking'>('holdings')
   const realtimeUpdatedAt = ref('')
   const realtimeTradeDate = ref('')
   const realtimePreviousTradeDate = ref('')
@@ -528,7 +544,7 @@
       initialComparisonPairs.value = suggestComparisonPairs(rankingRows.value, rankingComparisonContext.value)
       comparisonVisible.value = true
   }
-  const comparisonStocks = computed(() => [...new Map([...realtimeRows.value, ...rankingRows.value, ...rankingOutsideHoldings.value].map(row => [row.stockCode, { stockCode: row.stockCode, stockName: row.stockName }])).values()])
+  const comparisonStocks = computed(() => [...new Map([...realtimeRows.value, ...realtimeCandidates.value, ...rankingRows.value, ...rankingOutsideHoldings.value].map(row => [row.stockCode, { stockCode: row.stockCode, stockName: row.stockName }])).values()])
   const rankingLoading = ref(false)
   const rankingError = ref('')
   const rankingRows = ref<Array<RealtimeRow & { isHolding: boolean; source: string }>>([])
@@ -565,22 +581,81 @@
   const canViewPremiumContent = computed(() => userStore.isVip || userStore.userInfo?.admin === true)
   const canForceRefresh = computed(() => userStore.userInfo?.admin === true)
   const monthLabels = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-  const staticLatestDate = '2026-06-04'
-  const staticLatestHoldings = [
-      { code: '603339', name: '四方科技', bondName: '', price: 13.29, ration: '', dynamicRights: 24.88, weight: '20.00%', recordDate: '' },
-      { code: '600456', name: '宝钛股份', bondName: '', price: 31.07, ration: '', dynamicRights: 23.49, weight: '20.00%', recordDate: '' },
-      { code: '000422', name: '湖北宜化', bondName: '', price: 13.31, ration: '', dynamicRights: 22.93, weight: '20.00%', recordDate: '' },
-      { code: '603809', name: '豪能股份', bondName: '', price: 9.99, ration: '', dynamicRights: 19.14, weight: '20.00%', recordDate: '' },
-      { code: '300815', name: '玉禾田', bondName: '', price: 19.5, ration: '', dynamicRights: 19.1, weight: '20.00%', recordDate: '' }
+  const staticLatestDate = '2026-12-11'
+  const staticLatestHoldings: RealtimeRow[] = [
+      {
+          stockCode: '600368',
+          stockName: '五洲交通',
+          bondCode: '',
+          bondName: '',
+          progress: '',
+          progressDate: '2026-08-21',
+          recordDate: '',
+          latestPrice: 4.04,
+          totalShares: null,
+          ration: null,
+          dynamicRights: 46.13,
+          currentRank: 1,
+          weight: 0.2351,
+          stageDate: '2026-08-21'
+      },
+      {
+          stockCode: '301631',
+          stockName: '壹连科技',
+          bondCode: '',
+          bondName: '',
+          progress: '',
+          progressDate: '2026-10-26',
+          recordDate: '',
+          latestPrice: 45.56,
+          totalShares: null,
+          ration: null,
+          dynamicRights: 20.18,
+          currentRank: 2,
+          weight: 0.2283,
+          stageDate: '2026-10-26'
+      },
+      {
+          stockCode: '688372',
+          stockName: '伟测科技',
+          bondCode: '',
+          bondName: '',
+          progress: '',
+          progressDate: '2026-11-13',
+          recordDate: '',
+          latestPrice: 96.98,
+          totalShares: null,
+          ration: null,
+          dynamicRights: 12.2,
+          currentRank: 5,
+          weight: 0.2713,
+          stageDate: '2026-11-13'
+      },
+      {
+          stockCode: '603043',
+          stockName: '广州酒家',
+          bondCode: '',
+          bondName: '',
+          progress: '',
+          progressDate: '2026-11-06',
+          recordDate: '',
+          latestPrice: 15.48,
+          totalShares: null,
+          ration: null,
+          dynamicRights: 8.84,
+          currentRank: 6,
+          weight: 0.2653,
+          stageDate: '2026-11-06'
+      }
   ]
   const faqList = [
       {
           question: '如何参与该策略？最低资金门槛是多少？',
-          answer: '策略持仓可能包含创业板和科创板个股，因此参与者需要开通相应交易权限。历史回测中部分股票单价较高，考虑 Top5 等权配置和整手交易，理论上的最低资金门槛约为 10 万元。常规情况下，只需在每周四下午 2:40 确认信号并按建议调仓；但系统也会在每个交易日检查持仓是否到达股权登记日，因此其他交易日偶尔也可能产生临时调仓信号。请务必留意这类提示。'
+          answer: '策略持仓可能包含创业板和科创板个股，因此参与者需要开通相应交易权限。历史回测中部分股票单价较高，考虑 4 只等权配置（每只目标仓位 25%）和整手交易，建议资金门槛约为 10 万元以上。系统会在每个交易日尾盘自动检查综合排名及事件风控条件；若当天存在股权登记日、风控退出或涨停暂缓补位等安排，早盘也会提前发送预提醒，具体以通知为准。'
       },
       {
           question: '拟买入的股票涨停了，如何处理？',
-          answer: '拟买入的股票在调仓时涨停，当天暂不列入买入清单，对应原持仓暂时保留，其他股票照常调仓。下一交易日 14:40 会按最新动态含权量重新排序，再决定调出及补位，不会直接沿用前一天的买入名单；若拟买入股票仍涨停，则继续顺延。已到股权登记日的原持仓仍按规则调出。具体调仓安排以通知为准。'
+          answer: '拟买入的股票在调仓时涨停，当天暂不列入买入清单，对应符合继续持有条件的原持仓暂时保留，其他股票照常调仓。下一交易日尾盘会按最新综合排名重新评估调出及补位，不会直接沿用前一天的买入名单；若拟买入股票仍涨停，则继续顺延。已到股权登记日或触发风控退出条件的原持仓仍按规则离场。具体调仓安排以通知为准。'
       },
       {
           question: '该策略的核心思想是什么？',
@@ -588,7 +663,7 @@
       },
       {
           question: '为什么用动态含权量排序？',
-          answer: '动态含权量会随股价变化而变化，可以在统一尺度下比较不同正股中嵌入的转债配售价值。其核心公式为：动态百元含权量 =（可转债发行规模 ÷ 正股总市值）× 100。其他条件不变时，股价下跌会使总市值下降、含权量上升，排序因此会更偏向配债权利相对便宜的标的。'
+          answer: '动态含权量会随股价变化而变化，可以在统一尺度下比较不同正股中嵌入的转债配售价值。其他条件不变时，股价下跌会使单位股价对应的配售权利相对更便宜，模型在结合发行进度与风控过滤后进行排序，自然会更偏向权利价值更具性价比的标的，形成一定的低买高卖与再平衡效果。'
       }
   ]
 
@@ -608,20 +683,32 @@
           rebaseSeries(benchmarkCloses.value, startIndex).slice(startIndex, endIndex + 1)
       )
       return {
-          color: ['#8f97d8', '#64748b'],
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          color: ['#8f97d8', '#94a3b8'],
           tooltip: {
               trigger: 'axis',
-              valueFormatter: (value: number) => formatNumber(chartScaleMode.value === 'log' ? 10 ** value : value, 2)
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilComparisonTooltip(params, {
+                      isLogScale: chartScaleMode.value === 'log',
+                      rebaseValue: CHART_REBASE_VALUE
+                  })
           },
-          legend: { top: 0, textStyle: { color: '#d8e4f2' } },
+          legend: { top: 2, ...EVIL_CHART_BASE_OPTIONS.legend },
           grid: getChartGridOption(),
           xAxis: {
               type: 'category',
               data: selectedDates,
               boundaryGap: false,
-              axisLine: { lineStyle: { color: '#52677d' } },
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
               axisLabel: {
-                  color: '#b0c4de',
+                  color: '#8fa3b8',
+                  fontSize: 11,
                   hideOverlap: true,
                   showMinLabel: true,
                   showMaxLabel: true,
@@ -632,9 +719,15 @@
           series: [
               {
                   ...lineSeries('含权策略', strategyData.value.strategyData || []),
-                  markLine: createStrategyLiveMarker(dates, '2026-06-06', selectedDates)
+                  ...createEvilStrategyLineVisual('#8f97d8'),
+                  smooth: 0.2,
+                  markLine: createStrategyLiveMarker(dates, '2026-12-12', selectedDates)
               },
-              lineSeries('沪深300', benchmarkCloses.value)
+              {
+                  ...lineSeries('沪深300', benchmarkCloses.value),
+                  ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.72)'),
+                  smooth: 0.2
+              }
           ]
       }
   })
@@ -673,40 +766,57 @@
               : realtimeTradeDate.value
           return realtimeChanged.value
               ? realtimeRebalanced.value
-                  ? `根据 ${comparison} 的周度调仓结果生成操作建议，并更新未来轮入观察名单。`
+                  ? `根据 ${comparison} 的最新综合排名生成调入与调出安排。`
                   : realtimeAdjustments.value.buys.length
-                  ? `持仓股今日为股权登记日，已生成调出及补位调入建议。`
-                  : `持仓股今日为股权登记日，已生成调出建议。`
+                  ? `持仓股今日到达股权登记日或触发风控退出条件，已生成调出及补位调入建议。`
+                  : `持仓股今日到达股权登记日或触发风控退出条件，已生成调出建议。`
               : `${realtimeTradeDate.value} 的最新持仓与上一交易日一致，本次无需调仓。`
       }
-      return '实时快照未初始化时，先展示回测口径的最新 Top5 组合。'
+      return '实时快照未初始化时，先展示当前参考的最新 4 只组合。'
   })
 
-  const latestPortfolioRows = computed<PortfolioDisplayRow[]>(() => {
-      if (realtimeRows.value.length) {
-          return realtimeRows.value.slice(0, 5).map(row => ({
-              code: row.stockCode,
-              name: row.stockName,
-              bondName: row.bondName,
-              price: row.latestPrice,
-              ration: row.ration,
-              dynamicRights: row.dynamicRights,
-              weight: `${((row.weight || 0.2) * 100).toFixed(2)}%`,
-              recordDate: row.recordDate || ''
+  const activePortfolioSource = computed(() =>
+      realtimeRows.value.length ? realtimeRows.value.slice(0, 4) : staticLatestHoldings
+  )
+
+  const candidatesByCode = computed(() =>
+      new Map(realtimeCandidates.value.map(row => [row.stockCode, row]))
+  )
+
+  const enrichedPortfolio = computed<RealtimeRow[]>(() => {
+      const baseRows = activePortfolioSource.value.map(row => {
+          const candidate = candidatesByCode.value.get(row.stockCode)
+          return candidate ? { ...row, ...candidate, weight: row.weight ?? candidate.weight ?? 0.25 } : { ...row, weight: row.weight ?? 0.25 }
+      })
+      return mergeRightsPortfolioWeights(baseRows, [
+          ...realtimeWeightSources.value,
+          strategyData.value.latestClosingHoldings,
+          strategyData.value.latestHoldings
+      ])
+  })
+
+  const portfolioCodes = computed(() => new Set(enrichedPortfolio.value.map(row => row.stockCode)))
+  const portfolioByCode = computed(() => new Map(enrichedPortfolio.value.map(row => [row.stockCode, row])))
+
+  const sortedPortfolioRows = computed(() => [...enrichedPortfolio.value].sort((left, right) => {
+      const leftRank = Number.isInteger(left.currentRank) ? Number(left.currentRank) : Number.POSITIVE_INFINITY
+      const rightRank = Number.isInteger(right.currentRank) ? Number(right.currentRank) : Number.POSITIVE_INFINITY
+      return leftRank - rightRank
+  }))
+
+  const rankingCandidateRows = computed<RealtimeRow[]>(() => {
+      if (realtimeCandidates.value.length) {
+          return realtimeCandidates.value.map((row, index) => ({
+              ...row,
+              currentRank: row.currentRank ?? index + 1
           }))
       }
-
-      return staticLatestHoldings
+      return sortedPortfolioRows.value
   })
 
-  const rightsSortDirection = ref<'asc' | 'desc'>('desc')
-  const sortedPortfolioRows = computed(() => [...latestPortfolioRows.value].sort((a, b) => {
-      const left = a.dynamicRights === null || a.dynamicRights === '' ? NaN : Number(a.dynamicRights)
-      const right = b.dynamicRights === null || b.dynamicRights === '' ? NaN : Number(b.dynamicRights)
-      if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : 0
-      if (!Number.isFinite(right)) return -1
-      return rightsSortDirection.value === 'desc' ? right - left : left - right
-  }))
+  const displayedPortfolioRows = computed(() =>
+      portfolioView.value === 'holdings' ? sortedPortfolioRows.value : rankingCandidateRows.value
+  )
 
   function lineSeries(name: string, data: Array<number | null>) {
       const startIndex = selectedStartIndex.value
@@ -781,8 +891,10 @@
       ...(chartScaleMode.value === 'log'
           ? { ...getAdaptiveLogYAxisRange(...seriesList), splitNumber: 5, scale: true }
           : { ...getAdaptiveYAxisRange(...seriesList), scale: true }),
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } },
-      axisLabel: { color: '#b0c4de', hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
+      axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
   })
 
   const getChartDisplayData = (data: Array<number | null>) =>
@@ -938,9 +1050,32 @@
       }
   }
 
+  async function loadRealtimeWeights() {
+      if (!canViewPremiumContent.value) return
+      try {
+          const res: any = await callCloudFunction({
+              name: 'getRightsRealtimeInfo',
+              data: { action: 'get' }
+          })
+          const payload = res.result?.data
+          if (payload?.hasHoldingsAccess === false) {
+              realtimeWeightSources.value = []
+              return
+          }
+          const sources = extractRightsRealtimeWeightSources(payload)
+          if (sources.length) {
+              realtimeWeightSources.value = sources
+          }
+      } catch (error) {
+          throwIfAuthExpired(error)
+          console.warn('含权策略实时权重读取失败，使用兜底权重:', error)
+      }
+  }
+
   async function loadRealtime(forceRefresh = false) {
       if (!canViewPremiumContent.value) return
       if (forceRefresh) isRealtimeRefreshing.value = true
+      const weightsTask = forceRefresh ? loadRealtimeWeights() : Promise.resolve()
       try {
           const res: any = await callCloudFunction({
               name: 'strategyTaskGateway',
@@ -950,7 +1085,7 @@
           const result = res.result || {}
           const data = result.data || {}
           realtimeRows.value = Array.isArray(data.portfolio) ? data.portfolio : Array.isArray(data.rows) ? data.rows : []
-          rotationWatchRows.value = Array.isArray(data.rotationWatchlist) ? data.rotationWatchlist : []
+          realtimeCandidates.value = Array.isArray(data.candidates) ? data.candidates : []
           realtimeTradeDate.value = data.tradeDate || ''
           realtimePreviousTradeDate.value = data.previousTradeDate || ''
           realtimeChanged.value = data.changed === true
@@ -971,6 +1106,7 @@
               showMessage?.(error.message || '实时含权数据刷新失败', 'error')
           }
       } finally {
+          await weightsTask
           isRealtimeRefreshing.value = false
       }
   }
@@ -995,9 +1131,7 @@
       return value ? value.replace(/-/g, '/') : '—'
   }
 
-  function getRecordDateStatus(value: string) {
-      if (!value) return ''
-      const recordTime = new Date(`${value}T12:00:00+08:00`).getTime()
+  function getShanghaiTodayDate() {
       const parts = new Intl.DateTimeFormat('en-US', {
           timeZone: 'Asia/Shanghai',
           year: 'numeric',
@@ -1005,7 +1139,54 @@
           day: '2-digit'
       }).formatToParts(new Date())
       const today = Object.fromEntries(parts.map(part => [part.type, part.value]))
-      const todayTime = new Date(`${today.year}-${today.month}-${today.day}T12:00:00+08:00`).getTime()
+      return `${today.year}-${today.month}-${today.day}`
+  }
+
+  function getStageNaturalDays(row: RealtimeRow) {
+      const stageDate = String(row.stageDate || row.progressDate || '').trim().replace(/\//g, '-')
+      if (/^\d{4}-\d{2}-\d{2}$/.test(stageDate)) {
+          const startTime = new Date(`${stageDate}T12:00:00+08:00`).getTime()
+          const todayTime = new Date(`${getShanghaiTodayDate()}T12:00:00+08:00`).getTime()
+          if (Number.isFinite(startTime) && Number.isFinite(todayTime)) {
+              return Math.max(0, Math.round((todayTime - startTime) / (24 * 60 * 60 * 1000)))
+          }
+      }
+      return toNumber(row.daysInStage)
+  }
+
+  function isTimeoutExceeded(days?: number | null) {
+      const number = toNumber(days)
+      return number !== null && number > 120
+  }
+
+  function isTimeoutNear(days?: number | null) {
+      const number = toNumber(days)
+      return number !== null && number >= 100 && number <= 120
+  }
+
+  function getRankZoneClass(rank?: number | null) {
+      return !rank || rank > 9 ? 'exit' : rank <= 4 ? 'entry' : 'buffer'
+  }
+
+  function getRankZoneLabel(rank?: number | null) {
+      return !rank || rank > 9 ? '退出区' : rank <= 4 ? '买入候选区' : '持有缓冲区'
+  }
+
+  function getRowWeight(row: RealtimeRow) {
+      return portfolioByCode.value.get(row.stockCode)?.weight
+  }
+
+  function formatWeight(value?: number | null) {
+      const number = toNumber(value)
+      if (number === null) return '—'
+      const pct = Math.abs(number) <= 1 ? number * 100 : number
+      return `${pct.toFixed(2)}%`
+  }
+
+  function getRecordDateStatus(value: string) {
+      if (!value) return ''
+      const recordTime = new Date(`${value}T12:00:00+08:00`).getTime()
+      const todayTime = new Date(`${getShanghaiTodayDate()}T12:00:00+08:00`).getTime()
       const days = Math.round((recordTime - todayTime) / (24 * 60 * 60 * 1000))
       if (days === 0) return '今日'
       return days > 0 && days <= 3 ? '临近' : ''
@@ -1035,7 +1216,9 @@
 
   onMounted(async () => {
       window.addEventListener('resize', updateChartViewport)
-      const realtimeTask = canViewPremiumContent.value ? loadRealtime() : Promise.resolve()
+      const realtimeTask = canViewPremiumContent.value
+          ? Promise.all([loadRealtime(), loadRealtimeWeights()])
+          : Promise.resolve()
       try {
           await loadStrategyData()
       } finally {
@@ -1170,23 +1353,23 @@
   }
 
   .content-card:nth-child(1) {
-      animation-delay: 0.2s;
+      animation-delay: 0.03s;
   }
 
   .content-card:nth-child(2) {
-      animation-delay: 0.3s;
+      animation-delay: 0.06s;
   }
 
   .content-card:nth-child(3) {
-      animation-delay: 0.4s;
+      animation-delay: 0.09s;
   }
 
   .content-card:nth-child(4) {
-      animation-delay: 0.5s;
+      animation-delay: 0.12s;
   }
 
   .content-card:nth-child(5) {
-      animation-delay: 0.6s;
+      animation-delay: 0.15s;
   }
 
   .card-title {
@@ -1213,13 +1396,168 @@
   }
 
   .holdings-header {
-      margin-bottom: 0;
+      margin-bottom: 1rem;
   }
 
   .holdings-actions {
       display: flex;
       align-items: center;
       gap: 0.45rem;
+  }
+
+  .holdings-note {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 0.9rem;
+      margin-bottom: 0.85rem;
+      background: var(--rights-theme-soft);
+      border: 1px solid var(--rights-theme-border);
+      border-radius: 8px;
+      gap: 0.7rem;
+  }
+
+  .holdings-note strong {
+      flex: 0 0 auto;
+      font-size: 0.85rem;
+      color: #c4c9ee;
+      line-height: 1.6;
+  }
+
+  .holdings-note span {
+      font-size: 0.82rem;
+      color: #aebfd3;
+      line-height: 1.6;
+  }
+
+  .rank-rule-strip {
+      display: grid;
+      margin-bottom: 1.25rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.65rem;
+  }
+
+  .rank-rule-strip span {
+      padding: 0.55rem 0.7rem;
+      font-size: 0.8rem;
+      text-align: center;
+      border-radius: 7px;
+      font-weight: 600;
+  }
+
+  .rank-rule-strip .entry {
+      color: #86efac;
+      background: rgb(34 197 94 / 10%);
+      border: 1px solid rgb(34 197 94 / 28%);
+  }
+
+  .rank-rule-strip .buffer {
+      color: #c4c9ee;
+      background: rgb(143 151 216 / 12%);
+      border: 1px solid rgb(143 151 216 / 30%);
+  }
+
+  .rank-rule-strip .exit {
+      color: #fca5a5;
+      background: rgb(217 83 79 / 10%);
+      border: 1px solid rgb(217 83 79 / 28%);
+  }
+
+  .position-management-note {
+      display: flex;
+      align-items: flex-start;
+      padding: 0.75rem 0.9rem;
+      margin: -0.35rem 0 1.25rem;
+      background: rgb(143 151 216 / 8%);
+      border: 1px solid rgb(143 151 216 / 24%);
+      border-radius: 8px;
+      gap: 0.7rem;
+  }
+
+  .position-management-note strong {
+      font-size: 0.85rem;
+      color: #c4c9ee;
+      flex: 0 0 auto;
+      line-height: 1.6;
+  }
+
+  .position-management-note span {
+      font-size: 0.82rem;
+      color: #aebfd3;
+      line-height: 1.6;
+  }
+
+  .portfolio-view-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      gap: 0.75rem;
+  }
+
+  .portfolio-view-header .section-heading {
+      margin-bottom: 0;
+  }
+
+  .section-heading {
+      margin: 0 0 0.75rem;
+      font-size: 1.05rem;
+      color: #fff;
+  }
+
+  .portfolio-view-toggle {
+      display: inline-flex;
+      gap: 0.45rem;
+  }
+
+  .portfolio-view-toggle button {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.38rem 0.5rem 0.38rem 0.7rem;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      background: rgb(255 255 255 / 3%);
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: 999px;
+      cursor: pointer;
+      gap: 0.45rem;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .portfolio-view-toggle button:hover {
+      color: #d8e4f2;
+      border-color: rgb(143 151 216 / 38%);
+  }
+
+  .portfolio-view-toggle button.active {
+      color: #c4c9ee;
+      background: rgb(143 151 216 / 14%);
+      border-color: rgb(143 151 216 / 45%);
+      box-shadow: inset 0 0 0 1px rgb(143 151 216 / 10%);
+  }
+
+  .portfolio-view-toggle em {
+      display: grid;
+      min-width: 1.45rem;
+      height: 1.45rem;
+      font-size: 0.72rem;
+      color: #9fb2cc;
+      background: rgb(0 0 0 / 24%);
+      border-radius: 999px;
+      place-items: center;
+      font-style: normal;
+      font-weight: 700;
+  }
+
+  .portfolio-view-toggle button.active em {
+      color: #16182c;
+      background: var(--rights-theme);
+  }
+
+  .adjustment-note {
+      margin: 0 0 1rem;
+      font-size: 0.82rem;
+      color: #9fb2cc;
+      line-height: 1.6;
   }
 
   .icon-refresh-button {
@@ -1479,22 +1817,162 @@
   .ranking-holding-badge { border-color: rgb(143 151 216 / 28%); color: #c4c9ee; background: rgb(143 151 216 / 12%); }
   @media (max-width: 640px) { :global(.rights-ranking-dialog .el-dialog__header) { padding: 1.25rem 1rem 0; } :global(.rights-ranking-dialog .el-dialog__body) { padding: 1.25rem 1rem; } }
 
-  .rights-sort-button {
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
+  .combined-table-container {
+      margin-bottom: 0;
+      overflow-x: auto;
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 8px;
   }
 
-  .rights-sort-button span {
-      color: #38bdf8;
+  .combined-portfolio-table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
   }
 
-  .rights-sort-button:focus-visible {
-      outline: 2px solid #38bdf8;
-      outline-offset: 4px;
+  .combined-portfolio-table th,
+  .combined-portfolio-table td {
+      padding: 0.72rem 0.5rem;
+      font-size: 0.8rem;
+      text-align: center;
+      white-space: nowrap;
+      border-bottom: 1px solid rgb(255 255 255 / 7%);
+  }
+
+  .combined-portfolio-table th {
+      color: #d8e4f2;
+      background: rgb(0 0 0 / 25%);
+      font-weight: 700;
+  }
+
+  .combined-portfolio-table td {
+      color: #b0c4de;
+  }
+
+  .combined-portfolio-table tbody tr:last-child td {
+      border-bottom: 0;
+  }
+
+  .combined-portfolio-table tbody tr:hover {
+      background: rgb(143 151 216 / 10%);
+  }
+
+  .combined-portfolio-table .rank-cell {
+      color: #d8e4f2;
+      font-weight: 700;
+  }
+
+  .combined-portfolio-table .code-cell {
+      font-family: monospace;
+      font-size: 0.82rem;
+      letter-spacing: 0.02em;
+      color: #94a3b8;
+      font-weight: 600;
+  }
+
+  .combined-portfolio-table .name-cell {
+      color: #fff;
+      font-weight: 700;
+  }
+
+  .combined-portfolio-table .rights-cell {
+      color: #ff6b6b;
+      font-weight: 700;
+  }
+
+  .announce-date-cell {
+      font-variant-numeric: tabular-nums;
+  }
+
+  .announce-date-cell small {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.14rem 0.34rem;
+      margin-left: 0.32rem;
+      font-size: 0.68rem;
+      line-height: 1;
+      color: #9fb2cc;
+      background: rgb(148 163 184 / 12%);
+      border: 1px solid rgb(148 163 184 / 22%);
+      border-radius: 999px;
+  }
+
+  .announce-date-cell.is-timeout-near {
+      color: #fbbf24;
+      font-weight: 600;
+  }
+
+  .announce-date-cell.is-timeout-near small {
+      color: #fde68a;
+      background: rgb(251 191 36 / 14%);
+      border-color: rgb(251 191 36 / 28%);
+  }
+
+  .announce-date-cell.is-timeout-exceeded {
+      color: #fca5a5;
+      font-weight: 600;
+  }
+
+  .announce-date-cell.is-timeout-exceeded small {
+      color: #fecaca;
+      background: rgb(239 68 68 / 18%);
+      border-color: rgb(239 68 68 / 36%);
+  }
+
+  .rank-zone-badge {
+      display: inline-block;
+      padding: 0.18rem 0.48rem;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      font-weight: 600;
+  }
+
+  .rank-zone-badge.entry {
+      color: #86efac;
+      background: rgb(34 197 94 / 12%);
+      border: 1px solid rgb(34 197 94 / 30%);
+  }
+
+  .rank-zone-badge.buffer {
+      color: #c4c9ee;
+      background: rgb(143 151 216 / 14%);
+      border: 1px solid rgb(143 151 216 / 32%);
+  }
+
+  .rank-zone-badge.exit {
+      color: #fca5a5;
+      background: rgb(217 83 79 / 12%);
+      border: 1px solid rgb(217 83 79 / 30%);
+  }
+
+  .ranking-buffer-start td {
+      border-top: 2px solid rgb(143 151 216 / 42%);
+  }
+
+  .ranking-exit-start td {
+      border-top: 2px solid rgb(217 83 79 / 40%);
+  }
+
+  .portfolio-ranking-row {
+      background: rgb(143 151 216 / 9%);
+  }
+
+  .portfolio-ranking-row:hover {
+      background: rgb(143 151 216 / 14%);
+  }
+
+  .is-ranking-view .portfolio-ranking-row {
+      background: rgb(143 151 216 / 22%);
+  }
+
+  .is-ranking-view .portfolio-ranking-row:hover {
+      background: rgb(143 151 216 / 28%);
+  }
+
+  .target-weight {
+      color: #c4c9ee !important;
+      font-weight: 700;
   }
 
   .record-date-cell {
@@ -1522,150 +2000,6 @@
 
   .portfolio-table tr:last-child td {
       border-bottom: none;
-  }
-
-  .rotation-watch {
-      padding: 1.15rem;
-      margin-top: 1.75rem;
-      background: linear-gradient(135deg, rgb(143 151 216 / 8%), rgb(15 23 42 / 18%));
-      border: 1px solid rgb(143 151 216 / 22%);
-      border-radius: 10px;
-  }
-
-  .rotation-watch-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
-  }
-
-  .rotation-watch-title {
-      margin: 0;
-      font-size: 1.05rem;
-      color: #fff;
-      font-weight: 700;
-  }
-
-  .rotation-watch-description,
-  .rotation-watch-note {
-      margin: 0.35rem 0 0;
-      font-size: 0.82rem;
-      line-height: 1.6;
-      color: #9fb2cc;
-  }
-
-  .rotation-watch-badge,
-  .rotation-candidate-status {
-      display: inline-flex;
-      align-items: center;
-      width: fit-content;
-      white-space: nowrap;
-      border-radius: 999px;
-  }
-
-  .rotation-watch-badge {
-      padding: 0.25rem 0.55rem;
-      font-size: 0.74rem;
-      color: #d9ddfa;
-      background: rgb(143 151 216 / 13%);
-      border: 1px solid rgb(143 151 216 / 24%);
-  }
-
-  .rotation-candidate-grid {
-      display: grid;
-      margin-top: 1rem;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.8rem;
-  }
-
-  .rotation-candidate-card {
-      padding: 0.9rem;
-      background: rgb(0 0 0 / 18%);
-      border: 1px dashed rgb(176 196 222 / 24%);
-      border-radius: 8px;
-  }
-
-  .rotation-candidate-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-  }
-
-  .rotation-candidate-label {
-      font-size: 0.88rem;
-      color: #d8e8ff;
-      font-weight: 600;
-  }
-
-  .rotation-candidate-status {
-      padding: 0.2rem 0.45rem;
-      font-size: 0.7rem;
-      color: #8392a5;
-      background: rgb(131 146 165 / 10%);
-  }
-
-  .rotation-candidate-security {
-      display: flex;
-      align-items: baseline;
-      margin-top: 0.9rem;
-      gap: 0.5rem;
-  }
-
-  .rotation-candidate-security strong {
-      font-size: 1rem;
-      color: #fff;
-  }
-
-  .rotation-candidate-security span {
-      font-size: 0.78rem;
-      color: #8392a5;
-      font-variant-numeric: tabular-nums;
-  }
-
-  .rotation-candidate-data-grid {
-      display: grid;
-      margin-top: 1rem;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.6rem;
-  }
-
-  .rotation-candidate-data-grid div {
-      display: grid;
-      gap: 0.25rem;
-  }
-
-  .rotation-candidate-data-grid span {
-      overflow: hidden;
-      font-size: 0.7rem;
-      color: #8392a5;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-  }
-
-  .rotation-candidate-data-grid strong {
-      overflow: hidden;
-      font-size: 0.88rem;
-      color: #d8e8ff;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-  }
-
-  .rotation-watch-empty {
-      padding: 1rem 0;
-      margin-top: 0.75rem;
-      font-size: 0.85rem;
-      color: #8392a5;
-      text-align: center;
-      border: 1px dashed rgb(176 196 222 / 20%);
-      border-radius: 8px;
-  }
-
-  .rotation-watch-note {
-      padding-top: 0.85rem;
-      margin-top: 0.9rem;
-      border-top: 1px solid rgb(255 255 255 / 8%);
   }
 
   .heatmap-table {
@@ -1958,8 +2292,24 @@
           grid-template-columns: 1fr;
       }
 
-      .rotation-candidate-grid {
+      .holdings-note {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 0.3rem;
+      }
+
+      .rank-rule-strip {
           grid-template-columns: 1fr;
+      }
+
+      .position-management-note {
+          flex-direction: column;
+          gap: 0.3rem;
+      }
+
+      .portfolio-view-header {
+          align-items: flex-start;
+          flex-direction: column;
       }
 
       .stats-bar {
@@ -2020,21 +2370,9 @@
           font-size: 1rem;
       }
 
-      .rotation-watch {
-          padding: 1rem;
-      }
-
-      .rotation-watch-header {
-          flex-direction: column;
-          gap: 0.6rem;
-      }
-
   }
   .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
-  .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
-  .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #fff; background: var(--rights-theme); }
-  .chart-scale-button:focus-visible { outline: 2px solid var(--rights-theme-hover); outline-offset: 1px; }
+
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   @media (max-width: 768px) { .nav-chart-header { align-items: flex-start; flex-direction: column; } .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
 </style>

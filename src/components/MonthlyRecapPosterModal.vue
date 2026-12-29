@@ -7,7 +7,7 @@
             <h3>投资复盘海报</h3>
             <p>支持切换年度、月度、日报与收益率速览，一键导出高清 PNG 图片。</p>
           </div>
-          <button type="button" class="recap-close-btn" aria-label="关闭复盘弹窗" @click="handleClose">×</button>
+          <ModalCloseButton aria-label="关闭复盘弹窗" :disabled="exporting" @click="handleClose" />
         </div>
 
         <div class="recap-controls">
@@ -865,9 +865,9 @@ async function exportPoster() {
   justify-content: center;
   align-items: center;
   padding: 1rem;
-  background: rgb(2 6 23 / 78%);
+  background: var(--xk-modal-backdrop);
   inset: 0;
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--xk-modal-blur);
 }
 
 .recap-dialog {
@@ -875,17 +875,17 @@ async function exportPoster() {
   padding: 1.2rem;
   width: min(100%, 620px);
   max-height: calc(100dvh - 2rem);
-  background: linear-gradient(160deg, #131c2e, #0b1220);
-  border: 1px solid rgb(148 163 184 / 24%);
-  border-radius: 16px;
-  box-shadow: 0 24px 64px rgb(0 0 0 / 62%);
+  background: var(--xk-modal-surface);
+  border: 1px solid var(--xk-modal-border);
+  border-radius: var(--xk-modal-radius);
+  box-shadow: var(--xk-modal-shadow);
   flex-direction: column;
 }
 
 .recap-dialog-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   margin-bottom: 0.85rem;
   gap: 1rem;
 }
@@ -900,19 +900,6 @@ async function exportPoster() {
   margin: 0;
   font-size: 0.78rem;
   color: #94a3b8;
-}
-
-.recap-close-btn {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  font-size: 1.3rem;
-  line-height: 1;
-  color: #94a3b8;
-  cursor: pointer;
-  background: rgb(255 255 255 / 5%);
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 8px;
 }
 
 .recap-controls {

@@ -10,7 +10,7 @@
       >
         <div class="modal-header account-modal-header">
           <h3 id="logout-modal-title">退出登录</h3>
-          <button type="button" class="modal-close-button" aria-label="关闭退出登录弹窗" :disabled="isLoggingOut" @click="handleClose">×</button>
+          <ModalCloseButton aria-label="关闭退出登录弹窗" :disabled="isLoggingOut" @click="handleClose" />
         </div>
         <div class="modal-body notification-intro-body">
           <p>确定退出当前账号？退出后可使用其他账号登录。</p>

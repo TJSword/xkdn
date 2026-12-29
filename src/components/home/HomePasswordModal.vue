@@ -4,7 +4,7 @@
       <div class="modal-content account-modal-content password-modal-content" @click.stop>
         <div class="modal-header account-modal-header">
           <h3>修改密码</h3>
-          <button class="modal-close-button" @click="handleClose">×</button>
+          <ModalCloseButton aria-label="关闭修改密码弹窗" @click="handleClose" />
         </div>
         <div class="modal-body">
           <p class="account-modal-intro">设置新的登录密码，长度不少于 6 位。</p>

@@ -19,13 +19,13 @@
           :style="{ '--range-accent': accent }"
           @click.self="showModal = false"
         >
-          <form class="range-modal" role="dialog" aria-modal="true" aria-label="策略走势图时间范围" @submit.prevent="confirmRange">
+          <form class="range-modal" role="dialog" aria-modal="true" :aria-label="title" @submit.prevent="confirmRange">
             <div class="modal-header">
               <div>
                 <span>日期区间</span>
-                <h3>策略走势图时间范围</h3>
+                <h3>{{ title }}</h3>
               </div>
-              <button type="button" class="icon-button" aria-label="关闭" title="关闭" @click="showModal = false">×</button>
+              <ModalCloseButton aria-label="关闭" @click="showModal = false" />
             </div>
 
             <div class="range-option-grid">
@@ -87,8 +87,10 @@
     accent?: string
     showDates?: boolean
     includeYearToDate?: boolean
+    title?: string
   }>(), {
-      accent: '#f59e0b'
+      accent: '#f59e0b',
+      title: '策略走势图时间范围'
   })
 
   const emit = defineEmits<{
@@ -193,7 +195,6 @@
   }
 
   .range-select-button,
-  .icon-button,
   .modal-button {
       display: inline-flex;
       align-items: center;
@@ -250,8 +251,8 @@
       z-index: 2200;
       display: grid;
       padding: 1rem;
-      background: rgb(0 0 0 / 62%);
-      backdrop-filter: blur(10px);
+      background: var(--xk-modal-backdrop);
+      backdrop-filter: var(--xk-modal-blur);
       inset: 0;
       place-items: center;
   }
@@ -259,10 +260,10 @@
   .range-modal {
       padding: 1.4rem;
       width: min(94vw, 480px);
-      background: rgb(18 18 18 / 94%);
-      border: 1px solid rgb(255 255 255 / 12%);
-      border-radius: 12px;
-      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
       box-sizing: border-box;
   }
 
@@ -279,16 +280,6 @@
       font-size: 1.18rem;
       color: #fff;
       letter-spacing: 0;
-  }
-
-  .icon-button {
-      justify-content: center;
-      padding: 0;
-      width: 2.2rem;
-      height: 2.2rem;
-      font-size: 1rem;
-      color: var(--range-accent);
-      line-height: 1;
   }
 
   .range-option-grid {
@@ -332,20 +323,30 @@
   }
 
   .range-date-fields input {
-      padding: 0.58rem 0.65rem;
+      position: relative;
+      padding: 0.58rem 2.1rem 0.58rem 0.65rem;
       min-width: 0;
       font-size: 0.9rem;
       font-family: inherit;
       color: var(--range-accent);
       background: rgb(0 0 0 / 24%);
+      background-position: right 0.65rem center;
+      background-repeat: no-repeat;
+      background-size: 16px 16px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23eff4f8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
       border: 1px solid rgb(176 196 222 / 22%);
       border-radius: 7px;
       color-scheme: dark;
   }
 
   .range-date-fields input[type='date']::-webkit-calendar-picker-indicator {
-      opacity: 0.85;
-      filter: invert(0.78);
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 2.1rem;
+      height: auto;
+      opacity: 0;
       cursor: pointer;
   }
 

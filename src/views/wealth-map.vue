@@ -91,7 +91,7 @@
         <div class="modal-content" @click.stop>
           <div class="modal-header">
             <h3>玩法说明</h3>
-            <button class="modal-close-button" @click="closeHowToPlayModal">×</button>
+            <ModalCloseButton aria-label="关闭玩法说明弹窗" @click="closeHowToPlayModal" />
           </div>
           <div class="modal-body">
             <p>本工具旨在提供一种趣味性的方式来观察您的财富增长。</p>
@@ -645,18 +645,18 @@
       align-items: center;
       width: 100%;
       height: 100%;
-      background-color: rgb(0 0 0 / 70%);
-      backdrop-filter: blur(8px);
+      background-color: var(--xk-modal-backdrop);
+      backdrop-filter: var(--xk-modal-blur);
   }
 
   .modal-content {
       padding: 1.5rem 2rem;
       width: 90%;
       max-width: 500px;
-      background: #1e1e1e;
-      border: 1px solid rgb(255 255 255 / 20%);
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
 
   .modal-header {
@@ -671,15 +671,6 @@
   .modal-header h3 {
       margin: 0;
       font-size: 1.4rem;
-  }
-
-  .modal-close-button {
-      font-size: 2rem;
-      color: #fff;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      line-height: 1;
   }
 
   .modal-body {

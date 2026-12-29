@@ -3,9 +3,20 @@
     <div class="main-container">
       <div class="page-header">
         <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
-        <h1 class="main-title"><FeaturePageIcon type="nasdaq-premium" />纳指溢价监控</h1>
-        <p class="subtitle">观察纳斯达克100 ETF 场内价格、净值与折溢价。</p>
+        <h1 class="main-title"><FeaturePageIcon type="nasdaq-premium" />美股QDII监控</h1>
+        <p class="subtitle">观察场内纳指 ETF 实时折溢价轮动与场外美股 QDII 每日申购额度。</p>
       </div>
+
+      <SegmentedTabs
+        :model-value="activeView"
+        class="view-tabs-bar"
+        :items="viewTabItems"
+        align="center"
+        accent="#60a5fa"
+        aria-label="美股QDII监控视图切换"
+        @change="selectView"
+      />
+
       <el-dialog v-model="spreadVisible" title="ETF 溢价差走势" width="min(960px, 94vw)" align-center append-to-body destroy-on-close class="etf-spread-dialog">
         <EtfPremiumSpread
           v-if="spreadVisible"
@@ -14,7 +25,7 @@
           :threshold="rotation.threshold"
         />
       </el-dialog>
-      <div class="content-card">
+      <div v-if="activeView === 'etf'" class="content-card">
         <div class="toolbar">
           <label class="field-group">搜索 ETF<input v-model.trim="query" type="search" placeholder="代码 / 名称" /></label>
           <div class="table-meta">
@@ -129,20 +140,181 @@
         <p class="footnote">策略提出者提供的回测估算：通过纳指 ETF 溢价轮动，年化收益可能额外增加约 1～3 个百分点。本站尚未取得回测报告核验，回测区间、交易成本及执行假设待确认；该估算不代表实际或未来收益。</p>
       </div>
 
+      <section v-else class="content-card quota-card" aria-label="场外 QDII 申购额度参考">
+        <div class="card-header-row quota-header">
+          <div class="quota-title-block">
+            <h2>场外 QDII 申购额度参考</h2>
+            <p class="quota-subtitle">数据源：{{ quotaSnapshot?.source || '同花顺金融数据' }} · 单位：{{ quotaSnapshot?.unit || '元' }} · 每日 15:30 自动同步</p>
+          </div>
+          <div class="table-meta quota-header-actions">
+            <div class="xk-chips quota-chips" role="tablist" aria-label="QDII 指数分类">
+              <button
+                v-for="tab in quotaTabs"
+                :key="tab.key"
+                type="button"
+                role="tab"
+                :aria-selected="activeQuotaTab === tab.key"
+                :class="['xk-chip', { 'is-active': activeQuotaTab === tab.key }]"
+                @click="activeQuotaTab = tab.key"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+            <span v-if="quotaUpdatedAtText">同步 {{ quotaUpdatedAtText }}</span>
+            <button
+              v-if="canForceRefresh"
+              type="button"
+              class="refresh-button"
+              :disabled="quotaLoading"
+              @click="loadQdiiQuota(true)"
+            >
+              {{ quotaLoading ? '同步中' : '同步额度' }}
+            </button>
+          </div>
+        </div>
+
+        <p v-if="quotaError" class="notice-text">{{ quotaError }}</p>
+        <p v-else-if="quotaLoading && !quotaSnapshot" class="loading-banner" role="status">
+          <span class="loading-dot" aria-hidden="true"></span>正在读取场外 QDII 申购额度…
+        </p>
+        <p v-else-if="quotaConfigured === false && !activeQuotaCategory" class="quota-empty-tip">
+          <template v-if="canForceRefresh">
+            尚未配置同花顺金融数据 API Key，可前往
+            <router-link to="/admin?tab=data-source" class="quota-admin-link">管理中心 → 数据源配置</router-link>
+            完成配置后启用。
+          </template>
+          <template v-else>场外 QDII 额度参考暂未启用。</template>
+        </p>
+
+        <template v-else-if="activeQuotaCategory">
+          <div class="decision-strip quota-summary-strip">
+            <article class="decision-card">
+              <span class="decision-label">可申购基金</span>
+              <div class="decision-main">
+                <strong>{{ activeQuotaCategory.summary.buy }} / {{ activeQuotaCategory.summary.total }} 只</strong>
+                <small>暂停 {{ activeQuotaCategory.summary.paused }} 只</small>
+              </div>
+            </article>
+            <article class="decision-card">
+              <span class="decision-label">单日限额合计</span>
+              <div class="decision-main">
+                <strong>{{ formatQuotaAmount(activeQuotaCategory.summary.totalLimit) }}</strong>
+                <small>元</small>
+              </div>
+            </article>
+            <article class="decision-card">
+              <span class="decision-label">无限额基金</span>
+              <div class="decision-main">
+                <strong>{{ activeQuotaCategory.summary.unlimited }} 只</strong>
+                <small>{{ activeQuotaCategory.summary.unlimited > 0 ? '存在不限额通道' : '当前均有限额或暂停' }}</small>
+              </div>
+            </article>
+          </div>
+
+          <div class="quota-toolbar">
+            <label class="field-group quota-search">
+              <span>筛选场外基金</span>
+              <input v-model.trim="quotaQuery" type="search" placeholder="代码 / 基金名称" />
+            </label>
+            <div class="quota-toolbar-meta">
+              <label class="quota-toggle">
+                <input v-model="quotaPurchasableOnly" type="checkbox" />
+                <span>仅看可申购</span>
+              </label>
+              <span class="quota-count">匹配 {{ filteredQuotaRows.length }} 只</span>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>代码 / 名称</th>
+                  <th>单日限额</th>
+                  <th>近1年收益</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in filteredQuotaRows" :key="item.thscode">
+                  <td class="name-cell">
+                    <div class="name-line">
+                      <strong>{{ item.name }}</strong>
+                      <span v-if="item.classify.length" class="row-badge quota-share">共享 {{ item.classify.join('/') }}</span>
+                    </div>
+                    <small>{{ item.code }}</small>
+                  </td>
+                  <td>
+                    <span :class="['quota-pill', item.status]">{{ item.quotaText }}</span>
+                  </td>
+                  <td :class="tone(item.yearReturn)">{{ percent(item.yearReturn) }}</td>
+                </tr>
+                <tr v-if="!filteredQuotaRows.length">
+                  <td colspan="3" class="empty">没有匹配的场外 QDII 基金</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="footnote">注：本页数据每日交易日盘后（15:30）同步一次，已合并同花顺与天天基金渠道的限购与申购状态（自动补全主流标普 500 与纳指 100 场外基金）。部分基金的 A/C 等份额共享同一单日申购限额（已在名称旁标注“共享”），具体限额及申购费率以基金公司及代销渠道最新公告为准。</p>
+        </template>
+      </section>
+
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import FeaturePageIcon from '@/components/FeaturePageIcon.vue'
 import EtfPremiumSpread from '@/components/EtfPremiumSpread.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import type { SegmentedTabItem } from '@/components/SegmentedTabs.vue'
 import { useUserStore } from '@/store/user'
 import { beijingSession, fetchEtfQuote, isEtfTradingDay, nasdaqEtfs } from '@/services/etfPremium'
 import type { EtfPremiumQuote } from '@/services/etfPremium'
+import { fetchQdiiQuota } from '@/services/qdiiQuota'
+import type { QdiiQuotaCategoryKey, QdiiQuotaSnapshot } from '@/services/qdiiQuota'
 import { useEtfRotation } from '@/composables/useEtfRotation'
 
 type SortKey = 'premium' | 'changePercent' | 'turnover'
+type ViewTab = 'etf' | 'qdii'
+
+const route = useRoute()
+const router = useRouter()
+
+function parseViewTab(raw: unknown): ViewTab {
+    const candidate = Array.isArray(raw) ? raw[0] : raw
+    return candidate === 'qdii' ? 'qdii' : 'etf'
+}
+
+const activeView = ref<ViewTab>(parseViewTab(route.query.tab))
+
+function selectView(rawView: string) {
+    const view = parseViewTab(rawView)
+    activeView.value = view
+    const nextQuery: Record<string, any> = { ...route.query }
+    if (view === 'etf') {
+        delete nextQuery.tab
+    } else {
+        nextQuery.tab = 'qdii'
+    }
+    if (route.query.tab !== nextQuery.tab) {
+        void router.replace({ query: nextQuery })
+    }
+    if (view === 'etf') {
+        void loadData(true)
+    }
+}
+
+watch(
+    () => route.query.tab,
+    nextTab => {
+        const parsed = parseViewTab(nextTab)
+        if (activeView.value !== parsed) {
+            activeView.value = parsed
+        }
+    }
+)
 
 const query = ref('')
 const spreadVisible = ref(false)
@@ -158,6 +330,81 @@ const userStore = useUserStore()
 const canForceRefresh = computed(() => userStore.userInfo?.admin === true)
 const rows = ref(nasdaqEtfs.map(item => ({ ...item, quote: null as EtfPremiumQuote | null, failed: false })))
 const { settings: rotation, storageError: rotationError, reload: reloadRotation } = useEtfRotation()
+
+const quotaTabs: Array<{ key: QdiiQuotaCategoryKey; label: string }> = [
+    { key: 'nazhi100', label: '纳指100' },
+    { key: 'biaopu', label: '标普500' },
+    { key: 'meigukeji', label: '美股科技' }
+]
+const activeQuotaTab = ref<QdiiQuotaCategoryKey>('nazhi100')
+const quotaQuery = ref('')
+const quotaPurchasableOnly = ref(false)
+const quotaLoading = ref(false)
+const quotaError = ref('')
+const quotaConfigured = ref<boolean | null>(null)
+const quotaSnapshot = ref<QdiiQuotaSnapshot | null>(null)
+
+const activeQuotaCategory = computed(() => quotaSnapshot.value?.categories?.[activeQuotaTab.value] || null)
+
+const qdiiTabBadge = computed(() => {
+    const nazhi = quotaSnapshot.value?.categories?.nazhi100
+    if (nazhi) return `可购 ${nazhi.summary.buy}/${nazhi.summary.total}`
+    if (quotaLoading.value) return '读取中'
+    return '盘后同步'
+})
+
+const viewTabItems = computed<SegmentedTabItem[]>(() => [
+    { key: 'etf', label: '场内纳指 ETF 溢价', badge: `${rows.value.length} 只` },
+    { key: 'qdii', label: '场外 QDII 申购额度', badge: qdiiTabBadge.value }
+])
+
+const filteredQuotaRows = computed(() => {
+    const items = activeQuotaCategory.value?.items || []
+    const keyword = quotaQuery.value.toLowerCase()
+    return items.filter(item => {
+        if (quotaPurchasableOnly.value && !item.purchasable) return false
+        if (!keyword) return true
+        return item.code.toLowerCase().includes(keyword) || item.name.toLowerCase().includes(keyword)
+    })
+})
+
+const quotaUpdatedAtText = computed(() => {
+    const raw = quotaSnapshot.value?.updatedAt
+    if (!raw) return ''
+    const ms = Date.parse(raw)
+    if (!Number.isFinite(ms)) return ''
+    return new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+    }).format(new Date(ms))
+})
+
+function formatQuotaAmount(value: number | null | undefined) {
+    if (value == null || !Number.isFinite(value)) return '—'
+    return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+}
+
+async function loadQdiiQuota(forceRefresh = false) {
+    if (quotaLoading.value) return
+    quotaLoading.value = true
+    quotaError.value = ''
+    try {
+        const res = await fetchQdiiQuota(forceRefresh)
+        if (disposed) return
+        quotaConfigured.value = res.configured
+        quotaSnapshot.value = res.data
+    } catch (err: any) {
+        if (!disposed) {
+            quotaError.value = err?.message || '场外 QDII 额度暂时无法加载'
+        }
+    } finally {
+        if (!disposed) quotaLoading.value = false
+    }
+}
 let timer: ReturnType<typeof setInterval> | undefined
 let controller: AbortController | undefined
 let disposed = false
@@ -247,6 +494,7 @@ function latestQuoteTime() {
 
 async function loadData(automatic = false) {
     if (loading.value || disposed) return
+    if (automatic && activeView.value !== 'etf') return
     const session = beijingSession()
     if (automatic && (!session.inSession || document.hidden || Date.now() - lastRequestAt < 60000)) {
         refreshStatus.value = document.hidden ? '页面隐藏，自动更新暂停' : session.inSession ? '交易时段每分钟更新 · 北京时间' : '非交易时段，自动更新暂停'
@@ -293,6 +541,7 @@ function handleVisibilityChange() {
 
 onMounted(() => {
     loadData()
+    void loadQdiiQuota()
     document.addEventListener('visibilitychange', handleVisibilityChange)
     timer = setInterval(() => {
         loadData(true)
@@ -323,7 +572,8 @@ const tone = (value: number | null | undefined) => value == null || value === 0 
 .holding-row { background: rgb(96 165 250 / 12%); }
 .page-wrapper { padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); min-height: 100vh; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 15% 20%, rgb(96 165 250 / 12%), transparent 32%), radial-gradient(circle at 82% 18%, rgb(96 165 250 / 10%), transparent 30%), #121212; box-sizing: border-box; }
 .main-container { margin: 0 auto; width: 100%; max-width: var(--xk-page-max-width, 1200px); box-sizing: border-box; }
-.page-header { margin-bottom: 3rem; text-align: center; }
+.page-header { margin-bottom: 1.75rem; text-align: center; }
+.view-tabs-bar { margin-bottom: 1.25rem; }
 .back-button { display: inline-block; margin-bottom: 1rem; font-size: .9rem; text-decoration: none; color: #b0c4de; }
 .back-button:hover { color: #60a5fa; }
 .main-title { display: flex; justify-content: center; align-items: center; margin-bottom: .5rem; font-size: 2.5rem; font-weight: 700; gap: 1rem; }
@@ -377,7 +627,28 @@ small { display: block; margin-top: .35rem; font-size: .72rem; color: #8392a5; }
 @keyframes etf-spin { to { transform: rotate(360deg); } }
 .footnote { margin: 1rem 0 0; color: #8392a5; font-size: .8rem; line-height: 1.7; }
 .empty { padding: 3rem; text-align: center; color: #8392a5; }
+.quota-card { margin-top: 0; }
+.quota-header { align-items: center; flex-wrap: nowrap; gap: 1rem; }
+.quota-title-block { min-width: 0; flex: 1 1 260px; }
+.quota-header-actions { flex-shrink: 0; margin-left: auto; justify-content: flex-end; gap: .75rem; }
+.quota-subtitle { margin: .35rem 0 0; font-size: .8rem; color: #8392a5; }
+.quota-chips { --xk-chip-accent: #60a5fa; }
+.quota-summary-strip { margin-bottom: 1rem; }
+.quota-toolbar { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.quota-search { min-width: 220px; flex: 1 1 220px; max-width: 320px; }
+.quota-toolbar-meta { display: inline-flex; align-items: center; gap: 1rem; min-height: 44px; flex-wrap: wrap; }
+.quota-toggle { display: inline-flex; align-items: center; gap: .45rem; padding: 0; font-size: .85rem; line-height: 1.4; color: #cbd5e1; cursor: pointer; }
+.quota-toggle input { width: auto; padding: 0; margin: 0; }
+.quota-count { font-size: .85rem; line-height: 1.4; color: #8392a5; }
+.quota-pill { display: inline-block; padding: .16rem .55rem; border-radius: 999px; font-size: .76rem; font-weight: 600; }
+.quota-pill.unlimited { color: #a7f3d0; background: rgb(52 211 153 / 16%); border: 1px solid rgb(52 211 153 / 36%); }
+.quota-pill.limited { color: #bfdbfe; background: rgb(96 165 250 / 16%); border: 1px solid rgb(96 165 250 / 36%); }
+.quota-pill.paused { color: #cbd5e1; background: rgb(148 163 184 / 14%); border: 1px solid rgb(148 163 184 / 26%); }
+.row-badge.quota-share { color: #fcd34d; background: rgb(251 191 36 / 14%); border: 1px solid rgb(251 191 36 / 32%); }
+.quota-empty-tip { margin: 0; font-size: .85rem; color: #94a3b8; line-height: 1.6; }
+.quota-admin-link { color: #60a5fa; text-decoration: underline; }
 button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+@media (max-width: 900px) { .quota-header { flex-wrap: wrap; align-items: flex-start; } .quota-header-actions { width: 100%; margin-left: 0; justify-content: space-between; } }
 @media (max-width: 820px) { .decision-strip { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group { width: 100%; } }
+@media (max-width: 600px) { .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group, .quota-search { width: 100%; max-width: none; } .quota-toolbar-meta { width: 100%; justify-content: space-between; min-height: auto; } }
 </style>

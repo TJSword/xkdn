@@ -8,9 +8,7 @@
                         <span>月度下钻</span>
                         <h3>{{ calendar.title }}</h3>
                     </div>
-                    <button class="modal-close-button" type="button" aria-label="关闭" @click="$emit('close')">
-                        ×
-                    </button>
+                    <ModalCloseButton aria-label="关闭" @click="$emit('close')" />
                 </div>
 
                 <div class="monthly-calendar-controls">
@@ -118,8 +116,8 @@ defineEmits<{
     justify-content: center;
     align-items: center;
     padding: 1.25rem;
-    background: rgb(0 0 0 / 68%);
-    backdrop-filter: blur(10px);
+    background: var(--xk-modal-backdrop);
+    backdrop-filter: var(--xk-modal-blur);
 }
 
 .modal-content {
@@ -140,7 +138,7 @@ defineEmits<{
 .monthly-calendar-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     gap: 1rem;
     margin-bottom: 1rem;
 }
@@ -157,24 +155,6 @@ defineEmits<{
     margin: 0;
     font-size: 1.18rem;
     line-height: 1.3;
-}
-
-.modal-close-button {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    width: 32px;
-    height: 32px;
-    color: #b8cce2;
-    background: rgb(255 255 255 / 6%);
-    border: 1px solid rgb(255 255 255 / 10%);
-    border-radius: 8px;
-    cursor: pointer;
-}
-
-.modal-close-button:hover {
-    color: #fff;
-    background: rgb(255 255 255 / 12%);
 }
 
 .monthly-calendar-controls {

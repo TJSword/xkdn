@@ -29,17 +29,15 @@
         <div class="card-header-row">
           <h2 class="card-title no-margin">参数配置</h2>
           <div class="config-header-actions">
-            <button
-              type="button"
+            <HelpTooltip
               class="conservative-help-trigger"
-              @mouseenter="showMetricTooltip($event, metricHelpText.conservativeFactor)"
-              @focus="showMetricTooltip($event, metricHelpText.conservativeFactor)"
-              @mouseleave="hideMetricTooltip"
-              @blur="hideMetricTooltip"
-            >
-              <span>保守系数</span>
-              <span class="info-icon">i</span>
-            </button>
+              label="保守系数"
+              icon="info"
+              size="sm"
+              aria-label="查看保守系数说明"
+              :max-width="320"
+              :text="metricHelpText.conservativeFactor"
+            />
             <div :class="['weight-indicator', { 'warning': totalWeight !== 100 }]">
               总权重: {{ totalWeight }}%
               <span v-if="totalWeight !== 100" class="warning-text">(目标 100%)</span>
@@ -76,6 +74,12 @@
                   class="inline-leverage-badge"
                 >
                   {{ formatLeverageMultiplier(cleanLeverageMultiplier) }}
+                </span>
+                <span
+                  v-if="'isWatch' in strat && strat.isWatch"
+                  class="inline-watch-badge"
+                >
+                  观察池
                 </span>
               </div>
               <div class="slider-container" :class="{ disabled: !strat.selected }">
@@ -143,7 +147,7 @@
               <h2 class="modal-title">再平衡设置</h2>
               <p class="modal-subtitle">选择本次组合回测恢复目标权重的触发方式。</p>
             </div>
-            <button type="button" class="modal-close" @click="closeRebalanceModal">×</button>
+            <ModalCloseButton aria-label="关闭再平衡设置" @click="closeRebalanceModal" />
           </div>
 
           <div class="rebalance-options">
@@ -211,7 +215,7 @@
               <h2 class="modal-title">全天候杠杆设置</h2>
               <p class="modal-subtitle">设置只作用于组合中的全天候策略成分。</p>
             </div>
-            <button type="button" class="modal-close" @click="closeLeverageModal">×</button>
+            <ModalCloseButton aria-label="关闭杠杆设置" @click="closeLeverageModal" />
           </div>
 
           <label class="modal-toggle-row">
@@ -283,7 +287,7 @@
               <h2 class="modal-title">{{ activeStrategyInfo.title }}</h2>
               <p class="modal-subtitle">{{ activeStrategyInfo.subtitle }}</p>
             </div>
-            <button type="button" class="modal-close" @click="closeStrategyInfoModal">×</button>
+            <ModalCloseButton aria-label="关闭策略说明" @click="closeStrategyInfoModal" />
           </div>
 
           <div class="strategy-info-body">
@@ -296,14 +300,6 @@
             <button type="button" class="modal-primary-btn" @click="closeStrategyInfoModal">我知道了</button>
           </div>
         </div>
-      </div>
-
-      <div
-        v-if="metricTooltip.visible"
-        :class="['metric-floating-tooltip', `metric-floating-tooltip--${metricTooltip.placement}`]"
-        :style="{ left: metricTooltip.x + 'px', top: metricTooltip.y + 'px' }"
-      >
-        {{ metricTooltip.text }}
       </div>
 
       <div v-if="analysisDone" class="analysis-results">
@@ -436,42 +432,36 @@
                   <th>最长未创新高</th>
                   <th>
                     收益偏度
-                    <span
-                      class="metric-help"
-                      tabindex="0"
-                      @mouseenter="showMetricTooltip($event, metricHelpText.returnSkewness)"
-                      @focus="showMetricTooltip($event, metricHelpText.returnSkewness)"
-                      @mouseleave="hideMetricTooltip"
-                      @blur="hideMetricTooltip"
-                    >
-                      ?
-                    </span>
+                    <HelpTooltip
+                      class="table-metric-help"
+                      icon="help"
+                      size="sm"
+                      aria-label="查看收益偏度说明"
+                      :max-width="320"
+                      :text="metricHelpText.returnSkewness"
+                    />
                   </th>
                   <th>
                     溃疡指数
-                    <span
-                      class="metric-help"
-                      tabindex="0"
-                      @mouseenter="showMetricTooltip($event, metricHelpText.ulcerIndex)"
-                      @focus="showMetricTooltip($event, metricHelpText.ulcerIndex)"
-                      @mouseleave="hideMetricTooltip"
-                      @blur="hideMetricTooltip"
-                    >
-                      ?
-                    </span>
+                    <HelpTooltip
+                      class="table-metric-help"
+                      icon="help"
+                      size="sm"
+                      aria-label="查看溃疡指数说明"
+                      :max-width="320"
+                      :text="metricHelpText.ulcerIndex"
+                    />
                   </th>
                   <th>
                     收益痛苦比
-                    <span
-                      class="metric-help"
-                      tabindex="0"
-                      @mouseenter="showMetricTooltip($event, metricHelpText.gainPainRatio)"
-                      @focus="showMetricTooltip($event, metricHelpText.gainPainRatio)"
-                      @mouseleave="hideMetricTooltip"
-                      @blur="hideMetricTooltip"
-                    >
-                      ?
-                    </span>
+                    <HelpTooltip
+                      class="table-metric-help"
+                      icon="help"
+                      size="sm"
+                      aria-label="查看收益痛苦比说明"
+                      :max-width="320"
+                      :text="metricHelpText.gainPainRatio"
+                    />
                   </th>
                 </tr>
               </thead>
@@ -572,16 +562,13 @@
           <div class="card-header-row">
             <div class="title-with-tooltip">
               <h2 class="card-title no-margin">蒙特卡洛未来模拟</h2>
-              <div
-                class="info-icon-wrapper"
-                tabindex="0"
-                @mouseenter="showMetricTooltip($event, metricHelpText.monteCarlo)"
-                @focus="showMetricTooltip($event, metricHelpText.monteCarlo)"
-                @mouseleave="hideMetricTooltip"
-                @blur="hideMetricTooltip"
-              >
-                <span class="info-icon">i</span>
-              </div>
+              <HelpTooltip
+                icon="info"
+                size="md"
+                aria-label="查看蒙特卡洛模拟说明"
+                :max-width="320"
+                :text="metricHelpText.monteCarlo"
+              />
             </div>
 
             <div class="year-selector">
@@ -692,11 +679,11 @@
             <p class="card-description">基于历史日收益率：VaR/CVaR 反映单日极端损失，连续区间固定为 20 个交易日。</p>
             <div class="tail-risk-grid">
               <div class="tail-risk-item">
-                <span class="tail-risk-label">95% VaR（单日）<span class="metric-help" tabindex="0" @mouseenter="showMetricTooltip($event, metricHelpText.var95)" @focus="showMetricTooltip($event, metricHelpText.var95)" @mouseleave="hideMetricTooltip" @blur="hideMetricTooltip">i</span></span>
+                <span class="tail-risk-label">95% VaR（单日）<HelpTooltip icon="info" size="sm" aria-label="查看95% VaR说明" :max-width="320" :text="metricHelpText.var95" /></span>
                 <strong>{{ tailRiskStats.var95 }}%</strong>
               </div>
               <div class="tail-risk-item">
-                <span class="tail-risk-label">95% CVaR（单日）<span class="metric-help" tabindex="0" @mouseenter="showMetricTooltip($event, metricHelpText.cvar95)" @focus="showMetricTooltip($event, metricHelpText.cvar95)" @mouseleave="hideMetricTooltip" @blur="hideMetricTooltip">i</span></span>
+                <span class="tail-risk-label">95% CVaR（单日）<HelpTooltip icon="info" size="sm" aria-label="查看95% CVaR说明" :max-width="320" :text="metricHelpText.cvar95" /></span>
                 <strong>{{ tailRiskStats.cvar95 }}%</strong>
               </div>
               <div class="tail-risk-item"><span>最差月份</span><strong>{{ tailRiskStats.worstMonth }}%</strong><small>{{ tailRiskStats.worstMonthLabel }}</small></div>
@@ -769,14 +756,14 @@
                   <th>最拖累策略</th>
                   <th>
                     回撤贡献
-                    <span
-                      class="metric-help"
-                      tabindex="0"
-                      @mouseenter="showMetricTooltip($event, metricHelpText.drawdownContribution)"
-                      @focus="showMetricTooltip($event, metricHelpText.drawdownContribution)"
-                      @mouseleave="hideMetricTooltip"
-                      @blur="hideMetricTooltip"
-                    >i</span>
+                    <HelpTooltip
+                      class="table-metric-help"
+                      icon="info"
+                      size="sm"
+                      aria-label="查看回撤贡献说明"
+                      :max-width="320"
+                      :text="metricHelpText.drawdownContribution"
+                    />
                   </th>
                   <th>回撤期</th>
                   <th>修复期</th>
@@ -808,6 +795,13 @@
   import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
+  import {
+      createEvilGradientArea,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilTooltipCard,
+      hexToRgba
+  } from '@/plugins/echarts/evilChartPreset'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import {
       calculateCorrelation as calculateStrategyCorrelation,
@@ -848,6 +842,7 @@
   const JINGHONG_ID = 'jinghong'
   const RIGHTS_ID = 'rights_strategy'
   const MARKET_DATA_FUNCTION = 'getPortfolioMarketData'
+  const WATCH_DATA_FUNCTION = 'getWatchStrategiesData'
   const FINANCING_DAYS = 365
   const TRANSACTION_FEE_RATE = 0.1
   const PORTFOLIO_ANALYSIS_CACHE_KEY = 'portfolio-analysis:strategy-data:v1'
@@ -916,13 +911,6 @@
   const showRebalanceModal = ref(false)
   const showLeverageModal = ref(false)
   const activeStrategyInfo = ref<{ title: string; subtitle: string; paragraphs: string[] } | null>(null)
-  const metricTooltip = ref({
-      visible: false,
-      text: '',
-      x: 0,
-      y: 0,
-      placement: 'top'
-  })
   const chartContainer = ref<HTMLElement | null>(null)
   let myChart: echarts.ECharts | null = null
 
@@ -1032,6 +1020,39 @@
           color: '#ff4081', // 🎨 推荐色：荧光玫红。在深色背景极具穿透力，且与蓝/橙/黄形成完美互补。
           conservativeFactor: 0.6,
           functionName: 'getJinghongStrategyData'
+      },
+      {
+          id: 'xinghe',
+          name: '小盘价值',
+          description: '观察池策略：沪深主板与创业板中小盘价值多因子，10 只等权、每日 14:50 调仓、9% 盘中止盈。',
+          weight: 0,
+          selected: false,
+          isWatch: true,
+          color: '#c084fc',
+          conservativeFactor: 0.75,
+          functionName: WATCH_DATA_FUNCTION
+      },
+      {
+          id: 'beixing',
+          name: '北证小盘',
+          description: '观察池策略：北交所多因子选股，10 只等权、每日 14:50 调仓、28% 盘中止盈（2023 年起）。',
+          weight: 0,
+          selected: false,
+          isWatch: true,
+          color: '#34d399',
+          conservativeFactor: 0.7,
+          functionName: WATCH_DATA_FUNCTION
+      },
+      {
+          id: 'hongxing',
+          name: '红利轮动',
+          description: '观察池策略：沪深主板高股息质量多因子，10 只等权、每周首个交易日 14:50 调仓、9% 盘中止盈。',
+          weight: 0,
+          selected: false,
+          isWatch: true,
+          color: '#f87171',
+          conservativeFactor: 0.85,
+          functionName: WATCH_DATA_FUNCTION
       },
       {
           id: 'nasdaq100',
@@ -1292,30 +1313,6 @@
 
   const closeStrategyInfoModal = () => {
       activeStrategyInfo.value = null
-  }
-
-  const showMetricTooltip = (event: MouseEvent | FocusEvent, text: string) => {
-      const target = event.currentTarget as HTMLElement
-      const rect = target.getBoundingClientRect()
-      const tooltipHalfWidth = 160
-      const viewportWidth = window.innerWidth || document.documentElement.clientWidth
-      const placement = rect.top < 150 ? 'bottom' : 'top'
-      const x = Math.min(
-          Math.max(rect.left + rect.width / 2, tooltipHalfWidth + 12),
-          viewportWidth - tooltipHalfWidth - 12
-      )
-
-      metricTooltip.value = {
-          visible: true,
-          text,
-          x,
-          y: placement === 'bottom' ? rect.bottom + 10 : rect.top - 10,
-          placement
-      }
-  }
-
-  const hideMetricTooltip = () => {
-      metricTooltip.value.visible = false
   }
 
   const confirmLeverageSettings = () => {
@@ -1702,6 +1699,18 @@
   const loadStrategyData = async (strategy: any) => {
       if (!strategy.functionName) {
           throw new Error(`${strategy.id} has no cloud function configured`)
+      }
+
+      if (strategy.functionName === WATCH_DATA_FUNCTION) {
+          const response: any = await callCloudFunction({
+              name: WATCH_DATA_FUNCTION,
+              data: { strategyIds: [strategy.id] }
+          })
+          const backendData = response.result?.data?.strategies?.[0]?.base
+          if (response.result?.success && isValidStrategyData(backendData)) {
+              return backendData
+          }
+          throw new Error(`${WATCH_DATA_FUNCTION} returned no valid strategy data for ${strategy.id}`)
       }
 
       const data = strategy.functionName === MARKET_DATA_FUNCTION ? { strategyId: strategy.id } : {}
@@ -2511,33 +2520,40 @@
 
       const createOption = (name: string, values: number[], color: string, formatter: (value: number) => string) => ({
           backgroundColor: 'transparent',
-          title: { text: name, left: 'center', textStyle: { color: '#d6deff', fontSize: 13 } },
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          title: { text: name, left: 'center', textStyle: { color: '#e2e8f0', fontSize: 13, fontWeight: 600 } },
           tooltip: {
               trigger: 'axis',
-              formatter: (params: any) => `${params[0].axisValue}<br/>${name}: ${formatter(params[0].value)}`
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilTooltipCard(String(params[0]?.axisValue || ''), [
+                      { label: name, value: formatter(Number(params[0]?.value)), color }
+                  ])
           },
-          grid: { top: 42, left: 40, right: 18, bottom: 34 },
+          grid: { top: 42, left: 44, right: 18, bottom: 34 },
           xAxis: {
               type: 'category',
               data: data.dates,
               boundaryGap: false,
-              axisLine: { lineStyle: { color: '#8392a5' } },
-              axisLabel: { color: '#8392a5', formatter: (value: string) => value.slice(0, 7) }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: (value: string) => value.slice(0, 7) }
           },
           yAxis: {
               type: 'value',
               scale: true,
               axisLine: { show: false },
-              axisLabel: { color: '#8392a5', formatter },
-              splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } }
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, formatter },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
           },
           series: [{
               type: 'line',
               data: values,
-              showSymbol: false,
-              smooth: true,
-              lineStyle: { color, width: 2 },
-              areaStyle: { color: `${color}22` }
+              smooth: 0.22,
+              ...createEvilStrategyLineVisual(color)
           }]
       })
 
@@ -2567,24 +2583,39 @@
 
       const option: any = {
           backgroundColor: 'transparent',
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
           tooltip: {
               trigger: 'axis',
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
               formatter: (params: any) => {
-                  const day = params[0].axisValue
-                  let html = `<strong>未来第 ${day} 交易日</strong><br/>`
-                  params.forEach((p: any) => {
-                      const val = ((p.value - 1) * 100).toFixed(1) + '%'
-                      html += `${p.marker} ${p.seriesName}: ${val}<br/>`
+                  const items = Array.isArray(params) ? params : [params]
+                  if (!items.length) return ''
+                  const day = items[0].axisValue
+                  const rows = items.map((p: any) => {
+                      const pct = (Number(p.value) - 1) * 100
+                      const color = typeof p.color === 'string' ? p.color : '#94a3b8'
+                      return {
+                          label: String(p.seriesName || ''),
+                          value: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`,
+                          color,
+                          valueColor: pct > 0 ? '#f87171' : pct < 0 ? '#34d399' : '#f1f5f9'
+                      }
                   })
-                  return html
+                  return formatEvilTooltipCard(`未来第 ${day} 交易日`, rows)
               }
           },
           grid: { top: '10%', left: '2%', right: '4%', bottom: '10%', containLabel: true },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: xData,
-              axisLine: { lineStyle: { color: '#8392A5' } },
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
               axisLabel: {
+                  color: '#8fa3b8',
+                  fontSize: 11,
                   formatter: (val: string) => {
                       const day = parseInt(val)
                       if (day % 126 === 0) return (day / 252).toFixed(1) + '年' // 每半年显示一次
@@ -2595,9 +2626,12 @@
           yAxis: {
               type: 'value',
               scale: true,
-              splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+              axisLine: { show: false },
+              axisTick: { show: false },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
               axisLabel: {
-                  color: '#8392A5',
+                  color: '#8fa3b8',
+                  fontSize: 11,
                   formatter: (val: number) => ((val - 1) * 100).toFixed(0) + '%'
               }
           },
@@ -2685,23 +2719,35 @@
               type: 'line',
               data: data.p95,
               showSymbol: false,
-              lineStyle: { width: 1, color: '#00c497', opacity: 0.5 },
-              areaStyle: { color: 'rgba(0, 196, 151, 0.1)' } // 淡淡的绿
+              smooth: 0.2,
+              itemStyle: { color: '#34d399' },
+              lineStyle: { width: 1.4, color: '#34d399', opacity: 0.72, cap: 'round' },
+              areaStyle: createEvilGradientArea('#34d399', 0.2, 0.04)
           },
           {
               name: '中性',
               type: 'line',
               data: data.p50,
               showSymbol: false,
-              lineStyle: { width: 2, color: '#ffffff' }
+              smooth: 0.2,
+              itemStyle: { color: '#f8fafc' },
+              lineStyle: {
+                  width: 2.5,
+                  color: '#f8fafc',
+                  shadowColor: 'rgba(248, 250, 252, 0.35)',
+                  shadowBlur: 12,
+                  cap: 'round'
+              }
           },
           {
               name: '悲观 (5%)',
               type: 'line',
               data: data.p05,
               showSymbol: false,
-              lineStyle: { width: 1, color: '#ff5722', opacity: 0.5 },
-              areaStyle: { color: 'rgba(255, 87, 34, 0.1)' } // 淡淡的红
+              smooth: 0.2,
+              itemStyle: { color: '#f87171' },
+              lineStyle: { width: 1.4, color: '#f87171', opacity: 0.72, cap: 'round' },
+              areaStyle: createEvilGradientArea('#f87171', 0.16, 0.03)
           }
       ]
 
@@ -2735,49 +2781,54 @@
           name: '🧪 组合策略',
           type: 'line',
           data: portfolio,
-          symbol: 'none',
           z: 10,
-          lineStyle: { width: 3, shadowBlur: 10, shadowColor: THEME_COLOR },
-          itemStyle: { color: THEME_COLOR },
-          areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                  { offset: 0, color: THEME_COLOR + '4D' },
-                  { offset: 1, color: THEME_COLOR + '00' }
-              ])
-          }
+          smooth: 0.2,
+          ...createEvilStrategyLineVisual(THEME_COLOR)
       })
 
       const option = {
           backgroundColor: 'transparent',
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
           tooltip: {
               trigger: 'axis',
-              // 👇 关键：格式化 Tooltip 显示 4 位小数
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
               formatter: (params: any) => {
-                  let res = `<strong>${params[0].name}</strong><br/>`
-                  params.forEach((item: any) => {
-                      const val = item.value ? Number(item.value).toFixed(4) : '--'
-                      res += `${item.marker} ${item.seriesName}: <strong>${val}</strong><br/>`
-                  })
-                  return res
+                  const items = Array.isArray(params) ? params : [params]
+                  if (!items.length) return ''
+                  const rows = items.map((item: any) => ({
+                      label: String(item.seriesName || ''),
+                      value: item.value ? Number(item.value).toFixed(4) : '--',
+                      color: typeof item.color === 'string' ? item.color : THEME_COLOR
+                  }))
+                  return formatEvilTooltipCard(String(items[0].name || ''), rows)
               }
           },
           legend: {
               data: ['🧪 组合策略', ...selectedStrats.map(s => getStrategyDisplayName(s))],
-              textStyle: { color: '#b0c4de' },
+              ...EVIL_CHART_BASE_OPTIONS.legend,
               bottom: 0,
               type: 'scroll'
           },
           grid: { top: '10%', left: '2%', right: '3%', bottom: '15%', containLabel: true },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: dateList,
-              axisLine: { lineStyle: { color: '#8392A5' } }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11 }
           },
           yAxis: {
               type: 'value',
               scale: true,
-              splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
-              axisLabel: { color: '#8392A5' }
+              axisLine: { show: false },
+              axisTick: { show: false },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
+              axisLabel: { color: '#8fa3b8', fontSize: 11 }
           },
           series: series
       }
@@ -2929,6 +2980,8 @@
   }
 
   .page-wrapper {
+      --xk-help-accent: var(--theme-color);
+
       overflow-x: hidden;
       padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
@@ -3054,31 +3107,14 @@
   }
 
   .conservative-help-trigger {
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      padding: 0;
       font-size: 0.86rem;
       color: #b0c4de;
-      background: transparent;
-      border: none;
-      gap: 0.4rem;
-      font: inherit;
-      cursor: help;
-      line-height: 1;
+      transition: color 0.2s ease;
   }
 
   .conservative-help-trigger:hover,
-  .conservative-help-trigger:focus {
+  .conservative-help-trigger:focus-visible {
       color: #dfe5ff;
-      outline: none;
-  }
-
-  .conservative-help-trigger:hover .info-icon,
-  .conservative-help-trigger:focus .info-icon {
-      color: var(--theme-color);
-      border-color: var(--theme-color);
-      box-shadow: 0 0 5px var(--theme-shadow);
   }
 
   .config-grid {
@@ -3107,8 +3143,9 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      min-width: 100px;
+      width: 156px;
       font-size: 0.9rem;
+      flex: 0 0 156px;
   }
 
   .strategy-checkbox {
@@ -3120,11 +3157,13 @@
   }
 
   .strategy-name-label {
+      white-space: nowrap;
       cursor: pointer;
   }
 
   .strategy-name-action {
       padding: 0 0.05rem 0.08rem;
+      white-space: nowrap;
       color: #dfe5ff;
       background: transparent;
       border: none;
@@ -3152,6 +3191,17 @@
       color: #fff;
       background: rgb(99 102 241 / 28%);
       border: 1px solid rgb(99 102 241 / 50%);
+      border-radius: 4px;
+      flex-shrink: 0;
+      line-height: 1.3;
+  }
+
+  .inline-watch-badge {
+      padding: 0.05rem 0.28rem;
+      font-size: 0.68rem;
+      color: #f6d586;
+      background: rgb(229 190 115 / 14%);
+      border: 1px solid rgb(229 190 115 / 34%);
       border-radius: 4px;
       flex-shrink: 0;
       line-height: 1.3;
@@ -3389,33 +3439,33 @@
       justify-content: center;
       align-items: center;
       padding: 1rem;
-      background: rgb(0 0 0 / 65%);
+      background: var(--xk-modal-backdrop);
       inset: 0;
-      backdrop-filter: blur(8px);
+      backdrop-filter: var(--xk-modal-blur);
   }
 
   .leverage-modal {
       padding: 1.4rem;
       width: min(520px, 100%);
-      background: #1b1c27;
-      border: 1px solid rgb(99 102 241 / 45%);
-      border-radius: 8px;
-      box-shadow: 0 16px 50px rgb(0 0 0 / 45%);
+      background: linear-gradient(160deg, #151b2f 0%, #0c1222 100%);
+      border: 1px solid rgb(99 102 241 / 42%);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
 
   .strategy-info-modal {
       padding: 1.4rem;
       width: min(560px, 100%);
-      background: #1b1c27;
-      border: 1px solid rgb(99 102 241 / 45%);
-      border-radius: 8px;
-      box-shadow: 0 16px 50px rgb(0 0 0 / 45%);
+      background: linear-gradient(160deg, #151b2f 0%, #0c1222 100%);
+      border: 1px solid rgb(99 102 241 / 42%);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
 
   .modal-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       padding-bottom: 0.8rem;
       margin-bottom: 1.2rem;
       gap: 1rem;
@@ -3434,23 +3484,6 @@
       font-size: 0.82rem;
       color: #b0c4de;
       line-height: 1.5;
-  }
-
-  .modal-close {
-      width: 30px;
-      height: 30px;
-      font-size: 1rem;
-      color: #fff;
-      background: rgb(255 255 255 / 6%);
-      border: 1px solid rgb(255 255 255 / 16%);
-      border-radius: 6px;
-      cursor: pointer;
-      line-height: 1;
-  }
-
-  .modal-close:hover {
-      color: var(--theme-color);
-      border-color: var(--theme-color);
   }
 
   .modal-toggle-row {
@@ -3747,56 +3780,8 @@
       line-height: 1;
   }
 
-  .metric-help {
-      position: relative;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      margin-left: 0.2rem;
-      width: 12px;
-      height: 12px;
-      font-size: 9px;
-      color: #b0c4de;
-      border: 1px solid rgb(176 196 222 / 65%);
-      border-radius: 50%;
-      font-weight: 700;
-      line-height: 1;
-      cursor: help;
-      vertical-align: middle;
-  }
-
-  .metric-help:hover,
-  .metric-help:focus {
-      color: var(--theme-color);
-      border-color: var(--theme-color);
-      outline: none;
-  }
-
-  .metric-floating-tooltip {
-      position: fixed;
-      z-index: 5000;
-      padding: 0.65rem 0.75rem;
-      width: 320px;
-      max-width: calc(100vw - 24px);
-      font-size: 0.78rem;
-      text-align: left;
-      white-space: normal;
-      color: #d6deff;
-      background: rgb(27 28 39 / 98%);
-      border: 1px solid rgb(99 102 241 / 45%);
-      border-radius: 6px;
-      box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-      font-weight: 400;
-      line-height: 1.55;
-      pointer-events: none;
-  }
-
-  .metric-floating-tooltip--top {
-      transform: translate(-50%, -100%);
-  }
-
-  .metric-floating-tooltip--bottom {
-      transform: translate(-50%, 0);
+  .table-metric-help {
+      margin-left: 4px;
   }
 
   /* ECharts */
@@ -4073,14 +4058,7 @@
   .tail-risk-label {
       display: inline-flex;
       align-items: center;
-      gap: 0.2rem;
-  }
-
-  .tail-risk-label .metric-help {
-      margin-left: 0;
-      width: 10px;
-      height: 10px;
-      font-size: 7px;
+      gap: 0.25rem;
   }
 
   .rolling-chart-grid {
@@ -4145,6 +4123,10 @@
       line-height: 1.2;
   }
 
+  select.cyber-input::picker-icon {
+      display: none;
+  }
+
   select.cyber-input:hover {
       border-color: var(--theme-color);
   }
@@ -4191,7 +4173,9 @@
       }
 
       .strategy-label-cell {
+          width: auto;
           min-width: 0;
+          flex: none;
           grid-column: 1;
           grid-row: 1;
       }
@@ -4361,40 +4345,6 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-  }
-
-  /* 交互式Icon */
-  .info-icon-wrapper {
-      position: relative;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      border-radius: 50%;
-  }
-
-  .info-icon-wrapper:focus {
-      outline: none;
-  }
-
-  .info-icon {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 12px;
-      height: 12px;
-      font-size: 10px;
-      color: #b0c4de;
-      border: 1px solid #b0c4de;
-      border-radius: 50%;
-      transition: all 0.3s;
-      font-weight: bold;
-  }
-
-  .info-icon:hover,
-  .info-icon-wrapper:hover .info-icon {
-      color: var(--theme-color);
-      border-color: var(--theme-color);
-      box-shadow: 0 0 5px var(--theme-shadow);
   }
 
   /* 年份选择器 */

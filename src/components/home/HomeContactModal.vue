@@ -16,7 +16,7 @@
       >
         <div class="modal-header account-modal-header">
           <h3 id="contact-channel-title">关注与交流</h3>
-          <button class="modal-close-button" aria-label="关闭关注与交流弹窗" @click="emit('close')">×</button>
+          <ModalCloseButton aria-label="关闭关注与交流弹窗" @click="emit('close')" />
         </div>
         <p class="contact-channel-intro">
           关注同名公众号获取市场观察与网站更新，或添加开发者微信加入交流群。

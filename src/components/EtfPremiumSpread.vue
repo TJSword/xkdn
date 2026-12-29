@@ -29,6 +29,7 @@
     <v-chart v-if="latest != null" class="spread-chart" :option="chartOption" autoresize />
     <StrategyLoading
       v-else-if="loading"
+      class="spread-loading"
       mode="panel"
       icon-type="nasdaq-premium"
       title="正在获取今日分钟走势"
@@ -47,6 +48,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
+import { EVIL_CHART_BASE_OPTIONS } from '@/plugins/echarts/evilChartPreset'
 import StrategyLoading from '@/components/StrategyLoading.vue'
 import { beijingSession, isEtfTradingDay, nasdaqEtfs } from '@/services/etfPremium'
 import { tradingMinutes } from '@/services/rightsIntraday'
@@ -127,9 +129,14 @@ const chartOption = computed(() => {
     return {
         animation: false,
         grid: { left: 70, right: 24, top: 35, bottom: 35 },
-        tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => typeof value === 'number' ? `${value.toFixed(3)} 个百分点` : '暂无数据' },
-        xAxis: { type: 'category', boundaryGap: false, data: tradingMinutes, axisLabel: { color: '#8392a5', interval: (_index: number, time: string) => ['09:30', '10:30', '11:30', '13:30', '14:30', '15:00'].includes(time), showMinLabel: true, showMaxLabel: true } },
-        yAxis: { type: 'value', name: '百分点', scale: true, nameTextStyle: { color: '#8392a5' }, axisLabel: { color: '#8392a5' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } } },
+        tooltip: {
+            trigger: 'axis',
+            ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+            axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+            valueFormatter: (value: unknown) => typeof value === 'number' ? `${value.toFixed(3)} 个百分点` : '暂无数据'
+        },
+        xAxis: { type: 'category', boundaryGap: false, data: tradingMinutes, axisTick: { show: false }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }, axisLabel: { color: '#8fa3b8', fontSize: 11, interval: (_index: number, time: string) => ['09:30', '10:30', '11:30', '13:30', '14:30', '15:00'].includes(time), showMinLabel: true, showMaxLabel: true } },
+        yAxis: { type: 'value', name: '百分点', scale: true, axisLine: { show: false }, axisTick: { show: false }, nameTextStyle: { color: '#8fa3b8', fontSize: 11 }, axisLabel: { color: '#8fa3b8', fontSize: 11 }, splitLine: EVIL_CHART_BASE_OPTIONS.splitLine },
         series: [
             {
                 name: `${firstCode.value} − ${secondCode.value} 参考差`,
@@ -137,7 +144,7 @@ const chartOption = computed(() => {
                 showSymbol: points.value.filter(point => point.value !== null).length === 1,
                 symbolSize: 7,
                 connectNulls: false,
-                lineStyle: { width: 2, color: '#60a5fa' },
+                lineStyle: { width: 2.2, color: '#60a5fa', shadowColor: 'rgba(96, 165, 250, 0.36)', shadowBlur: 10, cap: 'round' },
                 itemStyle: { color: '#60a5fa' },
                 data: points.value.map(point => point.value),
                 markLine: {
@@ -252,7 +259,8 @@ onUnmounted(() => {
 .spread-controls { justify-content: flex-start; margin-top: 1.25rem; }
 label { display: flex; flex-direction: column; gap: .5rem; color: #b0c4de; font-size: .85rem; }
 select { max-width: 100%; padding: .7rem; color: #d6e0ef; background: #202839; border: 1px solid #536077; border-radius: 6px; font: inherit; }
-select { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b0c4de' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select { -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b0c4de' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select::picker-icon { display: none; }
 select:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .swap-button { margin-top: 1.45rem; padding: .55rem .72rem; color: #93c5fd; background: rgb(96 165 250 / 10%); border: 1px solid rgb(96 165 250 / 35%); border-radius: 6px; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; transition: background .2s ease, border-color .2s ease; }
 .swap-button:hover { background: rgb(96 165 250 / 20%); border-color: #60a5fa; }
@@ -260,7 +268,8 @@ select:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .spread-value strong { color: #60a5fa; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
 .spread-stats { display: flex; flex-wrap: wrap; gap: .65rem; font-size: .74rem; color: #94a3b8; font-variant-numeric: tabular-nums; }
 .spread-chart { height: 300px; width: 100%; margin-top: .5rem; }
-.spread-empty { display: grid; place-items: center; min-height: 240px; color: #8392a5; }
+.spread-loading { margin: 1.25rem 0 .75rem; }
+.spread-empty { display: grid; place-items: center; min-height: 240px; margin-top: 1rem; color: #8392a5; }
 .spread-error { color: #ffb74d; font-size: .85rem; }
 .spread-note { margin: .5rem 0 0; line-height: 1.8; }
 @media (max-width: 720px) { .spread-value { margin-left: 0; align-items: flex-start; width: 100%; } }

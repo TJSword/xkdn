@@ -15,17 +15,14 @@
       <div v-if="hasMarketData" class="market-update-strip">
         <span>数据更新</span>
         <strong>{{ marketUpdatedAt }}</strong>
-        <button
-          class="market-info-button"
-          type="button"
+        <HelpTooltip
+          icon="info"
+          size="sm"
+          accent="#f5d59a"
           aria-label="交易时段每1分钟自动更新"
-          @mouseenter="showRefreshInfoTooltip"
-          @mouseleave="hideRefreshInfoTooltip"
-          @focus="showRefreshInfoTooltip"
-          @blur="hideRefreshInfoTooltip"
-        >
-          <span aria-hidden="true">i</span>
-        </button>
+          :max-width="240"
+          text="交易时段每1分钟自动更新"
+        />
         <!-- <button
           v-if="canForceRefresh"
           class="market-refresh-button"
@@ -40,14 +37,6 @@
             <path d="M20 4v7h-7" />
           </svg>
         </button> -->
-      </div>
-
-      <div
-        v-if="refreshInfoTooltip.visible"
-        :class="['refresh-info-tooltip', `refresh-info-tooltip--${refreshInfoTooltip.placement}`]"
-        :style="{ left: refreshInfoTooltip.x + 'px', top: refreshInfoTooltip.y + 'px' }"
-      >
-        交易时段每1分钟自动更新
       </div>
 
       <StrategyLoading
@@ -330,7 +319,7 @@
                 <span>时间范围</span>
                 <strong>{{ historyRangeLabel }}</strong>
               </button>
-              <button type="button" class="icon-button" aria-label="关闭" title="关闭" @click="showTrendFullscreen = false">×</button>
+              <ModalCloseButton aria-label="关闭" @click="showTrendFullscreen = false" />
             </div>
           </div>
           <v-chart class="chart-fullscreen" :option="trendOption" autoresize @legendselectchanged="handleTrendLegendChange" />
@@ -435,7 +424,7 @@
               <span>日期区间</span>
               <h3>指数与估值时间范围</h3>
             </div>
-            <button type="button" class="icon-button" aria-label="关闭" title="关闭" @click="showHistoryRangeModal = false">×</button>
+            <ModalCloseButton aria-label="关闭" @click="showHistoryRangeModal = false" />
           </div>
           <div class="range-option-grid">
             <button
@@ -492,6 +481,12 @@
   import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
   import { GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, MarkLineComponent } from 'echarts/components'
   import VChart from 'vue-echarts'
+  import {
+      createEvilBarGradient,
+      createEvilGradientArea,
+      EVIL_CHART_BASE_OPTIONS,
+      hexToRgba
+  } from '@/plugins/echarts/evilChartPreset'
 
   use([CanvasRenderer, BarChart, HeatmapChart, LineChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent, MarkLineComponent])
 
@@ -564,12 +559,6 @@
   const realtimeRefreshedAt = ref('')
   const realtimeDisplayAt = ref('')
   const isForceRefreshing = ref(false)
-  const refreshInfoTooltip = ref({
-      visible: false,
-      x: 0,
-      y: 0,
-      placement: 'top'
-  })
   let realtimeRefreshTimer: number | undefined
   const isInitialLoading = ref(true)
   const isFetching = ref(false)
@@ -706,25 +695,6 @@
       if (!item.metric) return
       event.preventDefault()
       openPercentileModal(item)
-  }
-
-  function showRefreshInfoTooltip(event: MouseEvent | FocusEvent) {
-      const target = event.currentTarget as HTMLElement
-      const rect = target.getBoundingClientRect()
-      const tooltipHalfWidth = 110
-      const viewportWidth = window.innerWidth || document.documentElement.clientWidth
-      const placement = rect.top < 150 ? 'bottom' : 'top'
-      const x = Math.min(Math.max(rect.left + rect.width / 2, tooltipHalfWidth + 12), viewportWidth - tooltipHalfWidth - 12)
-      refreshInfoTooltip.value = {
-          visible: true,
-          x,
-          y: placement === 'bottom' ? rect.bottom + 10 : rect.top - 10,
-          placement
-      }
-  }
-
-  function hideRefreshInfoTooltip() {
-      refreshInfoTooltip.value.visible = false
   }
 
   const normalizedHistoryDateRange = computed(() => {
@@ -1066,10 +1036,11 @@
       return baseOption({
           tooltip: { trigger: 'axis' },
           legend: {
+              ...EVIL_CHART_BASE_OPTIONS.legend,
               top: 2,
               type: 'scroll',
               data: trendLegendNames,
-              textStyle: { color: '#b7c6d8', fontSize: 14 },
+              textStyle: { color: '#cbd5e1', fontSize: 14 },
               selected: trendLegendSelected.value
           },
           grid: { left: 46, right: gridRight, top: 48, bottom: 38 },
@@ -1118,7 +1089,9 @@
                   type: 'bar',
                   data: bins.map(bin => ({
                       value: realtimeBonds.value.filter(item => item.changePct >= bin.min && item.changePct < bin.max).length,
-                      itemStyle: { borderRadius: [5, 5, 0, 0], color: bin.max <= 0 ? '#5cc99a' : '#f87171' }
+                      itemStyle: bin.max <= 0
+                          ? createEvilBarGradient('#34d399', '#059669')
+                          : createEvilBarGradient('#f87171', '#dc2626')
                   }))
               }
           ],
@@ -1335,10 +1308,10 @@
       return {
           type,
           data,
-          axisLine: { lineStyle: { color: '#32465f' } },
+          axisLine: { show: type === 'category', lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
           axisTick: { show: false },
-          axisLabel: { color: '#8aa0b8', fontSize: 14 },
-          splitLine: { show: type === 'value', lineStyle: { color: 'rgba(148, 163, 184, 0.16)' } }
+          axisLabel: { color: '#8fa3b8', fontSize: 14 },
+          splitLine: { show: type === 'value', lineStyle: { color: 'rgba(148, 180, 210, 0.11)', type: 'dashed' } }
       }
   }
 
@@ -1346,7 +1319,7 @@
       return {
           ...axis('value'),
           name,
-          nameTextStyle: { color: '#8aa0b8', fontSize: 14, padding: [0, 0, 4, 0] }
+          nameTextStyle: { color: '#8fa3b8', fontSize: 14, padding: [0, 0, 4, 0] }
       }
   }
 
@@ -1357,11 +1330,20 @@
           xAxisIndex,
           yAxisIndex,
           data,
-          smooth: true,
+          smooth: 0.22,
           showSymbol: false,
-          lineStyle: { width: 3, color },
-          itemStyle: { color },
-          areaStyle: { opacity: 0.08, color }
+          symbol: 'circle',
+          symbolSize: 7,
+          lineStyle: {
+              width: 2.4,
+              color,
+              shadowColor: hexToRgba(color, 0.3),
+              shadowBlur: 10,
+              cap: 'round',
+              join: 'round'
+          },
+          itemStyle: { color, borderColor: '#0b1320', borderWidth: 1.5 },
+          areaStyle: createEvilGradientArea(color, 0.2, 0.05)
       }
   }
 
@@ -1515,14 +1497,13 @@
 
 <style scoped lang="scss">
   :global(.bond-percentile-dialog) {
-      --el-dialog-bg-color: #181818;
       --el-text-color-primary: #fff;
       --el-text-color-regular: #b0c4de;
       max-height: calc(100dvh - 32px);
       overflow-y: auto;
-      border: 1px solid rgb(255 255 255 / 12%);
-      border-radius: 12px;
-      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
   :global(.bond-percentile-dialog .el-dialog__title) {
       padding-left: 0.75rem;
@@ -1589,13 +1570,12 @@
       font-weight: 700;
   }
   :global(.bond-segment-dialog) {
-      --el-dialog-bg-color: #16181d;
       --el-text-color-primary: #fff;
       --el-text-color-regular: #b0c4de;
       max-height: calc(100dvh - 32px);
-      border: 1px solid rgb(255 255 255 / 12%);
-      border-radius: 12px;
-      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
   :global(.bond-segment-dialog .el-dialog__title) {
       padding-left: 0.75rem;
@@ -1719,6 +1699,8 @@
   }
 
   .bond-market-page {
+      --xk-help-accent: #f5d59a;
+
       min-height: 100vh;
       padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       color: #fff;
@@ -1831,64 +1813,6 @@
   .market-refresh-button:disabled {
       cursor: wait;
       opacity: 0.55;
-  }
-
-  .market-info-button {
-       display: inline-grid;
-    //   flex: 0 0 1.15rem;
-      width: 0.85rem;
-      height: 0.85rem;
-      padding: 0;
-      color: #f5d59a;
-      background: transparent;
-      border: 0;
-      cursor: pointer;
-      place-items: center;
-      transition: color 0.2s ease;
-      margin-bottom: 0.1rem;
-    //   flex-basis: 1.05rem;
-      width: 0.85rem;
-      height: 0.85rem;
-      border: 1px solid currentColor;
-      border-radius: 50%;
-      background-color: transparent;
-      box-shadow: none;
-      font-family: Georgia, serif;
-      font-size: 0.65rem;
-      font-weight: 700;
-      line-height: 1;
-      margin-top: 0.2rem;
-  }
-
-  .market-info-button:hover {
-      transform: none;
-  }
-
-  .refresh-info-tooltip {
-      position: fixed;
-      z-index: 5000;
-      width: max-content;
-      max-width: calc(100vw - 24px);
-      padding: 0.65rem 0.75rem;
-      color: #f8e2ae;
-      background: rgb(42 30 15 / 98%);
-      border: 1px solid rgb(245 158 11 / 55%);
-      border-radius: 6px;
-      box-shadow: 0 8px 24px rgb(0 0 0 / 35%), 0 0 18px rgb(245 158 11 / 12%);
-      font-size: 0.78rem;
-      font-weight: 400;
-      line-height: 1.55;
-      pointer-events: none;
-      text-align: left;
-      white-space: nowrap;
-  }
-
-  .refresh-info-tooltip--top {
-      transform: translate(-50%, -100%);
-  }
-
-  .refresh-info-tooltip--bottom {
-      transform: translate(-50%, 0);
   }
 
   .full-metric-band {
@@ -2071,8 +1995,7 @@
 
   .range-select-button,
   .icon-action-button,
-  .button,
-  .icon-button {
+  .button {
       display: inline-flex;
       align-items: center;
       color: #dbe8f3;
@@ -2091,8 +2014,7 @@
 
   .range-select-button:hover,
   .icon-action-button:hover,
-  .button:hover,
-  .icon-button:hover {
+  .button:hover {
       border-color: rgb(245 158 11 / 48%);
       background: rgb(245 158 11 / 10%);
   }
@@ -2107,8 +2029,7 @@
       font-size: 0.82rem;
   }
 
-  .icon-action-button,
-  .icon-button {
+  .icon-action-button {
       justify-content: center;
       width: 2.2rem;
       height: 2.2rem;
@@ -2133,8 +2054,8 @@
       z-index: 40;
       display: grid;
       padding: 1rem;
-      background: rgb(0 0 0 / 62%);
-      backdrop-filter: blur(10px);
+      background: var(--xk-modal-backdrop);
+      backdrop-filter: var(--xk-modal-blur);
       inset: 0;
       place-items: center;
   }
@@ -2150,10 +2071,10 @@
   .modal-panel {
       width: min(94vw, 480px);
       padding: 1.4rem;
-      background: rgb(18 18 18 / 94%);
-      border: 1px solid rgb(255 255 255 / 12%);
-      border-radius: 12px;
-      box-shadow: 0 24px 70px rgb(0 0 0 / 58%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
   }
 
   .modal-header,
@@ -2217,20 +2138,31 @@
   }
 
   .range-date-fields input {
+      position: relative;
+      padding: 0.58rem 2.1rem 0.58rem 0.65rem;
       min-width: 0;
-      padding: 0.58rem 0.65rem;
-      color: #f5d59a;
-      background: rgb(0 0 0 / 24%);
-      border: 1px solid rgb(176 196 222 / 22%);
-      border-radius: 7px;
       font: inherit;
       font-size: 0.9rem;
+      color: #f5d59a;
+      background: rgb(0 0 0 / 24%);
+      background-position: right 0.65rem center;
+      background-repeat: no-repeat;
+      background-size: 16px 16px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23eff4f8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+      border: 1px solid rgb(176 196 222 / 22%);
+      border-radius: 7px;
+      color-scheme: dark;
   }
 
   .range-date-fields input[type='date']::-webkit-calendar-picker-indicator {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 2.1rem;
+      height: auto;
+      opacity: 0;
       cursor: pointer;
-      filter: invert(0.78);
-      opacity: 0.85;
   }
 
   .modal-actions {

@@ -43,6 +43,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import VChart from 'vue-echarts'
+import { EVIL_CHART_BASE_OPTIONS } from '@/plugins/echarts/evilChartPreset'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
@@ -121,10 +122,10 @@ function buildChartOption(pair: Pair) {
     return {
         animation: false,
         grid: { left: 72, right: 24, top: 30, bottom: 32 },
-        tooltip: { trigger: 'axis', axisPointer: { type: 'cross', crossStyle: { color: '#9aacc4', type: 'dashed' }, label: { backgroundColor: '#354157' } }, valueFormatter: formatComparisonValue },
-        xAxis: { type: 'category', data: tradingMinutes, boundaryGap: false, axisLabel: { color: '#b0c4de', interval: (_index: number, time: string) => ['09:30', '10:00', '10:30', '11:00', '11:30', '13:30', '14:00', '14:30', '15:00'].includes(time), formatter: (time: string) => time === '11:30' ? '11:30/13:00' : time, showMinLabel: true, showMaxLabel: true } },
-        yAxis: { type: 'value', name: '相对换仓成本（%）', axisPointer: { label: { formatter: ({ value }: { value: number }) => `${Number(value).toFixed(3)}%` } }, nameTextStyle: { color: '#b0c4de' }, axisLabel: { color: '#b0c4de', formatter: (value: number) => `${value.toFixed(2)}` }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } } },
-        series: [{ name: '相对换仓成本', type: 'line', data: tradingMinutes.map(time => values.get(time) ?? null), smooth: false, connectNulls: false, showSymbol: false, lineStyle: { color: '#f5bb66', width: 2 }, itemStyle: { color: '#f5bb66' }, markLine: { silent: true, symbol: 'none', data: [{ yAxis: 0 }], label: { show: false }, lineStyle: { color: '#8592a5' } } }, { type: 'line', data: tradingMinutes.map(time => bridgeLunch && (time === '11:30' || time === '13:01') ? values.get(time) : null), connectNulls: true, showSymbol: false, silent: true, tooltip: { show: false }, lineStyle: { color: '#f5bb66', width: 2 } }]
+        tooltip: { trigger: 'axis', ...EVIL_CHART_BASE_OPTIONS.tooltipSurface, axisPointer: { type: 'cross', crossStyle: { color: 'rgba(125, 211, 252, 0.45)', type: 'dashed' }, label: { backgroundColor: '#1e293b' } }, valueFormatter: formatComparisonValue },
+        xAxis: { type: 'category', data: tradingMinutes, boundaryGap: false, axisTick: { show: false }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }, axisLabel: { color: '#8fa3b8', fontSize: 11, interval: (_index: number, time: string) => ['09:30', '10:00', '10:30', '11:00', '11:30', '13:30', '14:00', '14:30', '15:00'].includes(time), formatter: (time: string) => time === '11:30' ? '11:30/13:00' : time, showMinLabel: true, showMaxLabel: true } },
+        yAxis: { type: 'value', name: '相对换仓成本（%）', axisLine: { show: false }, axisTick: { show: false }, axisPointer: { label: { formatter: ({ value }: { value: number }) => `${Number(value).toFixed(3)}%` } }, nameTextStyle: { color: '#8fa3b8', fontSize: 11 }, axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: (value: number) => `${value.toFixed(2)}` }, splitLine: EVIL_CHART_BASE_OPTIONS.splitLine },
+        series: [{ name: '相对换仓成本', type: 'line', data: tradingMinutes.map(time => values.get(time) ?? null), smooth: false, connectNulls: false, showSymbol: false, lineStyle: { color: '#f5bb66', width: 2.2, shadowColor: 'rgba(245, 187, 102, 0.36)', shadowBlur: 10, cap: 'round' }, itemStyle: { color: '#f5bb66' }, markLine: { silent: true, symbol: 'none', data: [{ yAxis: 0 }], label: { show: false }, lineStyle: { color: 'rgba(148, 163, 184, 0.45)', type: 'dashed' } } }, { type: 'line', data: tradingMinutes.map(time => bridgeLunch && (time === '11:30' || time === '13:01') ? values.get(time) : null), connectNulls: true, showSymbol: false, silent: true, tooltip: { show: false }, lineStyle: { color: '#f5bb66', width: 2.2, shadowColor: 'rgba(245, 187, 102, 0.36)', shadowBlur: 10, cap: 'round' } }]
     }
 }
 onBeforeUnmount(() => { stopAutoRefresh?.(); requests.forEach(controller => controller.abort()); requests.clear() })
@@ -136,7 +137,8 @@ onBeforeUnmount(() => { stopAutoRefresh?.(); requests.forEach(controller => cont
 .add-comparison { width: 100%; margin-top: 16px; border-style: dashed; background: transparent; color: #b0c4de; }
 .add-comparison:hover { border-color: #f5bb66; color: #f5bb66; background: rgb(245 187 102 / 5%); }
 button, select { border: 1px solid #536077; border-radius: 6px; background: #202839; color: #d6e0ef; padding: 8px 12px; font: inherit; }
-select { appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23d6e0ef' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select { -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23d6e0ef' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select::picker-icon { display: none; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 button:focus-visible, select:focus-visible { outline: 2px solid #f5bb66; outline-offset: 2px; }

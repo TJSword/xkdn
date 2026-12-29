@@ -40,6 +40,14 @@
       <path :stroke="`url(#${silverMutedId})`" d="M3.5 16.5 12 20.8 20.5 16.5" />
     </g>
 
+    <!-- 策略观察：冰银观测环 + 暗金脉动折线与焦点 -->
+    <g v-else-if="type === 'strategy-watch'">
+      <circle :fill="`url(#${glassFillId})`" :stroke="`url(#${silverMutedId})`" cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.4" />
+      <path :stroke="`url(#${silverId})`" d="M12 2.4v2.1M12 19.5v2.1M2.4 12h2.1M19.5 12h2.1" />
+      <path :stroke="`url(#${goldId})`" stroke-width="1.65" d="M5.8 13.2h2.7l1.8-3.7 2.8 5.2 2-3.4h3.1" />
+      <circle :fill="`url(#${goldId})`" stroke="none" cx="18.2" cy="11.3" r="1.25" />
+    </g>
+
     <!-- 组合实验室：精密冰银烧瓶 + 暗金液面 -->
     <g v-else-if="type === 'portfolio-lab'">
       <path :stroke="`url(#${silverId})`" d="M9.5 3h5" />

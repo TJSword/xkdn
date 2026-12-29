@@ -111,6 +111,15 @@ export const constantRoutes = [
   },
 
   {
+    path: '/strategy-watch',
+    component: () => import('@/views/strategy-watch.vue'),
+    meta: {
+      requiresAuth: false,
+      title: '策略全景',
+      description: '汇总站内主力与观察池策略的当日分时走势、持仓换仓明细、同屏分时对比与多频率相关性分析。'
+    }
+  },
+  {
     path: '/tools',
     component: () => import('@/views/tools.vue'),
     meta: {
@@ -135,8 +144,8 @@ export const constantRoutes = [
     component: () => import('@/views/etf-premium.vue'),
     meta: {
       requiresAuth: false,
-      title: '纳指溢价监控',
-      description: '查看纳斯达克100 ETF 场内价格、单位净值、IOPV 与折溢价。'
+      title: '美股QDII监控',
+      description: '跟踪纳斯达克100 ETF 场内价格、参考净值、IOPV 折溢价轮动与美股 QDII 场外每日申购额度。'
     }
   },
   {

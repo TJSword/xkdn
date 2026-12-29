@@ -23,13 +23,24 @@
       </section>
 
       <div v-else-if="observation" class="content-grid">
-        <section class="strategy-tabs" role="tablist" aria-label="选择策略">
+        <section
+          ref="tabsRef"
+          :class="['xk-tabs', 'xk-tabs-center', 'strategy-tabs', { 'has-sliding-pill': indicatorState.ready }]"
+          role="tablist"
+          aria-label="选择策略"
+        >
+          <span
+            v-if="indicatorState.ready"
+            :class="['xk-tabs-indicator', { 'is-animated': indicatorState.animate }]"
+            aria-hidden="true"
+            :style="indicatorStyle"
+          />
           <button
             v-for="(account, index) in observation.accounts"
             :key="account.id"
             role="tab"
             :id="`strategy-tab-${account.id}`"
-            :class="['strategy-tab', `strategy-tab-${index + 1}`, { 'is-active': account.id === activeAccountId }]"
+            :class="['xk-tab', 'strategy-tab', `strategy-tab-${index + 1}`, { 'is-active': account.id === activeAccountId }]"
             type="button"
             :aria-selected="account.id === activeAccountId"
             :aria-controls="`strategy-panel-${account.id}`"
@@ -41,8 +52,9 @@
         </section>
         <div
           v-if="activeAccount"
+          :key="activeAccount.id"
           :id="`strategy-panel-${activeAccount.id}`"
-          class="strategy-details"
+          class="strategy-details xk-route-stage"
           role="tabpanel"
           :aria-labelledby="`strategy-tab-${activeAccount.id}`"
         >
@@ -118,6 +130,12 @@
   import { CanvasRenderer } from 'echarts/renderers'
   import VChart from 'vue-echarts'
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { useSlidingTabIndicator } from '@/composables/useSlidingTabIndicator'
+  import {
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilTooltipCard
+  } from '@/plugins/echarts/evilChartPreset'
 
   use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
 
@@ -150,6 +168,12 @@
 
   const observation = ref<ObservationData | null>(null)
   const activeAccountId = ref('')
+  const tabsRef = ref<HTMLElement | null>(null)
+  const { indicatorState, indicatorStyle } = useSlidingTabIndicator(
+      tabsRef,
+      () => [activeAccountId.value, observation.value?.accounts?.length],
+      { defaultAccent: '#a78bfa' }
+  )
   const isLoading = ref(false)
   const errorMessage = ref('')
   const seriesColors = ['#a78bfa', '#e5be73', '#38bdf8']
@@ -175,14 +199,16 @@
       const seriesColor = seriesColors[activeAccountIndex.value]
 
       return {
-          animationDuration: 500,
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
           color: [seriesColor],
           grid: { left: 18, right: 18, top: 24, bottom: 18, containLabel: true },
           tooltip: {
               trigger: 'axis',
-              backgroundColor: 'rgba(8, 15, 24, 0.94)',
-              borderColor: 'rgba(255, 255, 255, 0.12)',
-              textStyle: { color: '#f8fafc' },
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
               formatter: (params: any) => {
                   const items = Array.isArray(params) ? params : [params]
                   const validItems = items.filter((item: any) => (
@@ -192,20 +218,29 @@
                   ))
                   if (!validItems.length) return ''
                   const timeLabel = String(items[0].axisValue)
-                  return [
-                      `<strong>${timeLabel}</strong>`,
-                      ...validItems.map((item: any) => `${item.marker}${item.seriesName}&nbsp;&nbsp;${formatReturn(Number(item.value))}`)
-                  ].join('<br>')
+                  return formatEvilTooltipCard(
+                      timeLabel,
+                      validItems.map((item: any) => {
+                          const num = Number(item.value)
+                          return {
+                              label: String(item.seriesName || ''),
+                              value: formatReturn(num),
+                              color: seriesColor,
+                              valueColor: num > 0 ? '#f87171' : num < 0 ? '#34d399' : '#f1f5f9'
+                          }
+                      })
+                  )
               }
           },
           xAxis: {
               type: 'category',
               data: tradingTimeline,
               boundaryGap: false,
-              axisLine: { lineStyle: { color: '#53657a' } },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
               axisTick: { show: false },
               axisLabel: {
-                  color: '#8392a5',
+                  color: '#8fa3b8',
+                  fontSize: 11,
                   showMinLabel: true,
                   showMaxLabel: true,
                   interval: (_index: number, value: string) => (
@@ -216,20 +251,18 @@
           yAxis: {
               type: 'value',
               scale: true,
-              axisLabel: { color: '#8392a5', formatter: (value: number) => `${value.toFixed(1)}%` },
-              splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.08)', type: 'dashed' } }
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: (value: number) => `${value.toFixed(1)}%` },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
           },
           series: [{
               name: activeAccount.value.label,
               type: 'line',
-              showSymbol: false,
-              smooth: 0.16,
+              smooth: 0.2,
               connectNulls: true,
               data: tradingTimeline.map(time => valuesByTime.get(time) ?? null),
-              lineStyle: { width: 2.5, color: seriesColor },
-              itemStyle: { color: seriesColor },
-              areaStyle: { color: seriesColor, opacity: 0.08 },
-              emphasis: { focus: 'series' }
+              ...createEvilStrategyLineVisual(seriesColor)
           }]
       }
   })
@@ -428,62 +461,20 @@
   }
 
   .strategy-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, max-content);
       justify-self: center;
-      max-width: 100%;
-      overflow-x: auto;
-      box-sizing: border-box;
-      padding: 4px;
-      background: rgb(255 255 255 / 4%);
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: 12px;
-      gap: 4px;
   }
 
   .strategy-tab {
-      display: flex;
-      justify-content: center;
-      align-items: center;
       gap: 0.65rem;
-      padding: 0.62rem 1.2rem;
-      min-width: 0;
-      color: #8fa1b8;
-      font: inherit;
-      font-size: 0.9rem;
-      white-space: nowrap;
-      text-align: left;
-      background: transparent;
-      border: 0;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: color 0.2s ease, background-color 0.2s ease;
+      --xk-tab-accent: var(--theme-one);
   }
 
-  .strategy-tab:hover {
-      color: #e2e8f0;
-      background: rgb(255 255 255 / 4%);
+  .strategy-tab-2 {
+      --xk-tab-accent: var(--theme-two);
   }
 
-  .strategy-tab.is-active {
-      color: #fff;
-      background: rgb(167 139 250 / 16%);
-      box-shadow: inset 0 0 0 1px rgb(167 139 250 / 34%);
-  }
-
-  .strategy-tab-2.is-active {
-      background: rgb(229 190 115 / 16%);
-      box-shadow: inset 0 0 0 1px rgb(229 190 115 / 34%);
-  }
-
-  .strategy-tab-3.is-active {
-      background: rgb(56 189 248 / 16%);
-      box-shadow: inset 0 0 0 1px rgb(56 189 248 / 34%);
-  }
-
-  .strategy-tab:focus-visible {
-      outline: 2px solid #b0c4de;
-      outline-offset: -2px;
+  .strategy-tab-3 {
+      --xk-tab-accent: var(--theme-three);
   }
 
   .summary-name {
@@ -844,6 +835,7 @@
       }
 
       .strategy-tabs {
+          display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
           width: 100%;
           overflow-x: visible;
@@ -852,7 +844,7 @@
       .strategy-tab {
           flex-wrap: wrap;
           gap: 0.3rem 0.4rem;
-          padding: 0.62rem 0.55rem;
+          padding: 0.55rem 0.45rem;
           font-size: 0.75rem;
       }
 

@@ -285,7 +285,8 @@
           <div class="card-header-row nav-chart-header">
             <div class="chart-title-row">
               <h2 class="card-title no-margin">微盘股策略 vs 沪深300</h2>
-              <div class="chart-scale-toggle" aria-label="净值坐标类型">
+              <div class="chart-scale-toggle" style="--xk-scale-accent: #d9c06c" aria-label="净值坐标类型">
+                <span :class="['chart-scale-thumb', { 'is-log': chartScaleMode === 'log' }]" aria-hidden="true" />
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'value' }]" :aria-pressed="chartScaleMode === 'value'" @click="setChartScaleMode('value')">线性</button>
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'log' }]" :aria-pressed="chartScaleMode === 'log'" @click="setChartScaleMode('log')">对数</button>
               </div>
@@ -433,12 +434,16 @@
           <h2 class="card-title">常见问题 (FAQ)</h2>
           <div class="faq-container">
             <div v-for="(item, index) in faqList" :key="index" class="faq-item">
-              <button class="faq-question" @click="toggleFaq(index)">
+              <button type="button" class="faq-question" :aria-expanded="openFaqIndex === index" @click="toggleFaq(index)">
                 <span>{{ item.question }}</span>
                 <span :class="['faq-icon', { 'is-open': openFaqIndex === index }]">+</span>
               </button>
-              <div v-if="openFaqIndex === index" class="faq-answer">
-                <p style="white-space: pre-line;">{{ item.answer }}</p>
+              <div :class="['faq-answer-shell', { 'is-open': openFaqIndex === index }]" :aria-hidden="openFaqIndex !== index">
+                <div class="faq-answer-inner">
+                  <div class="faq-answer">
+                    <p style="white-space: pre-line;">{{ item.answer }}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -446,12 +451,11 @@
 
       </div>
     </div>
-  </div>
-  <div v-if="showHoldingsModal" class="modal-overlay" @click.self="closeHoldingsModal">
+    <div v-if="showHoldingsModal" class="modal-overlay" @click.self="closeHoldingsModal">
     <div class="modal-content">
       <div class="modal-header">
         <h3>我的当前持仓</h3>
-        <span class="close-icon" @click="closeHoldingsModal">×</span>
+        <ModalCloseButton aria-label="关闭持仓弹窗" @click="closeHoldingsModal" />
       </div>
 
       <div class="modal-body">
@@ -552,14 +556,15 @@
     <RightsIntradayComparison v-if="comparisonVisible && rankingPreview" :stocks="comparisonStocks"
       :initial-pairs="rankingPreview.comparisonPairs" />
   </el-dialog>
-  <MonthlyReturnCalendarModal
-    :calendar="selectedMonthlyCalendar"
-    :has-previous="!!previousCalendarMonth"
-    :has-next="!!nextCalendarMonth"
-    accent="#d9c06c"
-    @close="closeMonthlyCalendar"
-    @navigate="goToAdjacentCalendarMonth"
-  />
+    <MonthlyReturnCalendarModal
+      :calendar="selectedMonthlyCalendar"
+      :has-previous="!!previousCalendarMonth"
+      :has-next="!!nextCalendarMonth"
+      accent="#d9c06c"
+      @close="closeMonthlyCalendar"
+      @navigate="goToAdjacentCalendarMonth"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -567,6 +572,12 @@
   import { useRouter } from 'vue-router'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
+  import {
+      createEvilBenchmarkSeriesVisual,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilComparisonTooltip
+  } from '@/plugins/echarts/evilChartPreset'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import { useUserStore } from '@/store/user'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
@@ -1153,28 +1164,15 @@
   }
 
   const formatLogAxisLabel = (value: number) => Math.round(10 ** value).toLocaleString('zh-CN')
-  const formatChartTooltip = (params: any[]) => {
-      const items = Array.isArray(params) ? params : [params]
-      if (!items.length) return ''
-      const lines = [items[0].axisValueLabel || items[0].name || '']
-      items.forEach(item => {
-          const plottedValue = Number(item.value)
-          const value = chartScaleMode.value === 'log' ? 10 ** plottedValue : plottedValue
-          const valueLabel = Number.isFinite(value)
-              ? value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-              : '--'
-          lines.push(`${item.marker || ''}${item.seriesName} ${valueLabel}`)
-      })
-      return lines.join('<br/>')
-  }
-
   const getChartYAxisOption = (...seriesList: Array<Array<number | null>>) => ({
       type: 'value',
       ...(chartScaleMode.value === 'log'
           ? { ...getAdaptiveLogYAxisRange(...seriesList), splitNumber: 5, scale: true }
           : { ...getAdaptiveYAxisRange(...seriesList), scale: true }),
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
-      axisLabel: { color: '#8392A5', hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
+      axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
   })
 
   const getChartDisplayData = (data: Array<number | null>) =>
@@ -1329,14 +1327,29 @@
 
       const option = {
           backgroundColor: 'transparent',
-          tooltip: { trigger: 'axis', formatter: formatChartTooltip },
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          tooltip: {
+              trigger: 'axis',
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilComparisonTooltip(params, {
+                      isLogScale: chartScaleMode.value === 'log',
+                      rebaseValue: CHART_REBASE_VALUE
+                  })
+          },
           grid: getChartGridOption(),
-          legend: { data: ['微盘股策略', '沪深300'], textStyle: { color: '#b0c4de' }, top: 0 },
+          legend: { data: ['微盘股策略', '沪深300'], ...EVIL_CHART_BASE_OPTIONS.legend, top: 2 },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: dates,
-              axisLine: { lineStyle: { color: '#8392A5' } },
-              axisLabel: { color: '#8392A5', hideOverlap: true, showMinLabel: true, showMaxLabel: true, formatter: formatChartDateAxisLabel }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, showMinLabel: true, showMaxLabel: true, formatter: formatChartDateAxisLabel }
           },
           yAxis: getChartYAxisOption(initialStrategyDisplayData, initialBenchmarkDisplayData),
           series: [
@@ -1345,18 +1358,15 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2025-10-27'),
-                  itemStyle: { color: '#d9c06c' },
-                  showSymbol: false,
-                  lineStyle: { width: 2 }
+                  ...createEvilStrategyLineVisual('#d9c06c'),
+                  smooth: 0.2
               },
               {
                   name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
-                  itemStyle: { color: '#5470c6' },
-                  showSymbol: false,
-                  lineStyle: { width: 1, type: 'dashed' },
-                  areaStyle: { opacity: 0.1, color: '#5470c6' }
+                  ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.72)'),
+                  smooth: 0.2
               }
           ]
       }
@@ -3130,9 +3140,9 @@
       height: 100vh;
       height: 100svh;
       height: 100dvh;
-      background: rgb(0 0 0 / 80%);
+      background: var(--xk-modal-backdrop);
       inset: 0;
-      backdrop-filter: blur(5px);
+      backdrop-filter: var(--xk-modal-blur);
       box-sizing: border-box;
   }
 
@@ -3144,10 +3154,10 @@
       max-height: 80vh; /* 防止太高 */
       max-height: min(80vh, calc(100svh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
       max-height: min(80vh, calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-      background: #1e1e1e;
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: 12px;
-      box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
       flex-direction: column;
       animation: fadeInUp 0.3s ease-out;
   }
@@ -3165,12 +3175,6 @@
       margin: 0;
       font-size: 1.2rem;
       color: #d9c06c;
-  }
-
-  .close-icon {
-      font-size: 1.5rem;
-      cursor: pointer;
-      color: #8392a5;
   }
 
   .modal-body {
@@ -3605,10 +3609,7 @@
       }
   }
   .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
-  .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
-  .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #17202a; background: #d9c06c; }
-  .chart-scale-button:focus-visible { outline: 2px solid rgb(217 192 108 / 65%); outline-offset: 1px; }
+
   @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
   @media (max-width: 768px) { .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
   @media (max-width: 480px) {

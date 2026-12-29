@@ -22,28 +22,34 @@
       <div v-else class="content-grid">
         <div class="content-card filter-card">
           <div class="filter-toolbar">
-            <div class="category-tabs">
-              <button v-for="tab in categoryTabs" :key="tab.value" :class="['category-tab', { active: activeCategory === tab.value }]"
+            <div class="xk-chips lof-category-chips">
+              <button v-for="tab in categoryTabs" :key="tab.value" :class="['xk-chip', { 'is-active': activeCategory === tab.value }]"
                 @click="activeCategory = tab.value">
                 {{ tab.label }}
               </button>
             </div>
-            <span class="info-wrap" tabindex="0" aria-label="查看口径说明">
-              <span class="info-icon">𝒾</span>
-              <span class="info-popover">
-                <span class="info-section">
+            <HelpTooltip
+              icon="info"
+              size="lg"
+              accent="#38bdf8"
+              aria-label="查看口径说明"
+              placement="bottom"
+              :max-width="720"
+            >
+              <div class="lof-info-grid">
+                <div class="info-section">
                   <strong>到账与卖出节奏</strong>
                   <span>境内普通 LOF：场内申购后，通常 T+2 可在场内卖出。</span>
                   <span>QDII / 跨境 LOF：以基金公告为准，常见为 T+3 或更久可卖出。</span>
-                </span>
-                <span class="info-section">
+                </div>
+                <div class="info-section">
                   <strong>估值口径</strong>
                   <span>欧美与商品按 T-1 估值观察，亚洲与境内按 T-1 净值观察；溢价均基于场内现价计算。</span>
                   <span>指数参考：欧美与商品多参考 T-1 指数或期货涨幅，亚洲与境内多参考 T 日指数表现。</span>
                   <span>实时估值为盘中观察值，基于 T-1 估值结合期货、指数或汇率近似换算。</span>
-                </span>
-              </span>
-            </span>
+                </div>
+              </div>
+            </HelpTooltip>
           </div>
 
           <div class="filter-grid">
@@ -593,6 +599,8 @@
 
 <style scoped lang="scss">
   .page-wrapper {
+      --xk-help-accent: #38bdf8;
+
       padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom);
       min-height: 100vh;
       font-family: 'Noto Sans SC', sans-serif;
@@ -645,56 +653,10 @@
       text-shadow: 0 0 15px rgb(0 170 255 / 70%);
   }
 
-  .info-wrap {
-      position: relative;
-      z-index: 10000;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-  }
-
-  .info-icon {
-      display: inline-grid;
-      width: 26px;
-      height: 26px;
-      font-size: 1.12rem;
-      color: #d7f5ff;
-      background: rgb(0 170 255 / 14%);
-      border: 1px solid rgb(0 170 255 / 78%);
-      border-radius: 50%;
-      filter: drop-shadow(0 0 8px rgb(0 170 255 / 35%));
-      place-items: center;
-      font-weight: 700;
-      line-height: 25px;
-      cursor: help;
-  }
-
-  .info-popover {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      z-index: 10001;
+  .lof-info-grid {
       display: grid;
-      padding: 1rem;
-      width: min(760px, calc(100vw - 2rem));
-      text-align: left;
-      background: rgb(18 18 18 / 96%);
-      border: 1px solid rgb(255 255 255 / 14%);
-      border-radius: 8px;
-      opacity: 0;
-      box-shadow: 0 18px 45px rgb(0 0 0 / 35%);
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
-      transform: translate(0, 8px);
-      pointer-events: none;
-  }
-
-  .info-wrap:hover .info-popover,
-  .info-wrap:focus-within .info-popover {
-      transform: translate(0, 0);
-      opacity: 1;
-      pointer-events: auto;
   }
 
   .info-section {
@@ -759,27 +721,8 @@
       gap: 1rem;
   }
 
-  .category-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-  }
-
-  .category-tab {
-      padding: 0.45rem 0.75rem;
-      color: #b0c4de;
-      background: rgb(0 0 0 / 22%);
-      border: 1px solid rgb(255 255 255 / 12%);
-      border-radius: 6px;
-      transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-      cursor: pointer;
-  }
-
-  .category-tab:hover,
-  .category-tab.active {
-      color: #0af;
-      background: rgb(0 170 255 / 10%);
-      border-color: rgb(0 170 255 / 55%);
+  .lof-category-chips {
+      --xk-chip-accent: #38bdf8;
   }
 
   .filter-grid {
@@ -1299,32 +1242,13 @@
           gap: 0.8rem;
       }
 
-      .category-tabs {
+      .lof-category-chips {
           flex: 1 1 auto;
           min-width: 0;
       }
 
-      .info-wrap {
-          position: relative;
-          flex: 0 0 auto;
-          margin-left: auto;
-      }
-
-      .info-popover {
-          position: fixed;
-          top: 4.75rem;
-          right: 1rem;
-          left: 1rem;
-          overflow-y: auto;
-          width: auto;
-          max-height: calc(100vh - 5.75rem);
+      .lof-info-grid {
           grid-template-columns: 1fr;
-          transform: translate(0, 8px);
-      }
-
-      .info-wrap:hover .info-popover,
-      .info-wrap:focus-within .info-popover {
-          transform: translate(0, 0);
       }
 
       .toggle-control {

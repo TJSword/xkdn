@@ -55,6 +55,11 @@ import { comparisonStrategies } from '@/utils/strategyCatalog'
 import { alignComparison, type ComparisonSource } from '@/utils/strategyComparison'
 import type { StrategyStats } from '@/utils/strategyMetrics'
 import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+import {
+  EVIL_CHART_BASE_OPTIONS,
+  formatEvilMultiSeriesTooltip,
+  hexToRgba
+} from '@/plugins/echarts/evilChartPreset'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
 
@@ -133,16 +138,41 @@ const riskHeatmap = computed(() => Object.fromEntries(metricRows.risk.map(row =>
 })))
 const chartOptions = computed(() => Object.fromEntries(['returns', 'risk'].map(kind => [kind, buildChartOption(kind)])))
 function buildChartOption(kind: string) { return ({
-  animation: false,
-  backgroundColor: 'transparent', tooltip: { trigger: 'axis', valueFormatter: (value: number) => `${Number(value).toFixed(2)}%` },
-  legend: { textStyle: { color: '#b4c2d3' }, top: 0 },
+  animationDuration: 480,
+  animationEasing: 'cubicOut' as const,
+  animationDurationUpdate: 320,
+  animationEasingUpdate: 'cubicOut' as const,
+  backgroundColor: 'transparent',
+  tooltip: {
+    trigger: 'axis',
+    ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+    axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+    formatter: (params: any) => formatEvilMultiSeriesTooltip(params, { unit: '%', decimals: 2, signed: true })
+  },
+  legend: { ...EVIL_CHART_BASE_OPTIONS.legend, top: 2 },
   grid: { left: 65, right: 24, top: 50, bottom: 35 },
-  xAxis: { type: 'category', data: aligned.value.dates, axisLabel: { color: '#94a3b8' }, boundaryGap: false },
-  yAxis: { type: 'value', axisLabel: { color: '#94a3b8', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#283342' } } },
+  xAxis: { type: 'category', data: aligned.value.dates, axisTick: { show: false }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }, axisLabel: { color: '#8fa3b8', fontSize: 11 }, boundaryGap: false },
+  yAxis: { type: 'value', axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: '{value}%' }, splitLine: EVIL_CHART_BASE_OPTIONS.splitLine },
   series: visibleSeries.value.map(series => {
     const strategy = comparisonStrategies.find(item => item.id === series.id) as typeof comparisonStrategies[number]
     let peak = 1
-    return { name: strategy.name, type: 'line', showSymbol: false, itemStyle: { color: strategy.color }, lineStyle: { width: 2 }, data: series.values.map(value => { peak = Math.max(peak, value); return (kind === 'returns' ? value - 1 : value / peak - 1) * 100 }) }
+    return {
+      name: strategy.name,
+      type: 'line',
+      showSymbol: false,
+      symbol: 'circle',
+      symbolSize: 7,
+      smooth: 0.18,
+      itemStyle: { color: strategy.color, borderColor: '#0b1320', borderWidth: 1.5 },
+      lineStyle: {
+        width: 2.2,
+        shadowColor: hexToRgba(strategy.color, 0.3),
+        shadowBlur: 10,
+        cap: 'round' as const,
+        join: 'round' as const
+      },
+      data: series.values.map(value => { peak = Math.max(peak, value); return (kind === 'returns' ? value - 1 : value / peak - 1) * 100 })
+    }
   })
 }) }
 async function loadData() {
@@ -166,8 +196,9 @@ onMounted(loadData)
 h3 { margin-top: 28px; font-size: 17px; } p, small { color: #99a9be; } small { font-size: 12px; font-weight: normal; }
 button { padding: 8px 13px; border: 1px solid #354156; border-radius: 8px; color: #b9d4ff; background: #1c2634; cursor: pointer; } button:hover { background: #2b3b50; }
 .selection { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
-.selection label { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid #ffffff0d; border-radius: 999px; color: #99a9be; background: #ffffff03; font-size: 14px; cursor: pointer; user-select: none; transition: background-color .18s, border-color .18s, color .18s; }
+.selection label { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid #ffffff0d; border-radius: 999px; color: #99a9be; background: #ffffff03; font-size: 14px; cursor: pointer; user-select: none; transition: background-color var(--xk-dur-fast, .14s) var(--xk-ease-out, ease), border-color var(--xk-dur-fast, .14s) var(--xk-ease-out, ease), color var(--xk-dur-fast, .14s) var(--xk-ease-out, ease), transform var(--xk-dur-fast, .14s) var(--xk-ease-out, ease); }
 .selection label:hover { border-color: #ffffff30; background: #ffffff0d; }
+.selection label:active { transform: scale(0.97); }
 .selection .checked { border-color: #ffffff1a; color: #e8eef7; background: #ffffff0d; }
 .selection .checked:hover { background: #ffffff14; }
 .selection label:has(input:focus-visible) { outline: 2px solid #a9caff; outline-offset: 3px; }

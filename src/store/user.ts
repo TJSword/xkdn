@@ -101,6 +101,7 @@ export interface UserInfo {
   user_tier?: string
   holdings?: any[]
   capabilities?: string[]
+  notificationSettings?: Record<string, any>
   [key: string]: any
 }
 
@@ -335,6 +336,15 @@ export const useUserStore = defineStore('user', {
 
     markAuthSessionAvailable() {
       this.hasAttemptedLogin = false
+    },
+
+    /**
+     * 同步本地缓存的通知设置，避免首页及弹窗重复读取
+     */
+    updateNotificationSettings(settings: any) {
+      if (!this.userInfo) return
+      this.userInfo.notificationSettings = settings
+      this.lastSyncedAt = writeUserInfoCache(this.userInfo)
     },
 
     /**

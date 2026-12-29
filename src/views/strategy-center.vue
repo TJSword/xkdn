@@ -3,17 +3,43 @@
     <header class="center-header">
       <router-link class="home-link" to="/home">← 返回首页</router-link>
       <div class="center-heading"><h1><FeaturePageIcon type="strategy-observation" />策略中心</h1><p>理解规则，观察表现，找到适合自己的策略。</p></div>
-      <nav class="strategy-navigation" aria-label="策略切换">
-        <router-link v-for="item in comparisonStrategies" :key="item.id" :to="`/strategies/${item.slug}`" :style="{ '--strategy-color': item.color }">{{ item.name }}</router-link>
-        <router-link class="compare-link" to="/strategies/compare">策略对比</router-link>
+      <nav
+        ref="navRef"
+        :class="['xk-tabs', 'strategy-navigation', { 'has-sliding-pill': indicatorState.ready }]"
+        aria-label="策略切换"
+      >
+        <span
+          v-if="indicatorState.ready"
+          :class="['xk-tabs-indicator', { 'is-animated': indicatorState.animate }]"
+          aria-hidden="true"
+          :style="indicatorStyle"
+        />
+        <router-link v-for="item in comparisonStrategies" :key="item.id" class="xk-tab" :to="`/strategies/${item.slug}`" :style="{ '--xk-tab-accent': item.color }">{{ item.name }}</router-link>
+        <router-link class="xk-tab xk-tab-push-end compare-link" to="/strategies/compare">策略对比</router-link>
       </nav>
     </header>
-    <router-view />
+    <router-view v-slot="{ Component, route: childRoute }">
+      <div v-if="Component" :key="childRoute.path" class="xk-route-stage">
+        <component :is="Component" />
+      </div>
+    </router-view>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useSlidingTabIndicator } from '@/composables/useSlidingTabIndicator'
 import { comparisonStrategies } from '@/utils/strategyCatalog'
+
+const route = useRoute()
+const navRef = ref<HTMLElement | null>(null)
+
+const { indicatorState, indicatorStyle } = useSlidingTabIndicator(
+  navRef,
+  () => route.fullPath,
+  { defaultAccent: '#38bdf8' }
+)
 </script>
 
 <style scoped>
@@ -44,7 +70,7 @@ import { comparisonStrategies } from '@/utils/strategyCatalog'
   background: rgb(15 24 38 / 74%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
   backdrop-filter: blur(10px);
-  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
 }
 .home-link:hover {
   color: #e0f2fe;
@@ -52,6 +78,9 @@ import { comparisonStrategies } from '@/utils/strategyCatalog'
   background: rgb(56 189 248 / 12%);
   box-shadow: 0 0 14px rgb(56 189 248 / 18%);
   text-decoration: none;
+}
+.home-link:active {
+  transform: scale(0.97);
 }
 .center-heading { margin-bottom: 1.65rem; }
 h1 {
@@ -67,48 +96,9 @@ h1 {
   text-shadow: 0 0 22px rgb(56 189 248 / 14%);
 }
 .center-heading p { margin: 0; color: #95a9bf; font-size: 1rem; line-height: 1.65; }
-.strategy-navigation {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 6px;
-  border-radius: 16px;
-  border: 1px solid rgb(148 180 210 / 18%);
-  background: linear-gradient(180deg, rgb(17 27 40 / 84%), rgb(10 17 26 / 90%));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 12px 28px rgb(0 0 0 / 32%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  scrollbar-width: none;
-}
-.strategy-navigation::-webkit-scrollbar { display: none; }
-.strategy-navigation a {
-  flex-shrink: 0;
-  padding: 9px 15px;
-  color: #9cb0c6;
-  text-decoration: none;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  font-size: 13.5px;
-  font-weight: 500;
-  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.strategy-navigation a:hover {
-  background: rgb(56 189 248 / 10%);
-  color: #eef6ff;
-  text-decoration: none;
-}
-.strategy-navigation .router-link-active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--strategy-color, #38bdf8) 18%, rgb(15 24 38 / 90%)), rgb(14 23 36 / 92%));
-  border-color: color-mix(in srgb, var(--strategy-color, #38bdf8) 58%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 0 14px color-mix(in srgb, var(--strategy-color, #38bdf8) 20%, transparent);
-  color: #fff;
-  font-weight: 600;
-}
+
 .strategy-navigation .compare-link {
-  margin-left: auto;
-  color: #7dd3fc;
-  --strategy-color: #38bdf8;
+  --xk-tab-accent: #38bdf8;
 }
 .strategy-center :deep(.page-wrapper) { background: transparent !important; padding: 1.5rem 0 0; min-height: 0; }
 .strategy-center :deep(.main-container) { width: 100%; max-width: var(--xk-page-max-width, 1200px); }
@@ -117,7 +107,5 @@ h1 {
 @media (max-width: 640px) {
   h1 { font-size: 1.85rem; }
   .center-heading p { font-size: 0.9rem; }
-  .strategy-navigation { padding: 5px; border-radius: 14px; }
-  .strategy-navigation a { padding: 8px 12px; font-size: 13px; }
 }
 </style>

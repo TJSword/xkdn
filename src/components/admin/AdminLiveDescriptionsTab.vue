@@ -173,7 +173,13 @@ onMounted(() => {
 
 .description-select select {
   padding-right: 2.75rem;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
+}
+
+.description-select select::picker-icon {
+  display: none;
 }
 
 .description-select::after {

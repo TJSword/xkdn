@@ -52,7 +52,7 @@
       :id="`${sourceId}-cookie-editor`"
       class="settings-panel cookie-editor-panel"
     >
-      <label class="form-label" :for="`${sourceId}-cookie-input`">Cookie 内容</label>
+      <label class="form-label" :for="`${sourceId}-cookie-input`">{{ inputLabel }}</label>
       <textarea
         :id="`${sourceId}-cookie-input`"
         v-model="draftCookie"
@@ -68,7 +68,7 @@
           :disabled="busy || !draftCookie.trim()"
           @click="handleSave"
         >
-          {{ saving ? '保存中...' : '保存 Cookie' }}
+          {{ saving ? '保存中...' : saveButtonLabel }}
         </button>
         <button
           class="button-secondary"
@@ -135,6 +135,8 @@ const props = withDefaults(
     placeholder: string
     helpText: string
     previewLabel?: string
+    inputLabel?: string
+    saveButtonLabel?: string
     status: CookieSourceStatus
     expanded: boolean
     saving: boolean
@@ -144,6 +146,8 @@ const props = withDefaults(
   }>(),
   {
     previewLabel: '脱敏预览',
+    inputLabel: 'Cookie 内容',
+    saveButtonLabel: '保存 Cookie',
     resetting: false,
     supportsReset: false
   }

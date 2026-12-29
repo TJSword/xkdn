@@ -32,28 +32,27 @@
           <div class="content-card">
             <h2 class="card-title">策略简介</h2>
             <p class="card-description">
-              动量策略（Momentum Strategy）的核心理念源于金融市场中广泛存在的“动量效应”——即过去一段时间表现最好的资产，在未来一段时间内往往能延续其强势表现。
+              动量策略（Momentum Strategy）是一套结合跨资产动量与市场波动环境的自适应轮动模型：以金融市场中的“动量效应”为核心，持续追踪 <strong>A股大小盘与价值成长风格 ETF</strong>、<strong>黄金 ETF</strong> 与 <strong>海外科技指数 ETF</strong> 的相对趋势强度。
             </p>
             <p class="card-description">
-              本策略不主观预测市场涨跌，而是通过量化模型实时监控 <strong>A股主流风格指数</strong>、<strong>境外宽基指数</strong> 以及 <strong>黄金ETF</strong> 的趋势强度。系统每日计算各标的的
-              <strong>近20日涨幅</strong>，在不同市场环境和风险偏好下，动态轮动持有当前市场中“最强”的标的。
+              在保持多类低相关资产正交轮动的前提下，模型会根据市场整体波动环境自动切换攻防形态：<strong>低波趋势阶段聚焦强势标的集中进攻；高波震荡阶段自动切换为双标的分散防御，并结合各资产风险特征动态分配目标仓位</strong>，以平衡长期收益弹性与回撤控制。
             </p>
             <div class="strategy-facts-grid" aria-label="策略要素速览">
               <div class="strategy-fact-item">
                 <span>配置标的</span>
-                <strong>A 股风格 · 境外宽基 · 黄金 ETF</strong>
+                <strong>A 股风格 · 海外科技 · 黄金 ETF（6只）</strong>
               </div>
               <div class="strategy-fact-item">
-                <span>核心因子</span>
-                <strong>近 20 日涨幅趋势强度</strong>
+                <span>攻防机制</span>
+                <strong>波动环境自适应 · 低波聚焦 / 高波分散</strong>
+              </div>
+              <div class="strategy-fact-item">
+                <span>仓位管理</span>
+                <strong>单持集中进攻 · 双持动态配权与自然漂移</strong>
               </div>
               <div class="strategy-fact-item">
                 <span>信号时间</span>
-                <strong>交易日 14:50 确认轮动信号</strong>
-              </div>
-              <div class="strategy-fact-item">
-                <span>主要风险</span>
-                <strong>震荡市频繁换手与趋势反转</strong>
+                <strong>交易日 14:30 预警 · 14:50 确认</strong>
               </div>
             </div>
           </div>
@@ -61,16 +60,16 @@
           <div class="content-card">
             <h2 class="card-title">组合思想</h2>
             <p class="card-description">
-              动量轮动的关键不是预测拐点，而是借助横跨风格、国别与避险资产的候选池，让资金持续停留在当下趋势更占优的资产上。
+              单边平静行情重进攻、剧震高波行情重分散——用波动环境识别让动量策略兼顾收益弹性与回撤控制：
             </p>
             <ul class="idea-list">
-              <li><b>风格互补 ⇒</b> A股市场内不存在单一的常胜风格，我们在成长与价值指数间动态轮动，捕获结构性上涨机会。</li>
-              <li><b>全球视野 ⇒</b> 当A股面临系统性调整或风格失效时，自动切换至走势更强的境外主流指数，利用跨市场低相关性提供保护。</li>
-              <li><b>避险兜底 ⇒</b> 黄金是最后的防线，当全球权益市场陷入恐慌时及时切换至黄金，确保极端行情下的资产安全。</li>
-              <li><b>纪律切换 ⇒</b> 每日盘中跟踪近 20 日涨幅排序并在尾盘 14:50 统一确认信号，用客观规则替代情绪化追涨杀跌。</li>
+              <li><b>风格正交互补 ⇒</b> 覆盖大盘/小盘与价值/成长不同风格维度，自动捕捉当下占优的 A 股主流风格，避免单一风格长期失灵。</li>
+              <li><b>跨市场天然避险 ⇒</b> 引入海外科技与黄金等低相关资产同台竞争，无需主观择时空仓，即可在 A 股弱势期自动切换至避险或海外资产。</li>
+              <li><b>波动环境自适应 ⇒</b> 动态感知市场波动温度：平稳趋势期聚焦头部动量，剧烈震荡期自动切换双持分散并结合风险特征动态配权，同时内置换仓缓冲以抑制无效换手。</li>
+              <li><b>纪律与自然漂移 ⇒</b> 每日 14:30 预演预警、14:50 统一确认信号；未触发换仓时仓位随净值自然漂移，减少频繁微调带来的交易磨损。</li>
             </ul>
             <p class="card-description">
-              通过规则化聚焦与纪律切换，尽量减少震荡行情中情绪化追涨杀跌带来的损耗。
+              注：若实盘涉及成交额相对偏小的风格 ETF 或跨境 QDII，建议尾盘使用限价单或分笔成交，以控制盘口冲击与溢价风险。
             </p>
           </div>
         </div>
@@ -88,76 +87,197 @@
             </div>
           </div>
 
-          <div class="dashboard-grid">
-            <div class="dash-item date-box">
-              <div class="dash-label">📅 本期调仓日</div>
-              <div class="dash-value">{{ currentRebalanceDate }} <span v-if='isToday'>(今天)</span> </div>
-              <div class="dash-sub">交易日下午2:50确认信号</div>
+          <div class="regime-status-strip" :class="currentRegime === 'high_vol' ? 'is-high-vol' : 'is-low-vol'">
+            <div class="regime-status-main">
+              <span class="regime-badge" :class="currentRegime === 'high_vol' ? 'high' : 'low'">
+                {{ currentRegime === 'high_vol' ? '高波防御 · 持2只' : '低波进攻 · 持1只' }}
+              </span>
+              <span class="regime-status-text">
+                {{
+                  currentRegime === 'high_vol'
+                    ? '当前市场波动偏高，组合自动启用双标的分散防御，换仓时按风险特征动态配权并自然漂移'
+                    : '当前市场波动平稳，组合聚焦强势标的集中进攻，内置换仓缓冲机制'
+                }}
+              </span>
             </div>
-            <div class="dash-item holding-box">
-              <div class="dash-label">🎯 当前强动量持仓</div>
-              <div class="dash-value highlight">{{ currentHolding }}</div>
-              <div class="dash-sub">轮动代码: {{currentHoldingCode}}</div>
+            <div class="regime-status-meta">
+              <span>最近调仓：{{ currentRebalanceDate || '--' }}</span>
+              <span v-if="isToday" class="today-rebalance-pill">今日调仓</span>
             </div>
           </div>
-
-          <div class="section-divider"></div>
 
           <div class="data-section-header">
             <div class="section-title">
-              实时涨幅排名
-              <span class="desc-text">(近20日涨幅)</span>
+              当前持仓与手数换算
+              <span class="desc-text">(1手 = 100份 · 按目标权重与最新参考价测算)</span>
             </div>
-            <StrategyUpdateBadge accent="#d99262">数据更新：{{ dataUpdateTime }}</StrategyUpdateBadge>
+            <StrategyUpdateBadge accent="#d99262">行情更新：{{ dataUpdateTime || '--' }}</StrategyUpdateBadge>
           </div>
 
+          <div class="calculator-toolbar">
+            <div class="calc-left">
+              <div class="input-wrapper">
+                <span class="currency-symbol">¥</span>
+                <input
+                  v-model="inputAmount"
+                  type="number"
+                  min="0"
+                  step="1000"
+                  class="compact-input"
+                  placeholder="输入计划投入金额（元）"
+                  @keyup.enter="handleCalculate"
+                />
+              </div>
+              <div class="preset-group" role="group" aria-label="常用资金快捷填入">
+                <button
+                  v-for="preset in PRESET_AMOUNTS"
+                  :key="preset.value"
+                  type="button"
+                  :class="['preset-btn', { active: Number(inputAmount) === preset.value }]"
+                  @click="applyPresetAmount(preset.value)"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+              <button type="button" class="calc-btn-compact" @click="handleCalculate">
+                计算手数
+              </button>
+              <button v-if="hasCalculated" type="button" class="calc-btn-compact outline" @click="resetCalculation">
+                清空
+              </button>
+            </div>
+
+            <div v-if="hasCalculated" class="calc-right-group">
+              <div class="stats-row">
+                <div class="summary-tag">
+                  <span class="label">计划买入</span>
+                  <span class="value highlight">¥{{ formatCurrency(calcSummary.totalPlanned) }}</span>
+                </div>
+                <div class="summary-tag">
+                  <span class="label">资金利用率</span>
+                  <span class="value" :class="{ warn: calcSummary.utilization < 0.9 }">
+                    {{ (calcSummary.utilization * 100).toFixed(1) }}%
+                  </span>
+                </div>
+                <div class="summary-tag">
+                  <span class="label">预计结余</span>
+                  <span class="value">¥{{ formatCurrency(calcSummary.remaining) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="calculator-hint">
+            按 1 手 = 100 份及最新参考价整手测算，仅作下单参考，实际请以盘口成交价为准。
+          </p>
+
           <div class="table-container">
-            <table class="momentum-table">
+            <table class="momentum-table holdings-table">
               <thead>
                 <tr>
-                  <th width="10%">排名</th>
                   <th>ETF名称</th>
                   <th>代码</th>
                   <th>追踪指数</th>
-                  <th width="15%">当日涨幅</th>
-                  <th width="15%">近20日涨幅</th>
+                  <th>最新参考价</th>
+                  <th>当日涨幅</th>
+                  <th>目标权重</th>
+                  <th v-if="hasCalculated" class="calc-col-head">建议手数</th>
+                  <th v-if="hasCalculated" class="calc-col-head">计划金额</th>
+                  <th v-if="hasCalculated" class="calc-col-head">实际占比</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(item, index) in momentumList" :key="item.code" :class="{'active-row': index === 0}">
-                  <td>
-                    <span :class="['rank-badge', 'rank-' + (Number(index) + 1)]">{{ Number(index) + 1 }}</span>
-                  </td>
+                <tr v-for="item in displayedHoldings" :key="item.code" class="active-row">
                   <td class="name-col">{{ item.name }}</td>
                   <td class="code-col">{{ item.code }}</td>
-                  <td class="index-col">{{ item.indexName }}</td>
+                  <td class="index-col">{{ item.indexName || '--' }}</td>
+                  <td class="price-col">
+                    {{ item.currentPrice !== null && Number.isFinite(item.currentPrice) && item.currentPrice > 0 ? item.currentPrice.toFixed(3) : '--' }}
+                  </td>
                   <td :class="['growth-col', getValueColorClass(item.dailyRatio)]">
-                    <template v-if="Number.isFinite(item.dailyRatio)">
+                    <template v-if="item.dailyRatio !== null && Number.isFinite(item.dailyRatio)">
                       {{ item.dailyRatio > 0 ? '+' : '' }}{{ item.dailyRatio.toFixed(2) }}%
                     </template>
                     <template v-else>--</template>
                   </td>
-                  <td :class="['growth-col', getValueColorClass(item.ratio)]">
-                    {{ item.ratio > 0 ? '+' : '' }}{{ item.ratio.toFixed(2) }}%
+                  <td>
+                    <span class="status-badge is-holding">{{ (item.weight * 100).toFixed(1) }}%</span>
                   </td>
+                  <template v-if="hasCalculated">
+                    <td class="calc-col-cell">
+                      <span class="calc-lots">{{ allocationMap.get(item.code)?.lots ?? 0 }} 手</span>
+                      <span class="calc-shares">{{ (allocationMap.get(item.code)?.shares ?? 0).toLocaleString('zh-CN') }} 份</span>
+                    </td>
+                    <td class="calc-col-cell">
+                      <span class="calc-val">¥{{ formatCurrency(allocationMap.get(item.code)?.cost ?? 0) }}</span>
+                    </td>
+                    <td class="calc-col-cell">
+                      <span class="calc-val">{{ ((allocationMap.get(item.code)?.actualWeight ?? 0) * 100).toFixed(1) }}%</span>
+                    </td>
+                  </template>
+                </tr>
+                <tr v-if="!displayedHoldings.length">
+                  <td :colspan="hasCalculated ? 9 : 6" class="empty-table-cell">暂无动量持仓数据</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div class="rebalance-section">
+            <div class="rebalance-header">
+              <h3 class="sub-title no-margin">本期调仓安排</h3>
+              <span class="rebalance-meta">
+                {{ currentRebalanceDate ? `最近信号日 ${currentRebalanceDate}` : '暂未确认调仓日期' }}
+                · {{ isToday ? '今日已触发调仓确认' : '当前继续持有原组合' }}
+              </span>
+            </div>
+            <p v-if="isToday && !currentSells.length && !currentBuys.length" class="rebalance-reweight-note">
+              本次为市场状态切换或仓位再平衡，标的数量未变，请结合上方目标权重与手数调整现有持仓比例。
+            </p>
+            <div class="adjustments-grid">
+              <div class="adjustment-block">
+                <h4 class="adjustment-title sell">⬇️ 本期调出</h4>
+                <ul class="adjustment-list">
+                  <li v-for="item in (isToday ? currentSells : [])" :key="`sell-${item.code}`" class="adjustment-item">
+                    <div class="item-left">
+                      <span class="stock-name">{{ item.name }}</span>
+                      <span class="code-tiny">{{ item.code }}</span>
+                    </div>
+                    <span class="action-badge sell">调出 {{ (item.weight * 100).toFixed(1) }}%</span>
+                  </li>
+                  <li v-if="!isToday || !currentSells.length" class="adjustment-item-empty">本期无需调出</li>
+                </ul>
+              </div>
+              <div class="adjustment-block">
+                <h4 class="adjustment-title buy">⬆️ 本期调入</h4>
+                <ul class="adjustment-list">
+                  <li v-for="item in (isToday ? currentBuys : [])" :key="`buy-${item.code}`" class="adjustment-item">
+                    <div class="item-left">
+                      <span class="stock-name">{{ item.name }}</span>
+                      <span class="code-tiny">{{ item.code }}</span>
+                    </div>
+                    <span class="action-badge buy">调入 {{ (item.weight * 100).toFixed(1) }}%</span>
+                  </li>
+                  <li v-if="!isToday || !currentBuys.length" class="adjustment-item-empty">本期无需调入</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
         <StrategyPremiumLock
           v-else
           title="动量监控"
-          description="实时持仓、轮动代码与涨幅排名属于会员内容，开通后可查看完整调仓依据。"
+          description="实时持仓、调仓动作与 ETF 手数换算属于会员内容，开通后可查看完整执行指引。"
           accent="#d99262"
-          :highlights="['强势资产实时轮动信号', '20 日动量排名对比', '信号切换主动通知']"
-          :preview-columns="['ETF 标的', '近20日涨幅', '动量排名', '当前状态']"
+          :highlights="['波动环境识别与攻防形态切换', '实时持仓明细与目标配置权重', '14:30 预警 / 14:50 确认与手数测算']"
+          :preview-columns="['ETF 标的', '最新参考价', '目标权重', '建议手数']"
         />
         <div class="content-card">
           <div class="card-header-row nav-chart-header">
             <div class="chart-title-row">
               <h2 class="card-title no-margin">动量策略 vs 沪深300</h2>
-              <div class="chart-scale-toggle" aria-label="净值坐标类型">
+              <div class="chart-scale-toggle" style="--xk-scale-accent: #d99262" aria-label="净值坐标类型">
+                <span :class="['chart-scale-thumb', { 'is-log': chartScaleMode === 'log' }]" aria-hidden="true" />
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'value' }]" :aria-pressed="chartScaleMode === 'value'" @click="setChartScaleMode('value')">线性</button>
                 <button type="button" :class="['chart-scale-button', { active: chartScaleMode === 'log' }]" :aria-pressed="chartScaleMode === 'log'" @click="setChartScaleMode('log')">对数</button>
               </div>
@@ -248,8 +368,8 @@
             </div>
             <div class="risk-box">
               <div class="risk-label">平均持仓天数</div>
-              <div class="risk-main-val">8.8 天</div>
-              <div class="risk-sub-val">反映策略换手频率</div>
+              <div class="risk-main-val">{{ avgHoldingDaysText }}</div>
+              <div class="risk-sub-val">反映模型换仓缓冲后的实际持仓周期</div>
             </div>
           </div>
 
@@ -306,12 +426,16 @@
           <h2 class="card-title">常见问题 (FAQ)</h2>
           <div class="faq-container">
             <div v-for="(item, index) in faqList" :key="index" class="faq-item">
-              <button class="faq-question" @click="toggleFaq(index)">
+              <button type="button" class="faq-question" :aria-expanded="openFaqIndex === index" @click="toggleFaq(index)">
                 <span>{{ item.question }}</span>
                 <span :class="['faq-icon', { 'is-open': openFaqIndex === index }]">+</span>
               </button>
-              <div v-if="openFaqIndex === index" class="faq-answer">
-                <p>{{ item.answer }}</p>
+              <div :class="['faq-answer-shell', { 'is-open': openFaqIndex === index }]" :aria-hidden="openFaqIndex !== index">
+                <div class="faq-answer-inner">
+                  <div class="faq-answer">
+                    <p>{{ item.answer }}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -331,10 +455,16 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, inject, ref, onMounted, nextTick , onUnmounted } from 'vue'
+  import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
+  import {
+      createEvilBenchmarkSeriesVisual,
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilComparisonTooltip
+  } from '@/plugins/echarts/evilChartPreset'
   import { createStrategyLiveMarker } from '@/utils/strategyLiveMarker'
   import { auth } from '@/lib/cloudbase'
   import ChartDateRangePicker from '@/components/ChartDateRangePicker.vue'
@@ -344,6 +474,7 @@
   import MonthlyReturnCalendarModal from '@/components/MonthlyReturnCalendarModal.vue'
   import { useMonthlyReturnCalendar } from '@/composables/useMonthlyReturnCalendar'
   import { useUserStore } from '@/store/user'
+  import { calculateMomentumAllocation, type MomentumAllocationRow } from '@/utils/momentumAllocation'
   import {
       calculateDrawdownAnalysis,
       calculateMonthlyReturns,
@@ -371,6 +502,32 @@
       totalMonths: 0,
       winRate: '0.0'
   })
+  interface MomentumHoldingItem {
+      code: string
+      name: string
+      indexName?: string
+      weight: number
+  }
+
+  interface MomentumQuoteItem {
+      code: string
+      name: string
+      indexName: string
+      currentPrice: number | null
+      dailyRatio: number | null
+  }
+
+  interface DisplayedMomentumHolding extends MomentumHoldingItem {
+      currentPrice: number | null
+      dailyRatio: number | null
+  }
+
+  const PRESET_AMOUNTS = [
+      { label: '5万', value: 50000 },
+      { label: '10万', value: 100000 },
+      { label: '20万', value: 200000 }
+  ] as const
+
   // --- 1. 动量监控台数据 ---
   const currentRebalanceDate = ref('')
   const dataUpdateTime = ref('')
@@ -380,12 +537,111 @@
   const dateRangeEnd = ref('')
   const chartMinDate = ref('')
   const chartMaxDate = ref('')
-  const currentHolding = ref('')
-  const currentHoldingCode = ref('')
+  const currentRegime = ref<'low_vol' | 'high_vol'>('low_vol')
+  const currentHoldings = ref<MomentumHoldingItem[]>([])
+  const currentSells = ref<MomentumHoldingItem[]>([])
+  const currentBuys = ref<MomentumHoldingItem[]>([])
+  const avgHoldingDays = ref<number | null>(null)
   const isToday = ref(false)
   const isLoading = ref(true)
 
-  const momentumList: any = ref([])
+  const etfQuoteMap = ref<Map<string, MomentumQuoteItem>>(new Map())
+
+  const displayedHoldings = computed<DisplayedMomentumHolding[]>(() =>
+      currentHoldings.value.map(item => {
+          const quote = etfQuoteMap.value.get(String(item.code))
+          return {
+              ...item,
+              indexName: item.indexName || quote?.indexName || '',
+              currentPrice: Number.isFinite(Number(quote?.currentPrice)) ? Number(quote?.currentPrice) : null,
+              dailyRatio: Number.isFinite(Number(quote?.dailyRatio)) ? Number(quote?.dailyRatio) : null
+          }
+      })
+  )
+
+  const inputAmount = ref<string | number>('')
+  const hasCalculated = ref(false)
+  const allocationMap = ref<Map<string, MomentumAllocationRow>>(new Map())
+  const calcSummary = ref({
+      totalPlanned: 0,
+      remaining: 0,
+      utilization: 0
+  })
+
+  const formatCurrency = (val: number) =>
+      Number(val || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+  const runAllocationCalculation = (silent = false) => {
+      const funds = Number(inputAmount.value)
+      if (!Number.isFinite(funds) || funds <= 0) {
+          if (!silent) showMessage?.('请输入大于 0 的计划投入金额', 'warning')
+          return false
+      }
+      if (!displayedHoldings.value.length) {
+          if (!silent) showMessage?.('暂未获取到当前动量持仓数据', 'warning')
+          return false
+      }
+      const validHoldings = displayedHoldings.value
+          .filter(item => Number.isFinite(item.currentPrice) && Number(item.currentPrice) > 0)
+          .map(item => ({
+              code: item.code,
+              name: item.name,
+              weight: item.weight,
+              price: Number(item.currentPrice)
+          }))
+      if (validHoldings.length !== displayedHoldings.value.length) {
+          if (!silent) showMessage?.('当前持仓参考价格暂未就绪，请稍后重试', 'warning')
+          return false
+      }
+
+      const result = calculateMomentumAllocation(validHoldings, funds)
+      allocationMap.value = new Map(result.rows.map(row => [row.code, row]))
+      calcSummary.value = {
+          totalPlanned: result.totalPlanned,
+          remaining: result.remaining,
+          utilization: result.utilization
+      }
+      hasCalculated.value = true
+      return true
+  }
+
+  const handleCalculate = () => {
+      runAllocationCalculation(false)
+  }
+
+  const applyPresetAmount = (amount: number) => {
+      inputAmount.value = amount
+      runAllocationCalculation(false)
+  }
+
+  const resetCalculation = () => {
+      inputAmount.value = ''
+      hasCalculated.value = false
+      allocationMap.value = new Map()
+      calcSummary.value = { totalPlanned: 0, remaining: 0, utilization: 0 }
+  }
+
+  watch(displayedHoldings, () => {
+      if (hasCalculated.value) {
+          runAllocationCalculation(true)
+      }
+  })
+
+  const avgHoldingDaysText = computed(() =>
+      Number.isFinite(avgHoldingDays.value) ? `${Number(avgHoldingDays.value).toFixed(1)} 天` : '--'
+  )
+
+  const normalizeSignalHoldings = (list: any[]): MomentumHoldingItem[] => {
+      if (!Array.isArray(list)) return []
+      return list
+          .filter(item => item && item.code)
+          .map(item => ({
+              code: String(item.code),
+              name: item.name || String(item.code),
+              indexName: item.indexName || '',
+              weight: Number.isFinite(Number(item.weight)) ? Number(item.weight) : 0
+          }))
+  }
 
   const getMomentum = () => {
       if (!canViewPremiumContent.value) return
@@ -394,13 +650,27 @@
           name: 'getMomentumInfo',
           parse: true
       }).then((res: any) => {
-          // 直接使用从云函数返回的结果
-          const data: any = res.result.data
-          signalUpdateTime.value = data.updated_at
-          currentRebalanceDate.value = data.switch_date
-          currentHolding.value = data.top_1_name
-          currentHoldingCode.value = data.top_1_code
-          isToday.value = data.is_switch_triggered
+          const data: any = res.result?.data
+          if (!data) return
+          signalUpdateTime.value = data.updated_at || ''
+          currentRebalanceDate.value = data.switch_date || ''
+          isToday.value = data.is_switch_triggered === true
+
+          const rawHoldings = Array.isArray(data.holdings) && data.holdings.length
+              ? data.holdings
+              : data.top_1_code
+                  ? [{ code: data.top_1_code, name: data.top_1_name || data.top_1_code, weight: 1 }]
+                  : []
+          const totalW = rawHoldings.reduce((sum: number, item: any) => sum + (Number(item?.weight) || 0), 0)
+          currentHoldings.value = rawHoldings.map((item: any) => ({
+              code: String(item.code),
+              name: item.name || String(item.code),
+              indexName: item.indexName || '',
+              weight: totalW > 0 ? (Number(item.weight) || 0) / totalW : 1 / rawHoldings.length
+          }))
+          currentSells.value = normalizeSignalHoldings(data.sells)
+          currentBuys.value = normalizeSignalHoldings(data.buys)
+          currentRegime.value = data.regime === 'high_vol' || currentHoldings.value.length > 1 ? 'high_vol' : 'low_vol'
       })
   }
 
@@ -413,7 +683,19 @@
           parse: true
       }).then((res: any) => {
           const result = res.result || {}
-          momentumList.value = Array.isArray(result.list) ? result.list : []
+          const list = Array.isArray(result.list) ? result.list : []
+          const map = new Map<string, MomentumQuoteItem>()
+          list.forEach((item: any) => {
+              if (!item?.code) return
+              map.set(String(item.code), {
+                  code: String(item.code),
+                  name: item.name || String(item.code),
+                  indexName: item.indexName || '',
+                  currentPrice: Number.isFinite(Number(item.currentPrice)) ? Number(item.currentPrice) : null,
+                  dailyRatio: Number.isFinite(Number(item.dailyRatio)) ? Number(item.dailyRatio) : null
+              })
+          })
+          etfQuoteMap.value = map
           dataUpdateTime.value = result.updateTime || '--'
       })
   }
@@ -429,6 +711,7 @@
           const drawdownAnalysis = calculateDrawdownAnalysis(series.values, series.dates)
 
           backtestPeriodText.value = formatBacktestPeriod(series.dates)
+          avgHoldingDays.value = Number.isFinite(Number(data.avgHoldingDays)) ? Number(data.avgHoldingDays) : null
           strategyStats.value = calculateStats(series.values, series.dates)
           monthlyReturns.value = calculateMonthlyReturns(series.values, series.dates)
           monthlySummary.value = calculateMonthlySummary(monthlyReturns.value)
@@ -483,7 +766,8 @@
       }
   }
 
-  const getValueColorClass = (val: number) => {
+  const getValueColorClass = (val: number | null) => {
+      if (val === null || !Number.isFinite(val)) return ''
       if (val > 0) return 'text-red'
       if (val < 0) return 'text-green'
       return ''
@@ -601,24 +885,24 @@
   }
   const faqList = ref([
       {
-          question: '如何参与该策略？最低资金门槛是多少？',
-          answer: '本策略始终只持有一只最强的ETF。由于标的均为ETF，理论上只需“一手”（100股）的金额即可参与，但建议1000元起步以保证资金利用率。请在交易日14:50（收盘前10分钟）查看信号：若排名变化则进行轮动（卖旧买新）。注意：系统每日更新数据，但并非每天都需要调仓。'
+          question: '如何参与该策略？低波进攻和高波防御有什么区别？',
+          answer: '模型会持续感知市场整体波动水平，并在两种攻防形态之间自动切换：低波平稳阶段集中持有当前最强势的 1 只标的；当市场进入高波震荡环境时，策略自动切换为同时持有 2 只相对强势标的并给出目标配置权重，同时内置换仓缓冲机制以减少反复折腾。'
       },
       {
-          question: '该策略依托于什么核心思想？',
-          answer: '我喜欢用“惯性”来解释。万事万物皆有惯性，且反馈往往滞后。好比“夏至”是一年中白昼最长的，但最热的时候往往出现在之后的“小暑”和“处暑”。金融市场亦然，价格的强势表现往往能延续，我们赚取的就是这段惯性带来的收益。'
+          question: '双持期间需要每天调整两只 ETF 的仓位比例吗？',
+          answer: '不需要。目标权重仅在发生攻防形态切换或持仓标的变更时重新计算一次，其余持有期间随各自净值自然漂移即可，避免无意义的频繁微调磨损。'
       },
       {
-          question: '如果错过了14:50的操作时间怎么办？',
-          answer: '没关系。动量策略捕捉的是中期趋势，并非日内高频交易。如果您错过了收盘前的操作窗口，可以在第二个交易日的开盘时完成调仓，通常对整体收益影响不大。'
+          question: '如果错过了 14:50 的操作时间怎么办？',
+          answer: '没关系。动量策略捕捉的是中期趋势，历史延迟 1 个交易日成交的压力测试依然稳健。如果您错过了尾盘窗口，可以在下一个交易日开盘后分批完成调仓。'
       },
       {
-          question: '这个策略有风险吗？',
-          answer: '有。动量策略最怕的是“震荡市”或“假突破”。即买入后趋势立刻反转，导致我们要止损卖出。这是为了捕捉大趋势所必须支付的“保险费”。但长期来看，只要抓住几次主升浪，足以覆盖这些磨损成本。'
+          question: '这个策略的主要风险是什么？',
+          answer: '动量策略最怕的是“急速 V 型反转”或“无趋势窄幅震荡”。模型通过波动环境自适应切换、双持分散与换仓缓冲已显著优化了回撤和换手磨损，但仍需以中长期视角参与，实盘时注意跨境 ETF 溢价及中小规模 ETF 的盘口流动性（建议使用限价单）。'
       },
       {
           question: '是否有空仓（持币）的时间？',
-          answer: '原则上没有空仓期。策略采用“六选一”机制，标的池已包含黄金作为终极避险资产。回测数据显示，强制引入现金（如模拟3%收益的虚拟债券）反而会拉低整体收益。因此，当股市低迷时，我们会自动轮动至黄金，时刻保持在场以捕捉所有趋势。'
+          answer: '原则上没有强制空仓期。标的池内本身包含黄金与海外科技等与 A 股低相关的资产，历史回测显示，强行叠加主观空仓开关反而容易在恐慌洗盘尾声踏空，依靠跨市场正交轮动即可实现更稳健的风险收益比。'
       }
   ])
 
@@ -699,28 +983,15 @@
   }
 
   const formatLogAxisLabel = (value: number) => Math.round(10 ** value).toLocaleString('zh-CN')
-  const formatChartTooltip = (params: any[]) => {
-      const items = Array.isArray(params) ? params : [params]
-      if (!items.length) return ''
-      const lines = [items[0].axisValueLabel || items[0].name || '']
-      items.forEach(item => {
-          const plottedValue = Number(item.value)
-          const value = chartScaleMode.value === 'log' ? 10 ** plottedValue : plottedValue
-          const valueLabel = Number.isFinite(value)
-              ? value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-              : '--'
-          lines.push(`${item.marker || ''}${item.seriesName} ${valueLabel}`)
-      })
-      return lines.join('<br/>')
-  }
-
   const getChartYAxisOption = (...seriesList: Array<Array<number | null>>) => ({
       type: 'value',
       ...(chartScaleMode.value === 'log'
           ? { ...getAdaptiveLogYAxisRange(...seriesList), splitNumber: 5, scale: true }
           : { ...getAdaptiveYAxisRange(...seriesList), scale: true }),
-      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
-      axisLabel: { color: '#8392A5', hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: EVIL_CHART_BASE_OPTIONS.splitLine,
+      axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, ...(chartScaleMode.value === 'log' ? { formatter: formatLogAxisLabel } : {}) }
   })
 
   const getChartDisplayData = (data: Array<number | null>) =>
@@ -881,14 +1152,27 @@
       // const indexData = dateList.map((_, i) => 1000 + i * 5 + Math.random() * 100)
       const option = {
           backgroundColor: 'transparent',
-          tooltip: { trigger: 'axis', formatter: formatChartTooltip },
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          tooltip: {
+              trigger: 'axis',
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilComparisonTooltip(params, {
+                      isLogScale: chartScaleMode.value === 'log',
+                      rebaseValue: CHART_REBASE_VALUE
+                  })
+          },
           grid: getChartGridOption(),
           legend: {
               data: ['动量策略', '沪深300'],
-              textStyle: { color: '#b0c4de' },
-              top: 0
+              ...EVIL_CHART_BASE_OPTIONS.legend,
+              top: 2
           },
-          xAxis: { type: 'category', data: xAxis, axisLine: { lineStyle: { color: '#8392A5' } }, axisLabel: { color: '#8392A5', hideOverlap: true, showMinLabel: true, showMaxLabel: true, formatter: formatChartDateAxisLabel } },
+          xAxis: { type: 'category', boundaryGap: false, data: xAxis, axisTick: { show: false }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } }, axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, showMinLabel: true, showMaxLabel: true, formatter: formatChartDateAxisLabel } },
           yAxis: getChartYAxisOption(initialStrategyDisplayData, initialBenchmarkDisplayData),
           series: [
               {
@@ -896,17 +1180,15 @@
                   type: 'line',
                   data: initialStrategyDisplayData,
                   markLine: createStrategyLiveMarker(chartDates.value, '2026-01-10'),
-                  itemStyle: { color: '#d99262' },
-                  showSymbol: false,
-                  lineStyle: { width: 2 }
+                  ...createEvilStrategyLineVisual('#d99262'),
+                  smooth: 0.2
               },
               {
                   name: '沪深300',
                   type: 'line',
                   data: initialBenchmarkDisplayData,
-                  itemStyle: { color: '#00bcd4' },
-                  showSymbol: false,
-                  lineStyle: { width: 1, type: 'dashed' }
+                  ...createEvilBenchmarkSeriesVisual('rgba(148, 163, 184, 0.72)'),
+                  smooth: 0.2
               }
           ]
       }
@@ -1158,64 +1440,404 @@
       gap: 4px;
   }
 
-  /* --- 4.2 仪表盘 Grid --- */
-  .dashboard-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-  }
-
-  .dash-item {
+  /* --- 4.2 市场状态提示条 --- */
+  .regime-status-strip {
       display: flex;
-      justify-content: center;
+      justify-content: space-between;
       align-items: center;
-      padding: 1.2rem;
-      text-align: center;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1.25rem;
       background: rgb(0 0 0 / 20%);
       border: 1px solid rgb(255 255 255 / 8%);
       border-radius: 8px;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
   }
 
-  .holding-box {
-      background: rgb(217 146 98 / 8%);
-      border-color: rgb(217 146 98 / 20%);
+  .regime-status-strip.is-high-vol {
+      background: rgb(217 146 98 / 7%);
+      border-color: rgb(217 146 98 / 24%);
   }
 
-  .dash-label {
-      margin-bottom: 0.5rem;
-      font-size: 0.8rem;
-      color: #8392a5;
+  .regime-status-strip.is-low-vol {
+      background: rgb(0 188 212 / 7%);
+      border-color: rgb(0 188 212 / 24%);
   }
 
-  .dash-value {
-      font-size: 1.3rem;
-      font-family: 'Roboto Mono', monospace;
-      color: #fff;
-      font-weight: bold;
+  .regime-status-main {
+      display: flex;
+      align-items: center;
+      flex: 1 1 360px;
+      flex-wrap: wrap;
+      gap: 0.65rem 0.85rem;
   }
 
-  .dash-value.highlight {
-      font-size: 1.5rem;
+  .regime-status-text {
+      font-size: 0.86rem;
+      color: #cfe4f7;
+      line-height: 1.45;
+  }
+
+  .regime-status-meta {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      color: #8ea5ba;
+      gap: 0.5rem;
+  }
+
+  .today-rebalance-pill {
+      padding: 0.14rem 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 22%);
+      border: 1px solid rgb(217 146 98 / 45%);
+      border-radius: 999px;
+  }
+
+  .regime-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+  }
+
+  .regime-badge.high {
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 22%);
+      border: 1px solid rgb(217 146 98 / 45%);
+  }
+
+  .regime-badge.low {
+      color: #b7f5ff;
+      background: rgb(0 188 212 / 20%);
+      border: 1px solid rgb(0 188 212 / 42%);
+  }
+
+  .calculator-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.65rem;
+      background: rgb(0 0 0 / 24%);
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 8px;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+  }
+
+  .calc-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+  }
+
+  .input-wrapper {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 0.65rem;
+      height: 36px;
+      background: rgb(15 23 36 / 85%);
+      border: 1px solid rgb(217 146 98 / 38%);
+      border-radius: 6px;
+      gap: 0.35rem;
+  }
+
+  .currency-symbol {
+      font-weight: 700;
       color: #d99262;
   }
 
-  .dash-sub {
-      margin-top: 0.5rem;
+  .compact-input {
+      width: 170px;
+      font-size: 0.9rem;
+      font-family: 'Roboto Mono', monospace;
+      color: #fff;
+      background: transparent;
+      border: 0;
+      outline: none;
+  }
+
+  .preset-group {
+      display: inline-flex;
+      gap: 0.35rem;
+  }
+
+  .preset-btn {
+      padding: 0 0.6rem;
+      height: 34px;
       font-size: 0.8rem;
-      color: #bae4f9;
+      color: #b0c4de;
+      background: rgb(255 255 255 / 6%);
+      border: 1px solid rgb(255 255 255 / 12%);
+      border-radius: 6px;
+      cursor: pointer;
   }
 
-  /* --- 4.3 中间分割线 --- */
-  .section-divider {
-      margin: 1.5rem 0;
-      width: 100%;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgb(255 255 255 / 10%), transparent);
+  .preset-btn:hover,
+  .preset-btn.active {
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 20%);
+      border-color: rgb(217 146 98 / 45%);
   }
 
-  /* --- 4.4 数据区域头部 --- */
+  .calc-btn-compact {
+      padding: 0 0.95rem;
+      height: 36px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #fff;
+      background: #d99262;
+      border: 1px solid #d99262;
+      border-radius: 6px;
+      cursor: pointer;
+  }
+
+  .calc-btn-compact:hover {
+      opacity: 0.92;
+  }
+
+  .calc-btn-compact.outline {
+      color: #b0c4de;
+      background: transparent;
+      border-color: rgb(255 255 255 / 20%);
+  }
+
+  .calc-right-group {
+      display: flex;
+      align-items: center;
+  }
+
+  .stats-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+  }
+
+  .summary-tag {
+      display: inline-flex;
+      align-items: baseline;
+      padding: 0.3rem 0.65rem;
+      background: rgb(255 255 255 / 4%);
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 6px;
+      gap: 0.4rem;
+  }
+
+  .summary-tag .label {
+      font-size: 0.78rem;
+      color: #8ea5ba;
+  }
+
+  .summary-tag .value {
+      font-size: 0.92rem;
+      font-family: 'Roboto Mono', monospace;
+      color: #fff;
+      font-weight: 700;
+  }
+
+  .summary-tag .value.highlight {
+      color: #ffd7b5;
+  }
+
+  .summary-tag .value.warn {
+      color: #f59e0b;
+  }
+
+  .calculator-hint {
+      margin: 0 0 0.9rem;
+      font-size: 0.8rem;
+      color: #8ea5ba;
+  }
+
+  .holdings-table th.calc-col-head {
+      color: #ffd7b5;
+  }
+
+  .price-col {
+      font-family: 'Roboto Mono', monospace;
+      color: #e2e8f0;
+  }
+
+  .calc-col-cell {
+      font-family: 'Roboto Mono', monospace;
+  }
+
+  .calc-lots {
+      display: inline-block;
+      margin-right: 0.45rem;
+      font-weight: 700;
+      color: #ffd7b5;
+  }
+
+  .calc-shares {
+      font-size: 0.8rem;
+      color: #8ea5ba;
+  }
+
+  .calc-val {
+      color: #e2e8f0;
+      font-weight: 600;
+  }
+
+  .empty-table-cell {
+      text-align: center;
+      color: #8ea5ba;
+  }
+
+  .rebalance-section {
+      padding-top: 1.25rem;
+      margin-top: 1.5rem;
+      border-top: 1px solid rgb(255 255 255 / 8%);
+  }
+
+  .rebalance-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+  }
+
+  .sub-title.no-margin {
+      margin: 0;
+  }
+
+  .rebalance-meta {
+      font-size: 0.82rem;
+      color: #8ea5ba;
+  }
+
+  .rebalance-reweight-note {
+      padding: 0.65rem 0.9rem;
+      margin: 0 0 0.85rem;
+      font-size: 0.85rem;
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 10%);
+      border: 1px solid rgb(217 146 98 / 28%);
+      border-radius: 6px;
+  }
+
+  .adjustments-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+  }
+
+  .adjustment-block {
+      padding: 1rem;
+      background: rgb(0 0 0 / 20%);
+      border: 1px solid rgb(255 255 255 / 8%);
+      border-radius: 8px;
+  }
+
+  .adjustment-title {
+      margin: 0 0 0.7rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+  }
+
+  .adjustment-title.sell {
+      color: #6ee7b7;
+  }
+
+  .adjustment-title.buy {
+      color: #ffd7b5;
+  }
+
+  .adjustment-list {
+      display: flex;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      flex-direction: column;
+      gap: 0.5rem;
+  }
+
+  .adjustment-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0.7rem;
+      background: rgb(255 255 255 / 4%);
+      border-radius: 6px;
+      gap: 0.5rem;
+  }
+
+  .adjustment-item .item-left {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      min-width: 0;
+  }
+
+  .adjustment-item .stock-name {
+      font-size: 0.9rem;
+      color: #fff;
+      font-weight: 600;
+  }
+
+  .adjustment-item .code-tiny {
+      font-size: 0.78rem;
+      font-family: 'Roboto Mono', monospace;
+      color: #8ea5ba;
+  }
+
+  .action-badge {
+      flex-shrink: 0;
+      padding: 0.16rem 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 4px;
+  }
+
+  .action-badge.sell {
+      color: #a7f3d0;
+      background: rgb(0 196 151 / 16%);
+      border: 1px solid rgb(0 196 151 / 35%);
+  }
+
+  .action-badge.buy {
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 22%);
+      border: 1px solid rgb(217 146 98 / 45%);
+  }
+
+  .adjustment-item-empty {
+      font-size: 0.85rem;
+      color: #8392a5;
+  }
+
+  .status-badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      border-radius: 4px;
+  }
+
+  .status-badge.is-holding {
+      color: #ffd7b5;
+      background: rgb(217 146 98 / 24%);
+      border: 1px solid rgb(217 146 98 / 45%);
+  }
+
+  .status-badge.is-watch {
+      color: #8392a5;
+      background: rgb(255 255 255 / 6%);
+  }
+
+  /* --- 4.3 数据区域头部 --- */
   .data-section-header {
       display: flex;
       justify-content: space-between;
@@ -1296,34 +1918,6 @@
   .active-row td {
       color: #fff;
       font-weight: 700;
-  }
-
-  .rank-badge {
-      display: inline-block;
-      width: 24px;
-      height: 24px;
-      font-size: 0.8rem;
-      text-align: center;
-      color: #aaa;
-      background: rgb(255 255 255 / 10%);
-      border-radius: 4px;
-      line-height: 24px;
-      font-weight: bold;
-  }
-
-  .rank-1 {
-      color: #fff;
-      background: #d99262;
-  }
-
-  .rank-2 {
-      color: #fff;
-      background: rgb(255 160 0 / 80%);
-  }
-
-  .rank-3 {
-      color: #fff;
-      background: rgb(255 202 40 / 60%);
   }
 
   .growth-col {
@@ -1671,10 +2265,9 @@
           font-size: 0.75rem;
       }
 
-      /* 动量监控单列布局 */
-      .dashboard-grid {
-          grid-template-columns: 1fr;
-          gap: 1rem;
+      .regime-status-strip {
+          align-items: flex-start;
+          flex-direction: column;
       }
 
       /* 实时数据头部两行显示 */
@@ -1713,6 +2306,14 @@
           font-size: 0.95rem;
       }
 
+      .adjustments-grid {
+          grid-template-columns: 1fr;
+      }
+
+      .compact-input {
+          width: 145px;
+      }
+
       .momentum-table,
       .heatmap-table,
       .risk-table,
@@ -1720,11 +2321,52 @@
           font-size: 0.85rem;
       }
   }
-  .chart-title-row { display: flex; align-items: center; gap: 0.75rem; }
-  .chart-scale-toggle { display: inline-flex; align-items: center; box-sizing: border-box; height: 34px; padding: 2px; background: rgb(0 0 0 / 28%); border: 1px solid rgb(176 196 222 / 24%); border-radius: 7px; }
-  .chart-scale-button { display: inline-flex; align-items: center; height: 28px; padding: 0 0.65rem; font: inherit; font-size: 0.82rem; line-height: 1; color: #b0c4de; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-  .chart-scale-button.active { color: #fff; background: #d99262; }
-  .chart-scale-button:focus-visible { outline: 2px solid rgb(217 146 98 / 65%); outline-offset: 1px; }
-  @media (min-width: 769px) { .nav-chart-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.75rem; } .nav-chart-header .chart-title-row { display: contents; } }
-  @media (max-width: 768px) { .nav-chart-header .chart-title-row { justify-content: space-between; gap: 0.5rem; width: 100%; } .nav-chart-header .chart-title-row .card-title { padding-left: 0.65rem; margin-bottom: 0; font-size: 1.08rem; white-space: nowrap; } .nav-chart-header .chart-scale-toggle { flex: 0 0 auto; } .nav-chart-header .chart-scale-button { padding: 0 0.5rem; font-size: 0.78rem; } .nav-chart-header + .echart-container { height: 300px; } }
+
+  .chart-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+  }
+
+
+
+  @media (min-width: 769px) {
+      .nav-chart-header {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          column-gap: 0.75rem;
+      }
+
+      .nav-chart-header .chart-title-row {
+          display: contents;
+      }
+  }
+
+  @media (max-width: 768px) {
+      .nav-chart-header .chart-title-row {
+          justify-content: space-between;
+          width: 100%;
+          gap: 0.5rem;
+      }
+
+      .nav-chart-header .chart-title-row .card-title {
+          padding-left: 0.65rem;
+          margin-bottom: 0;
+          font-size: 1.08rem;
+          white-space: nowrap;
+      }
+
+      .nav-chart-header .chart-scale-toggle {
+          flex: 0 0 auto;
+      }
+
+      .nav-chart-header .chart-scale-button {
+          padding: 0 0.5rem;
+          font-size: 0.78rem;
+      }
+
+      .nav-chart-header + .echart-container {
+          height: 300px;
+      }
+  }
 </style>

@@ -72,16 +72,53 @@ export function beijingSession(now = new Date()) {
     return { day, inSession: weekday && ((minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900)) }
 }
 
-// 沿用 fetchEtfData 的节假日源，周末调休也不轮询；查询失败时不自动请求行情。
+// 沿用 fetchEtfData 的节假日源，周末调休也不轮询；查询失败时再走站点交易日历兜底。
 let calendarCache: { day: string; trading: boolean } | null = null
+
+function resolvePublicGatewayUrl() {
+    if (typeof window !== 'undefined' && window.location?.hostname === 'hyys.pro') {
+        return '/public-api'
+    }
+    return 'https://hyys.pro/public-api'
+}
+
+async function fetchTradingDayFallback(day: string, signal: AbortSignal): Promise<boolean> {
+    const params = new URLSearchParams({ action: 'readTradingDayStatus', date: day })
+    const response = await fetch(`${resolvePublicGatewayUrl()}?${params.toString()}`, {
+        signal,
+        cache: 'no-store'
+    })
+    if (!response.ok) throw new Error('交易日状态暂时无法确认')
+    const payload = await response.json()
+    const data = payload?.data
+    if (
+        payload?.success !== true ||
+        data?.date !== day ||
+        typeof data?.isTradingDay !== 'boolean'
+    ) {
+        throw new Error('交易日状态暂时无法确认')
+    }
+    return data.isTradingDay
+}
+
 export async function isEtfTradingDay(day: string, signal: AbortSignal) {
     if (calendarCache?.day === day) return calendarCache.trading
-    const response = await fetch(`https://api.apihubs.cn/holiday/get?date=${day.replace(/-/g, '')}&cn=1`, { signal })
-    if (!response.ok) throw new Error('交易日状态暂时无法确认')
-    const result = await response.json()
-    const info = result.data?.list?.[0]
-    if (String(info?.date) !== day.replace(/-/g, '') || !info?.workday_cn || !info?.weekend_cn) throw new Error('交易日状态暂时无法确认')
-    const trading = info.workday_cn === '工作日' && info.weekend_cn === '非周末'
-    calendarCache = { day, trading }
-    return trading
+    const compactDay = day.replace(/-/g, '')
+    try {
+        const response = await fetch(`https://api.apihubs.cn/holiday/get?date=${compactDay}&cn=1`, { signal })
+        if (!response.ok) throw new Error('交易日状态暂时无法确认')
+        const result = await response.json()
+        const info = result.data?.list?.[0]
+        if (String(info?.date) !== compactDay || !info?.workday_cn || !info?.weekend_cn) {
+            throw new Error('交易日状态暂时无法确认')
+        }
+        const trading = info.workday_cn === '工作日' && info.weekend_cn === '非周末'
+        calendarCache = { day, trading }
+        return trading
+    } catch (error: any) {
+        if (signal.aborted || error?.name === 'AbortError') throw error
+        const trading = await fetchTradingDayFallback(day, signal)
+        calendarCache = { day, trading }
+        return trading
+    }
 }

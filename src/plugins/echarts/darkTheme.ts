@@ -4,6 +4,10 @@ export const XKDN_ECHARTS_THEME_NAME = 'xkdn-dark'
 
 export const XKDN_DARK_ECHARTS_THEME = {
   backgroundColor: 'transparent',
+  animationDuration: 600,
+  animationEasing: 'cubicOut',
+  animationDurationUpdate: 360,
+  animationEasingUpdate: 'cubicOut',
   textStyle: {
     color: '#cbd5e1',
     fontFamily: "'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif"
@@ -17,103 +21,127 @@ export const XKDN_DARK_ECHARTS_THEME = {
     }
   },
   legend: {
+    icon: 'roundRect',
+    itemWidth: 12,
+    itemHeight: 4,
+    itemGap: 16,
     textStyle: {
-      color: '#cbd5e1'
+      color: '#cbd5e1',
+      fontSize: 12
     },
     pageTextStyle: {
       color: '#94a3b8'
     }
   },
+  line: {
+    symbol: 'circle',
+    symbolSize: 7,
+    lineStyle: {
+      cap: 'round',
+      join: 'round'
+    }
+  },
   tooltip: {
     confine: true,
-    backgroundColor: 'rgba(11, 19, 31, 0.94)',
-    borderColor: 'rgba(56, 189, 248, 0.34)',
+    backgroundColor: 'rgba(10, 17, 28, 0.92)',
+    borderColor: 'rgba(56, 189, 248, 0.28)',
     borderWidth: 1,
-    padding: [10, 12],
+    padding: [10, 14],
     textStyle: {
       color: '#eef6ff',
       fontSize: 12
     },
     extraCssText:
-      'border-radius: 10px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48); font-variant-numeric: tabular-nums;',
+      'border-radius: 12px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52); font-variant-numeric: tabular-nums;',
     axisPointer: {
       lineStyle: {
-        color: 'rgba(125, 211, 252, 0.42)',
+        color: 'rgba(125, 211, 252, 0.5)',
+        type: 'dashed',
         width: 1
       },
       crossStyle: {
-        color: 'rgba(125, 211, 252, 0.42)',
+        color: 'rgba(125, 211, 252, 0.5)',
+        type: 'dashed',
         width: 1
+      },
+      shadowStyle: {
+        color: 'rgba(56, 189, 248, 0.05)'
       }
     }
   },
   categoryAxis: {
     axisLine: {
       lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
+        color: 'rgba(148, 180, 210, 0.16)'
       }
     },
     axisTick: {
-      lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
-      }
+      show: false
     },
     axisLabel: {
-      color: '#94a3b8'
+      color: '#8fa3b8',
+      fontSize: 11
     },
     splitLine: {
       lineStyle: {
-        color: ['rgba(148, 180, 210, 0.1)']
+        color: ['rgba(148, 180, 210, 0.11)'],
+        type: 'dashed'
       }
     }
   },
   valueAxis: {
     axisLine: {
-      lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
-      }
+      show: false
     },
     axisTick: {
-      lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
-      }
+      show: false
     },
     axisLabel: {
-      color: '#94a3b8'
+      color: '#8fa3b8',
+      fontSize: 11
     },
     splitLine: {
       lineStyle: {
-        color: ['rgba(148, 180, 210, 0.1)']
+        color: ['rgba(148, 180, 210, 0.11)'],
+        type: 'dashed'
       }
     }
   },
   logAxis: {
     axisLine: {
-      lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
-      }
+      show: false
+    },
+    axisTick: {
+      show: false
     },
     axisLabel: {
-      color: '#94a3b8'
+      color: '#8fa3b8',
+      fontSize: 11
     },
     splitLine: {
       lineStyle: {
-        color: ['rgba(148, 180, 210, 0.1)']
+        color: ['rgba(148, 180, 210, 0.11)'],
+        type: 'dashed'
       }
     }
   },
   timeAxis: {
     axisLine: {
       lineStyle: {
-        color: 'rgba(148, 180, 210, 0.22)'
+        color: 'rgba(148, 180, 210, 0.16)'
       }
     },
+    axisTick: {
+      show: false
+    },
     axisLabel: {
-      color: '#94a3b8'
+      color: '#8fa3b8',
+      fontSize: 11
     },
     splitLine: {
       lineStyle: {
-        color: ['rgba(148, 180, 210, 0.1)']
+        color: ['rgba(148, 180, 210, 0.11)'],
+        type: 'dashed'
       }
     }
   }

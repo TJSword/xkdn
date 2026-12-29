@@ -121,6 +121,7 @@
             <span v-for="item in 6" :key="`strategy-status-loading-${item}`" class="strategy-status-placeholder">
               <span class="strategy-status-placeholder-name"></span>
               <span class="strategy-status-placeholder-value"></span>
+              <span class="strategy-status-placeholder-rail" aria-hidden="true"></span>
             </span>
           </div>
         </article>
@@ -139,6 +140,9 @@
             <small class="section-en-tag" aria-hidden="true">REALTIME NAV</small>
           </h2>
           <span class="section-divider-line" aria-hidden="true"></span>
+          <router-link to="/strategy-watch" class="section-entry-link">
+            <span>策略全景</span>
+          </router-link>
         </div>
         <div class="realtime-nav-grid realtime-six-grid">
           <article
@@ -318,7 +322,14 @@
           <div class="actions-wrapper">
             <button type="button" class="action-link action-button" @click="openRechargeModal">会员充值</button>
             <button type="button" class="action-link action-button" @click="openPasswordModal">修改密码</button>
-            <button type="button" class="action-link action-button" @click="openNotificationModal">通知设置</button>
+            <button
+              type="button"
+              class="action-link action-button"
+              :title="notificationEntryTitle"
+              @click="openNotificationModal"
+            >
+              通知设置
+            </button>
             <button type="button" class="action-link action-button" @click="openWelcomeModal(false)">新手指引</button>
             <button type="button" class="action-link action-button" @click="openContactModal">关注与交流</button>
             <button type="button" class="action-link action-button action-button-danger" :disabled="isLoggingOut" @click="isLogoutModalVisible = true">
@@ -343,10 +354,10 @@
 
     <Transition name="modal-fade">
       <div v-if="isModalVisible" class="modal-backdrop" @click="closeModal">
-        <div class="modal-content" @click.stop>
+        <div class="modal-content market-temp-modal-content" @click.stop>
           <div class="modal-header">
             <h3>市场温度与指数走势</h3>
-            <button class="modal-close-button" @click="closeModal">×</button>
+            <ModalCloseButton aria-label="关闭市场温度弹窗" @click="closeModal" />
           </div>
           <div class="modal-body">
             <StrategyLoading
@@ -360,7 +371,32 @@
               <span>市场历史加载失败</span>
               <button type="button" class="market-data-retry" @click="fetchMarketHistory">重试</button>
             </div>
-            <div v-else ref="echartContainer" class="echart-container"></div>
+            <div v-else class="market-modal-chart-panel">
+              <div class="market-modal-toolbar">
+                <div class="xk-chips market-range-chips" role="group" aria-label="市场温度快捷时间范围">
+                  <button
+                    v-for="preset in MARKET_RANGE_PRESETS"
+                    :key="preset.key"
+                    type="button"
+                    class="xk-chip"
+                    :class="{ active: activeMarketRangePreset === preset.key }"
+                    @click="applyMarketRangePreset(preset.key)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <ChartDateRangePicker
+                  v-model:start="marketRangeStart"
+                  v-model:end="marketRangeEnd"
+                  :min-date="marketMinDate"
+                  :max-date="marketMaxDate"
+                  accent="#38bdf8"
+                  title="市场温度走势时间范围"
+                  @apply="handleMarketCustomRangeApply"
+                />
+              </div>
+              <div ref="echartContainer" class="echart-container"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -377,15 +413,13 @@
           role="dialog"
           aria-modal="true"
           aria-labelledby="strategy-observation-title"
-          @click.stop="hideStrategyObservationTooltip"
+          @click.stop
         >
           <div class="modal-header">
             <div>
               <h3 id="strategy-observation-title">策略观察</h3>
             </div>
-            <button class="modal-close-button" aria-label="关闭策略观察弹窗" @click="closeStrategyObservationModal">
-              ×
-            </button>
+            <ModalCloseButton aria-label="关闭策略观察弹窗" @click="closeStrategyObservationModal" />
           </div>
           <StrategyLoading
             v-if="strategyObservationLoadState === 'loading'"
@@ -398,95 +432,163 @@
             <span>策略回撤数据加载失败</span>
             <button type="button" class="market-data-retry" @click="fetchStrategyObservationDetails">重试</button>
           </div>
-          <div v-else class="strategy-observation-modal-list">
-            <article
-              v-for="item in strategyObservationItems"
-              :key="item.id"
-              class="strategy-observation-modal-item"
-              :class="item.statusClass"
+          <div v-else class="strategy-observation-modal-body">
+            <section
+              v-if="hasObservationOverviewData"
+              class="strategy-observation-overview-charts"
+              aria-label="策略状态全景图"
             >
-              <div class="strategy-observation-modal-top">
-                <div>
-                  <strong>{{ item.name }}</strong>
-                  <span>{{ item.status }}</span>
+              <div class="strategy-observation-chart-card">
+                <div class="strategy-observation-chart-header">
+                  <span>趋势 × 风险象限</span>
+                  <small>点击节点定位卡片</small>
                 </div>
-                <time v-if="item.latestDate">{{ item.latestDate }}</time>
+                <VChart
+                  class="strategy-observation-chart"
+                  :option="observationQuadrantOption"
+                  autoresize
+                  @click="handleObservationChartClick"
+                />
               </div>
-              <p v-if="item.dataState === 'invalid'" class="strategy-observation-error">
-                数据异常：{{ item.errorMessage }}
-              </p>
-              <template v-else>
-                <section class="strategy-observation-section" aria-label="回撤过程与判断依据">
-                  <div
-                    class="strategy-observation-metric-grid strategy-observation-analysis-grid"
-                    style="grid-template-columns: repeat(4, minmax(0, 1fr))"
-                  >
-                    <div v-for="metric in getObservationAnalysisMetrics(item)" :key="metric.key" class="strategy-observation-metric">
-                      <span class="strategy-observation-metric-label">
-                        {{ metric.label }}
-                        <button
-                          type="button"
-                          class="strategy-observation-help"
-                          :aria-label="`解释：${metric.label}`"
-                          :aria-expanded="isObservationTooltipExpanded(item.id, metric.key)"
-                          @mouseenter="showStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                          @focus="showStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                          @mouseleave="hideUnpinnedStrategyObservationTooltip"
-                          @blur="hideStrategyObservationTooltip"
-                          @click.stop="pinStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                        >
-                          ?
-                        </button>
-                      </span>
-                      <strong>{{ metric.display }}</strong>
-                    </div>
-                  </div>
-                </section>
+              <div class="strategy-observation-chart-card">
+                <div class="strategy-observation-chart-header">
+                  <span>回撤深度与历史分位</span>
+                  <small>虚线为 80% 深跌修复线</small>
+                </div>
+                <VChart
+                  class="strategy-observation-chart"
+                  :option="observationDrawdownOption"
+                  autoresize
+                  @click="handleObservationChartClick"
+                />
+              </div>
+            </section>
 
-                <section class="strategy-observation-section" aria-label="当前策略体感">
-                  <div class="strategy-observation-metric-grid strategy-observation-temperature-grid">
-                    <div
-                      v-for="metric in getObservationTemperatureMetrics(item)"
-                      :key="metric.key"
-                      class="strategy-observation-temperature"
+            <div class="strategy-observation-modal-list">
+              <article
+                v-for="item in strategyObservationItems"
+                :key="item.id"
+                :data-observation-id="item.id"
+                class="strategy-observation-modal-item"
+                :class="[item.statusClass, { 'is-highlighted': highlightedObservationId === item.id }]"
+              >
+                <div class="strategy-observation-modal-top">
+                  <div>
+                    <strong>{{ item.name }}</strong>
+                    <span class="strategy-observation-status-pill">{{ item.status }}</span>
+                    <em
+                      class="strategy-observation-regime-pill"
+                      :class="`tone-${getObservationRegimeTag(item).tone}`"
                     >
-                      <div class="strategy-observation-temperature-label">
+                      {{ getObservationRegimeTag(item).label }}
+                    </em>
+                  </div>
+                  <time v-if="item.latestDate">{{ item.latestDate }}</time>
+                </div>
+                <p v-if="item.dataState === 'invalid'" class="strategy-observation-error">
+                  数据异常：{{ item.errorMessage }}
+                </p>
+                <template v-else>
+                  <section class="strategy-observation-section" aria-label="核心状态指标">
+                    <div
+                      class="strategy-observation-metric-grid strategy-observation-core-grid"
+                      :class="item.isNewHigh ? 'is-new-high-grid' : 'is-drawdown-grid'"
+                    >
+                      <div
+                        v-for="metric in getObservationCoreMetrics(item)"
+                        :key="metric.key"
+                        class="strategy-observation-metric"
+                        :class="metric.tone ? `tone-${metric.tone}` : ''"
+                      >
                         <span class="strategy-observation-metric-label">
                           {{ metric.label }}
-                          <button
-                            type="button"
-                            class="strategy-observation-help"
+                          <HelpTooltip
+                            icon="help"
+                            size="sm"
+                            accent="#38bdf8"
+                            title="指标说明"
                             :aria-label="`解释：${metric.label}`"
-                            :aria-expanded="isObservationTooltipExpanded(item.id, metric.key)"
-                            @mouseenter="showStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                            @focus="showStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                            @mouseleave="hideUnpinnedStrategyObservationTooltip"
-                            @blur="hideStrategyObservationTooltip"
-                            @click.stop="pinStrategyObservationTooltip($event, item.id, metric.key, metric.help)"
-                          >
-                            ?
-                          </button>
+                            :max-width="320"
+                            :text="metric.help"
+                          />
                         </span>
                         <strong>{{ metric.display }}</strong>
                       </div>
-                      <div
-                        v-if="metric.value !== null"
-                        class="strategy-observation-progress"
-                        :style="{ '--progress-value': `${metric.value}%` }"
-                        role="progressbar"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                        :aria-valuenow="metric.value"
-                        :aria-valuetext="`${metric.label} ${metric.display}`"
-                      >
-                        <span></span>
-                      </div>
-                      <p v-else-if="metric.note" class="strategy-observation-temperature-note">{{ metric.note }}</p>
+                    </div>
+                  </section>
+
+                  <div v-if="!item.isNewHigh" class="strategy-observation-recovery-meter">
+                    <div class="strategy-observation-recovery-meta">
+                      <span>谷底 {{ formatOptionalObservationDrawdown(item.currentMaxDrawdownPercent) }}</span>
+                      <strong>已修复 {{ formatObservationPercent(item.recoveryProgressPercent) }}</strong>
+                      <span>前高 0.00%</span>
+                    </div>
+                    <div
+                      class="strategy-observation-recovery-track"
+                      :style="{ '--recovery-progress': `${getObservationRecoveryPercent(item)}%` }"
+                      role="progressbar"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      :aria-valuenow="getObservationRecoveryPercent(item)"
+                      :aria-valuetext="`修复进度 ${formatObservationPercent(item.recoveryProgressPercent)}`"
+                    >
+                      <span class="strategy-observation-recovery-fill"></span>
+                      <i class="strategy-observation-recovery-dot"></i>
                     </div>
                   </div>
-                </section>
-              </template>
-            </article>
+                  <div v-else class="strategy-observation-newhigh-ribbon">
+                    <i class="strategy-observation-newhigh-dot"></i>
+                    <span>处于历史新高区间 · 连续 {{ item.consecutiveHighDays || 1 }} 个交易日创出新高</span>
+                  </div>
+
+                  <section class="strategy-observation-section" aria-label="正交状态温度">
+                    <div
+                      class="strategy-observation-metric-grid strategy-observation-temperature-grid"
+                      :class="{ 'has-three-temps': getObservationTemperatureMetrics(item).length === 3 }"
+                    >
+                      <div
+                        v-for="metric in getObservationTemperatureMetrics(item)"
+                        :key="metric.key"
+                        class="strategy-observation-temperature"
+                        :class="`is-${metric.tone}`"
+                      >
+                        <div class="strategy-observation-temperature-label">
+                          <span class="strategy-observation-metric-label">
+                            {{ metric.label }}
+                            <HelpTooltip
+                              icon="help"
+                              size="sm"
+                              accent="#38bdf8"
+                              title="指标说明"
+                              :aria-label="`解释：${metric.label}`"
+                              :max-width="320"
+                              :text="metric.help"
+                            />
+                          </span>
+                          <span class="strategy-observation-temp-value">
+                            <em v-if="metric.tag">{{ metric.tag }}</em>
+                            <strong>{{ metric.display }}</strong>
+                          </span>
+                        </div>
+                        <div
+                          v-if="metric.value !== null"
+                          class="strategy-observation-progress"
+                          :style="{ '--progress-value': `${metric.value}%` }"
+                          role="progressbar"
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                          :aria-valuenow="metric.value"
+                          :aria-valuetext="`${metric.label} ${metric.display}`"
+                        >
+                          <span></span>
+                        </div>
+                        <p v-else-if="metric.note" class="strategy-observation-temperature-note">{{ metric.note }}</p>
+                      </div>
+                    </div>
+                  </section>
+                </template>
+              </article>
+            </div>
           </div>
           <p class="strategy-observation-disclaimer">
             以上数据根据策略历史净值计算，仅用于观察策略所处阶段，不代表明确交易建议。
@@ -494,20 +596,6 @@
         </div>
       </div>
     </Transition>
-
-    <Teleport to="body">
-      <div
-        v-if="strategyObservationTooltip.visible"
-        :class="[
-          'strategy-observation-tooltip',
-          `strategy-observation-tooltip--${strategyObservationTooltip.placement}`
-        ]"
-        :style="{ left: `${strategyObservationTooltip.x}px`, top: `${strategyObservationTooltip.y}px` }"
-        role="tooltip"
-      >
-        {{ strategyObservationTooltip.text }}
-      </div>
-    </Teleport>
 
     <Transition name="modal-fade">
       <div v-if="selectedRealtimeNav" class="modal-backdrop realtime-chart-backdrop" @click="closeRealtimeChartModal">
@@ -520,27 +608,9 @@
             <div class="realtime-header-title-group">
               <span class="realtime-header-dot" aria-hidden="true"></span>
               <h3>{{ selectedRealtimeNav.name }}</h3>
-              <div class="realtime-header-status-pill">
-                <span class="realtime-header-updated">
-                  更新于 {{ selectedRealtimeNav.isLoaded ? selectedRealtimeNav.updatedAt : '--' }}
-                </span>
-                <button
-                  type="button"
-                  class="realtime-modal-refresh-btn"
-                  :class="{ 'is-spinning': isRealtimeModalRefreshing }"
-                  :disabled="isRealtimeModalRefreshing || realtimeModalRefreshCooldownSec > 0"
-                  :title="realtimeModalRefreshTitle"
-                  aria-label="刷新最新走势、持仓与调仓状态"
-                  @click="refreshSelectedRealtimeModal(true)"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.68" />
-                    <path d="M20 4.5v4.2h-4.2" />
-                    <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.32" />
-                    <path d="M4 19.5v-4.2h4.2" />
-                  </svg>
-                </button>
-              </div>
+              <span class="realtime-header-updated">
+                更新于 {{ selectedRealtimeNav.isLoaded ? selectedRealtimeNav.updatedAt : '--' }}
+              </span>
             </div>
             <div class="realtime-header-actions">
               <div class="realtime-modal-nav" role="group" aria-label="切换策略">
@@ -570,17 +640,29 @@
                   </svg>
                 </button>
               </div>
+              <button
+                type="button"
+                class="realtime-modal-refresh-btn"
+                :class="{ 'is-spinning': isRealtimeModalRefreshing }"
+                :disabled="isRealtimeModalRefreshing || realtimeModalRefreshCooldownSec > 0"
+                :title="realtimeModalRefreshTitle"
+                aria-label="刷新最新走势、持仓与调仓状态"
+                @click="refreshSelectedRealtimeModal(true)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8.68" />
+                  <path d="M20 4.5v4.2h-4.2" />
+                  <path d="M20 12a8 8 0 0 1-13.66 5.66L4 15.32" />
+                  <path d="M4 19.5v-4.2h4.2" />
+                </svg>
+              </button>
               <router-link class="realtime-detail-link" :to="realtimeDetailRoutes[selectedRealtimeNav.id]" @click="closeRealtimeChartModal">
                 <span>查看策略详情</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M7 17 17 7M9 7h8v8" />
                 </svg>
               </router-link>
-              <button type="button" class="modal-close-button realtime-chart-close-btn" aria-label="关闭弹窗" @click="closeRealtimeChartModal">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />
-                </svg>
-              </button>
+              <ModalCloseButton aria-label="关闭弹窗" @click="closeRealtimeChartModal" />
             </div>
           </div>
 
@@ -611,6 +693,7 @@
                   <strong>{{ realtimeChartPeriods[realtimeChartPeriod] }}走势</strong>
                   <small v-if="realtimeChartPeriod === 'day'">09:30 – 15:00</small>
                   <small v-else-if="realtimeHistoryChart">{{ realtimeHistoryChart.range }}</small>
+                  <small v-else class="realtime-chart-range-placeholder" aria-hidden="true">&nbsp;</small>
                 </div>
                 <div class="realtime-chart-periods" :data-period="realtimeChartPeriod" role="group" aria-label="走势周期">
                   <button
@@ -774,7 +857,7 @@
                 <div class="realtime-rebalance-banner-head">
                   <div class="realtime-rebalance-banner-title">
                     <span class="realtime-rebalance-pill">{{ selectedRebalanceSignal.actionLabel }}</span>
-                    <strong>今日调仓动态</strong>
+                    <strong>{{ selectedRebalanceSignal.isTradingDay === false ? '调仓动态' : '今日调仓动态' }}</strong>
                   </div>
                   <span class="realtime-rebalance-schedule">{{ selectedRebalanceSignal.scheduleText }}</span>
                 </div>
@@ -877,9 +960,11 @@
       :visible="isNotificationModalVisible"
       :intro-visible="isNotificationIntroModalVisible"
       :is-vip="Boolean(userStore.isVip)"
+      :cached-settings="userStore.userInfo?.notificationSettings ?? null"
       @close="isNotificationModalVisible = false"
       @close-intro="isNotificationIntroModalVisible = false"
       @open-recharge="openRechargeModal"
+      @updated="handleNotificationSettingsUpdated"
     />
 
     <HomeRechargeModal
@@ -902,8 +987,16 @@
   import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
+  import {
+      createEvilStrategyLineVisual,
+      EVIL_CHART_BASE_OPTIONS,
+      formatEvilMultiSeriesTooltip,
+      formatEvilTooltipCard,
+      hexToRgba
+  } from '@/plugins/echarts/evilChartPreset'
   import VChart from 'vue-echarts'
   import { prepareStrategySeries, type StrategySeries } from '@/utils/strategyMetrics'
+  import { getNotificationSummary } from '@/utils/notificationKey'
   import { useUserStore } from '@/store/user'
   import HomeTerminalIcon from '@/components/HomeTerminalIcon.vue'
   import HomeLogoutModal from '@/components/home/HomeLogoutModal.vue'
@@ -1003,16 +1096,6 @@
       change: number
   }
 
-  interface FloatingTooltip {
-      visible: boolean
-      text: string
-      x: number
-      y: number
-      placement: 'top' | 'bottom'
-      key: string
-      pinned: boolean
-  }
-
   interface StrategyObservationItem {
       id: string
       name: string
@@ -1046,57 +1129,41 @@
       label: string
       display: string
       help: string
+      tone?: 'positive' | 'negative' | 'accent' | 'neutral'
   }
 
-  interface StrategyObservationTemperatureMetric extends StrategyObservationMetric {
+  interface StrategyObservationTemperatureMetric extends Omit<StrategyObservationMetric, 'tone'> {
       value: number | null
       note: string
+      tone: 'trend' | 'repair' | 'risk-low' | 'risk-medium' | 'risk-high' | 'risk-neutral'
+      tag: string
   }
 
   const strategyObservationItems = ref<StrategyObservationItem[]>([])
   const strategyObservationUpdatedAt = ref('')
   const strategyObservationLoadState = ref<'idle' | 'loading' | 'loaded' | 'error'>('idle')
+  const highlightedObservationId = ref<string | null>(null)
+  let observationHighlightTimer: number | null = null
   const strategyObservationHelpText = {
       currentDrawdown:
           '它是什么：当前净值距离本轮前高还有多少。\n怎么看：越接近 0，说明越接近收复前高；例如 -8% 表示当前仍低于前高约 8%。\n怎么算：（当前净值 ÷ 最近一次历史新高净值 - 1）× 100%。',
-      episodeMaxDrawdown:
-          '它是什么：最近一轮从峰值到谷底最深跌了多少，描述这一轮的最深伤势。\n怎么看：负值越接近 0，本轮下跌越浅；绝对值越大，伤势越深。\n怎么算：（本轮最低净值 ÷ 本轮峰值净值 - 1）× 100%。它不是全历史最大回撤。',
-      daysSinceHigh:
-          '它是什么：净值在最近一次历史新高之下已经停留多久。\n怎么看：这是持续时间，没有简单的越高越好或越低越好，需要结合回撤深度和修复进度一起看。\n怎么算：当前日期与本轮峰值日期之间的自然日数。',
-      drawdownDays:
-          '它是什么：从本轮峰值跌到本轮最低点用了多久。\n怎么看：它描述下跌阶段的持续时间，本身没有单调好坏；较短可能是急跌，较长可能是缓慢下跌。\n怎么算：本轮峰值日期与本轮谷底日期之间的自然日数。',
-      recoveryDays:
-          '它是什么：从本轮最低点到当前已经过了多久。\n怎么看：它描述修复阶段的时长，本身没有单调好坏，需要结合修复进度判断；不代表期间每天都在上涨。\n怎么算：当前日期与本轮谷底日期之间的自然日数。',
+      drawdownPair:
+          '它是什么：左侧是当前回撤（距前高），右侧是本轮最大回撤（峰到谷最深伤势）。\n怎么看：当前越接近 0 或越远离本轮最大回撤，说明修复越充分。\n怎么算：均为净值相对本轮历史最高净值的回撤幅度。',
+      episodeDuration:
+          '它是什么：合并展示本轮回撤阶段与修复阶段的持续自然日数。\n怎么看：下跌天数 + 修复天数 = 距上次创新高的总自然日数；用于配合回撤深度与修复进度判断节奏。\n怎么算：下跌天数＝峰值至谷底自然日；修复天数＝谷底至今自然日。',
       recoveryProgress:
           '它是什么：从谷底到旧前高的净值缺口已经填回多少，也就是“填坑进度”。\n怎么看：0% 表示仍在谷底，100% 表示回到旧前高；越高说明已填回的缺口越多。\n怎么算：（当前净值 - 谷底净值）÷（峰值净值 - 谷底净值）× 100%，并限制在 0%～100%。',
       consecutiveHighDays:
-          '它是什么：截至当前，净值连续多少个交易日严格创出历史新高。\n怎么看：天数越多，表示近期创新高的延续性越强，但不代表未来必涨。\n怎么算：从当前向前回溯，连续统计“当日净值严格高于此前历史最高净值”的交易日数；没有时显示“—”。',
+          '它是什么：截至当前，净值连续多少个交易日严格创出历史新高。\n怎么看：天数越多，表示近期创新高的延续性越强，但不代表未来必涨。\n怎么算：从当前向前回溯，连续统计“当日净值严格高于此前历史最高净值”的交易日数。',
       trendTemperature:
           '它是什么：综合 20、60、120、250 日风险调整动量，观察多个周期的趋势是否完整。\n怎么看：范围 0～100，越高表示多周期趋势越完整；越低表示趋势偏弱或分化，但它不是未来上涨概率。\n怎么算：各周期收益除以对应的正常波动得到 RAM，经曲线映射成分数后，按 15%／30%／35%／20% 加权。',
       repairTemperature:
-          '它是什么：观察一次深度回撤进入修复阶段后，跌速、波动和中期方向是否出现稳定迹象。\n怎么看：范围 0～100，采用连续计分；越高代表修复证据越充分，但不代表一定反转。\n怎么算：本轮回撤过程中，只要回撤历史分位或 Depth 历史分位曾达到 80%，就进入修复观察周期。启动后，将短期冲击缓和程度、波动降温程度和中期方向稳定程度分别平滑映射为 0～100 分，再等权平均；原来的 Shock=-1、VR=1、RAM=-0.25 分别对应各自证据约 50 分。即使当前分位回落到 80% 以下，仍持续展示修复温度，直到净值严格创新高后重置。若本轮从未进入深跌区，则显示“未进入修复区”。',
+          '它是什么：仅在进入深跌区（历史分位曾达 80%+）后激活，观察跌速、波动和中期方向是否企稳。\n怎么看：范围 0～100，越高代表修复证据越充分，但不代表一定反转。\n怎么算：将短期冲击缓和、波动降温与中期方向稳定分别映射为 0～100 分后等权平均；创新高后重置。',
       riskPressure:
           '它是什么：综合近期波动、尾部损失和短期下行冲击，观察当前风险是否升温。\n怎么看：范围 0～100，越高代表波动和尾部风险越热；与趋势温度不同，它不是越高越好。\n怎么算：30%×VR 历史分位 + 20%×20 日波动历史分位 + 25%×ES95 历史分位 + 25%×下行冲击严重度。',
       drawdownPercentile:
-          '它是什么：当前回撤深于自身过去多少比例的有效观测。\n怎么看：分位越高，说明这次回撤对该策略自身越深、越少见；它不是随后上涨的概率。\n怎么算：在过去最多 756 个有效回撤中，统计小于等于当前回撤深度的比例；当前值不进入比较样本。',
-      depthPercentile:
-          '它是什么：先用策略自身的 120 日波动调整回撤深度，再与自身历史比较。\n怎么看：分位越高，说明即使考虑策略本身的波动，这次回撤也属于较深水平。\n怎么算：Depth＝当前回撤深度 ÷ 120 日年化波动，再计算它在过去最多 756 个有效 Depth 中的历史分位。',
-      volatilityRatio:
-          '它是什么：VR 用来比较近期与中期波动，判断最近波动是在升温还是降温。\n怎么看：低于 1 表示近期波动降温，接近 1 表示变化不明显，高于 1 表示近期波动升温。\n怎么算：VR＝最近 20 日年化波动 ÷ 最近 120 日年化波动。',
-      es95Percentile:
-          '它是什么：观察近期极差交易日的平均损失，在该策略自身历史中处于什么位置。\n怎么看：分位越高，说明近期尾部损失相对自身历史越异常、风险越热。\n怎么算：先计算最近 250 日中最差约 5% 交易日的平均损失得到 ES95，再计算其在过去最多 756 个有效 ES95 中的历史分位。',
-      ram60:
-          '它是什么：RAM60 衡量最近 60 日收益相对于策略正常波动的方向和强弱。\n怎么看：大于 0 表示 60 日方向偏强，小于 0 表示偏弱，接近 0 表示方向不明显。\n怎么算：60 日收益 ÷［截至前一交易日的近 120 日年化波动率 × √（60÷252）］。'
+          '它是什么：当前回撤深于自身过去多少比例的有效观测。\n怎么看：分位越高，说明这次回撤对该策略自身越深、越少见；达到 80% 以上会触发“修复温度”观察。\n怎么算：在过去最多 756 个有效回撤中，统计小于等于当前回撤深度的比例；当前值不进入比较样本。'
   }
-  const strategyObservationTooltip = ref<FloatingTooltip>({
-      visible: false,
-      text: '',
-      x: 0,
-      y: 0,
-      placement: 'top',
-      key: '',
-      pinned: false
-  })
 
   const applyStrategyObservation = (observation: any) => {
       if (!Array.isArray(observation?.items)) return
@@ -1138,193 +1205,575 @@
   const formatPercentilePercent = (value: number | null | undefined) => {
       return formatObservationPercent(value, 1)
   }
-  const formatObservationDays = (value: number | null | undefined) => {
-      return Number.isFinite(value) ? `${value}日` : '数据不足'
-  }
-
   const formatObservationNumber = (value: number | null | undefined, digits = 2) => {
       return Number.isFinite(value) ? Number(value).toFixed(digits) : '数据不足'
   }
 
-  const getObservationProcessMetrics = (item: StrategyObservationItem): StrategyObservationMetric[] => [
-      {
-          key: 'currentDrawdown',
-          label: '当前回撤',
-          display: formatObservationDrawdown(item.drawdownPercent),
-          help: strategyObservationHelpText.currentDrawdown
-      },
-      {
-          key: 'episodeMaxDrawdown',
-          label: '本轮最大回撤',
-          display: formatOptionalObservationDrawdown(item.currentMaxDrawdownPercent),
-          help: strategyObservationHelpText.episodeMaxDrawdown
-      },
-      {
-          key: 'daysSinceHigh',
-          label: '距上次创新高',
-          display: formatObservationDays(item.daysSinceLastHigh),
-          help: strategyObservationHelpText.daysSinceHigh
-      },
-      {
-          key: 'drawdownDays',
-          label: '本轮回撤',
-          display: formatObservationDays(item.currentDrawdownDays),
-          help: strategyObservationHelpText.drawdownDays
-      },
-      {
-          key: 'recoveryDays',
-          label: '本轮修复',
-          display: formatObservationDays(item.currentRecoveryDays),
-          help: strategyObservationHelpText.recoveryDays
-      },
-      {
-          key: 'recoveryProgress',
-          label: '修复进度',
-          display: item.isNewHigh ? '— / 已创新高' : formatObservationPercent(item.recoveryProgressPercent),
-          help: strategyObservationHelpText.recoveryProgress
-      },
-      {
-          key: 'consecutiveHighDays',
-          label: '连续创新高',
-          display: item.consecutiveHighDays ? `${item.consecutiveHighDays}日` : '—',
-          help: strategyObservationHelpText.consecutiveHighDays
+  const getObservationShortName = (name: string) => name.replace(/策略$/, '')
+
+  const getObservationStatusColor = (statusClass: StrategyObservationItem['statusClass']) => {
+      if (statusClass === 'new-high') return '#2dd4bf'
+      if (statusClass === 'repairing') return '#60a5fa'
+      if (statusClass === 'drawdown') return '#fb7185'
+      return '#94a3b8'
+  }
+
+  const getObservationRegimeTag = (
+      item: StrategyObservationItem
+  ): { label: string; tone: 'calm' | 'warm' | 'caution' | 'repair' } => {
+      if (item.dataState === 'invalid') return { label: '数据异常', tone: 'caution' }
+      const risk = item.riskPressure ?? 0
+      const trend = item.trendTemperature ?? 50
+      const repair = item.repairTemperature ?? 0
+      if (item.isNewHigh) {
+          return risk >= 65
+              ? { label: '顺风高波', tone: 'warm' }
+              : { label: '顺风平稳', tone: 'calm' }
       }
-  ]
+      if (item.inRepairZone === true) {
+          return repair >= 55
+              ? { label: '深跌企稳', tone: 'repair' }
+              : { label: '深跌承压', tone: 'caution' }
+      }
+      if (item.statusClass === 'repairing') {
+          return risk >= 65
+              ? { label: '修复高波', tone: 'warm' }
+              : { label: '稳步修复', tone: 'repair' }
+      }
+      if (risk >= 65) return { label: '回撤高压', tone: 'caution' }
+      if (trend >= 55) return { label: '强势浅调', tone: 'warm' }
+      return { label: '常规回撤', tone: 'warm' }
+  }
+
+  const getObservationRiskTone = (
+      value: number | null
+  ): StrategyObservationTemperatureMetric['tone'] => {
+      if (!Number.isFinite(value)) return 'risk-neutral'
+      if (Number(value) < 40) return 'risk-low'
+      if (Number(value) < 70) return 'risk-medium'
+      return 'risk-high'
+  }
+
+  const getObservationTrendTag = (value: number | null) => {
+      if (!Number.isFinite(value)) return ''
+      if (Number(value) >= 60) return '偏强'
+      if (Number(value) >= 40) return '中性'
+      return '偏弱'
+  }
+
+  const getObservationRiskTag = (value: number | null) => {
+      if (!Number.isFinite(value)) return ''
+      if (Number(value) < 40) return '平稳'
+      if (Number(value) < 70) return '升温'
+      return '高压'
+  }
+
+  const getObservationRepairTag = (value: number | null) => {
+      if (!Number.isFinite(value)) return ''
+      if (Number(value) >= 60) return '证据充分'
+      if (Number(value) >= 40) return '初步缓和'
+      return '仍待观察'
+  }
+
+  const getObservationRecoveryPercent = (item: StrategyObservationItem) => {
+      if (!Number.isFinite(item.recoveryProgressPercent)) return 0
+      return Math.max(0, Math.min(100, Number(item.recoveryProgressPercent)))
+  }
+
+  const getObservationCoreMetrics = (item: StrategyObservationItem): StrategyObservationMetric[] => {
+      if (item.isNewHigh) {
+          return [
+              {
+                  key: 'currentDrawdown',
+                  label: '当前回撤',
+                  display: formatObservationDrawdown(item.drawdownPercent),
+                  tone: 'positive',
+                  help: strategyObservationHelpText.currentDrawdown
+              },
+              {
+                  key: 'consecutiveHighDays',
+                  label: '连续创新高',
+                  display: `${item.consecutiveHighDays || 1}日`,
+                  tone: 'positive',
+                  help: strategyObservationHelpText.consecutiveHighDays
+              }
+          ]
+      }
+      return [
+          {
+              key: 'drawdownPair',
+              label: '当前 / 最大回撤',
+              display: `${formatObservationDrawdown(item.drawdownPercent)} / ${formatOptionalObservationDrawdown(item.currentMaxDrawdownPercent)}`,
+              tone: 'negative',
+              help: strategyObservationHelpText.drawdownPair
+          },
+          {
+              key: 'drawdownPercentile',
+              label: '回撤历史分位',
+              display: formatPercentilePercent(item.drawdownPercentile),
+              tone: (item.drawdownPercentile ?? 0) >= 80 ? 'negative' : 'neutral',
+              help: strategyObservationHelpText.drawdownPercentile
+          },
+          {
+              key: 'recoveryProgress',
+              label: '修复进度',
+              display: formatObservationPercent(item.recoveryProgressPercent),
+              tone: 'accent',
+              help: strategyObservationHelpText.recoveryProgress
+          },
+          {
+              key: 'episodeDuration',
+              label: '本轮历时',
+              display: `跌 ${item.currentDrawdownDays ?? 0}日 / 修 ${item.currentRecoveryDays ?? 0}日`,
+              tone: 'neutral',
+              help: strategyObservationHelpText.episodeDuration
+          }
+      ]
+  }
 
   const getObservationTemperatureMetrics = (
       item: StrategyObservationItem
-  ): StrategyObservationTemperatureMetric[] => [
-      {
-          key: 'trendTemperature',
-          label: '趋势温度',
-          display: formatObservationNumber(item.trendTemperature, 1),
-          value: item.trendTemperature,
-          note: '计算窗口不足',
-          help: strategyObservationHelpText.trendTemperature
-      },
-      {
-          key: 'repairTemperature',
-          label: '修复温度',
-          display: item.inRepairZone === false ? '-' : formatObservationNumber(item.repairTemperature, 0),
-          value: item.inRepairZone === false ? null : item.repairTemperature,
-          note: item.inRepairZone === false ? '未进入深跌区' : '计算窗口不足',
-          help: strategyObservationHelpText.repairTemperature
-      },
-      {
-          key: 'riskPressure',
-          label: '风险压力',
-          display: formatObservationNumber(item.riskPressure, 1),
-          value: item.riskPressure,
-          note: '计算窗口不足',
-          help: strategyObservationHelpText.riskPressure
+  ): StrategyObservationTemperatureMetric[] => {
+      const metrics: StrategyObservationTemperatureMetric[] = [
+          {
+              key: 'trendTemperature',
+              label: '趋势温度',
+              display: formatObservationNumber(item.trendTemperature, 1),
+              value: item.trendTemperature,
+              note: '计算窗口不足',
+              tone: 'trend',
+              tag: getObservationTrendTag(item.trendTemperature),
+              help: strategyObservationHelpText.trendTemperature
+          },
+          {
+              key: 'riskPressure',
+              label: '风险压力',
+              display: formatObservationNumber(item.riskPressure, 1),
+              value: item.riskPressure,
+              note: '计算窗口不足',
+              tone: getObservationRiskTone(item.riskPressure),
+              tag: getObservationRiskTag(item.riskPressure),
+              help: strategyObservationHelpText.riskPressure
+          }
+      ]
+      if (item.inRepairZone === true) {
+          metrics.push({
+              key: 'repairTemperature',
+              label: '修复温度',
+              display: formatObservationNumber(item.repairTemperature, 0),
+              value: item.repairTemperature,
+              note: '计算窗口不足',
+              tone: 'repair',
+              tag: getObservationRepairTag(item.repairTemperature),
+              help: strategyObservationHelpText.repairTemperature
+          })
       }
-  ]
-
-  const getObservationEvidenceMetrics = (item: StrategyObservationItem): StrategyObservationMetric[] => [
-      {
-          key: 'drawdownPercentile',
-          label: '回撤历史分位',
-          display: formatPercentilePercent(item.drawdownPercentile),
-          help: strategyObservationHelpText.drawdownPercentile
-      },
-      {
-          key: 'depthPercentile',
-          label: 'Depth 历史分位',
-          display: formatPercentilePercent(item.depthPercentile),
-          help: strategyObservationHelpText.depthPercentile
-      },
-      {
-          key: 'volatilityRatio',
-          label: 'VR 20/120',
-          display: formatObservationNumber(item.volatilityRatio),
-          help: strategyObservationHelpText.volatilityRatio
-      },
-      {
-          key: 'es95Percentile',
-          label: 'ES95 历史分位',
-          display: formatPercentilePercent(item.es95Percentile),
-          help: strategyObservationHelpText.es95Percentile
-      },
-      {
-          key: 'ram60',
-          label: 'RAM60',
-          display: formatObservationNumber(item.ram60),
-          help: strategyObservationHelpText.ram60
-      }
-  ]
-
-  const getObservationAnalysisMetrics = (item: StrategyObservationItem): StrategyObservationMetric[] => [
-      ...getObservationProcessMetrics(item),
-      ...getObservationEvidenceMetrics(item)
-  ]
-
-  const getObservationTooltipKey = (itemId: string, metricKey: string) => `${itemId}:${metricKey}`
-
-  const isObservationTooltipExpanded = (itemId: string, metricKey: string) => {
-      return strategyObservationTooltip.value.visible &&
-          strategyObservationTooltip.value.key === getObservationTooltipKey(itemId, metricKey)
+      return metrics
   }
 
-  const showStrategyObservationTooltip = (
-      event: MouseEvent | FocusEvent,
-      itemId: string,
-      metricKey: string,
-      text: string,
-      pinned = false
-  ) => {
-      const target = event.currentTarget as HTMLElement
-      const rect = target.getBoundingClientRect()
-      const tooltipHalfWidth = 160
-      const viewportWidth = window.innerWidth || document.documentElement.clientWidth
-      const placement = rect.top < 150 ? 'bottom' : 'top'
-      const x = Math.min(
-          Math.max(rect.left + rect.width / 2, tooltipHalfWidth + 12),
-          viewportWidth - tooltipHalfWidth - 12
+  const clearObservationHighlightTimer = () => {
+      if (observationHighlightTimer !== null) {
+          window.clearTimeout(observationHighlightTimer)
+          observationHighlightTimer = null
+      }
+  }
+
+  const focusObservationCard = (strategyId: string) => {
+      highlightedObservationId.value = strategyId
+      clearObservationHighlightTimer()
+      nextTick(() => {
+          const modal = document.querySelector('.strategy-observation-modal-content')
+          const card = modal?.querySelector(
+              `.strategy-observation-modal-item[data-observation-id="${strategyId}"]`
+          ) as HTMLElement | null
+          card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
+      observationHighlightTimer = window.setTimeout(() => {
+          if (highlightedObservationId.value === strategyId) {
+              highlightedObservationId.value = null
+          }
+          observationHighlightTimer = null
+      }, 2200)
+  }
+
+  const handleObservationChartClick = (params: any) => {
+      const strategyId = params?.data?.strategyId
+      if (typeof strategyId === 'string' && strategyId) {
+          focusObservationCard(strategyId)
+      }
+  }
+
+  const hasObservationOverviewData = computed(() =>
+      strategyObservationItems.value.some(item => item.dataState === 'ready')
+  )
+
+  const observationQuadrantOption = computed<echarts.EChartsOption>(() => {
+      // Resolve smart label positions to avoid overlap when strategies cluster closely
+      const rawPoints = strategyObservationItems.value.filter(
+          item =>
+              item.dataState === 'ready' &&
+              Number.isFinite(item.trendTemperature) &&
+              Number.isFinite(item.riskPressure)
       )
-
-      strategyObservationTooltip.value = {
-          visible: true,
-          text,
-          x,
-          y: placement === 'bottom' ? rect.bottom + 10 : rect.top - 10,
-          placement,
-          key: getObservationTooltipKey(itemId, metricKey),
-          pinned
+      const labelPositions = new Map<string, 'top' | 'bottom' | 'left' | 'right'>()
+      const sortedForLayout = [...rawPoints].sort(
+          (a, b) => Number(b.riskPressure) - Number(a.riskPressure)
+      )
+      for (const item of sortedForLayout) {
+          const x = Number(item.trendTemperature)
+          const y = Number(item.riskPressure)
+          const neighbors = rawPoints.filter(other => {
+              if (other.id === item.id) return false
+              return (
+                  Math.abs(Number(other.trendTemperature) - x) < 16 &&
+                  Math.abs(Number(other.riskPressure) - y) < 14
+              )
+          })
+          if (y > 82) {
+              labelPositions.set(item.id, 'bottom')
+          } else if (x > 82) {
+              labelPositions.set(item.id, 'left')
+          } else if (x < 18) {
+              labelPositions.set(item.id, 'right')
+          } else if (neighbors.length > 0) {
+              const hasAbove = neighbors.some(n => Number(n.riskPressure) > y)
+              const hasBelow = neighbors.some(n => Number(n.riskPressure) < y)
+              const hasRight = neighbors.some(n => Number(n.trendTemperature) > x)
+              if (hasAbove && hasBelow) {
+                  labelPositions.set(item.id, hasRight ? 'left' : 'right')
+              } else if (hasAbove) {
+                  labelPositions.set(item.id, 'bottom')
+              } else {
+                  labelPositions.set(item.id, 'top')
+              }
+          } else {
+              labelPositions.set(item.id, 'top')
+          }
       }
-  }
 
-  const pinStrategyObservationTooltip = (
-      event: MouseEvent,
-      itemId: string,
-      metricKey: string,
-      text: string
-  ) => {
-      const key = getObservationTooltipKey(itemId, metricKey)
-      if (
-          strategyObservationTooltip.value.visible &&
-          strategyObservationTooltip.value.key === key &&
-          strategyObservationTooltip.value.pinned
-      ) {
-          hideStrategyObservationTooltip()
-          return
+      const points = rawPoints.map(item => {
+          const x = Number(item.trendTemperature)
+          const y = Number(item.riskPressure)
+          const color = getObservationStatusColor(item.statusClass)
+          const position = labelPositions.get(item.id) || 'top'
+          return {
+              name: getObservationShortName(item.name),
+              value: [x, y],
+              strategyId: item.id,
+              item,
+              itemStyle: {
+                  color,
+                  borderColor: '#0b1320',
+                  borderWidth: 2,
+                  shadowColor: hexToRgba(color, 0.55),
+                  shadowBlur: 12
+              },
+              label: {
+                  show: true,
+                  position,
+                  distance: 6,
+                  formatter: getObservationShortName(item.name),
+                  color: '#e2e8f0',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  backgroundColor: 'rgba(11, 19, 32, 0.72)',
+                  padding: [1, 4],
+                  borderRadius: 3
+              }
+          }
+      })
+
+      return {
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          grid: { left: 44, right: 22, top: 32, bottom: 34 },
+          tooltip: {
+              trigger: 'item',
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              formatter: (params: any) => {
+                  const item = params?.data?.item as StrategyObservationItem | undefined
+                  if (!item) return ''
+                  const regime = getObservationRegimeTag(item)
+                  const statusColor = getObservationStatusColor(item.statusClass)
+                  const rows = [
+                      {
+                          label: '当前状态',
+                          value: `${item.status} · ${regime.label}`,
+                          color: statusColor,
+                          valueColor: statusColor
+                      },
+                      {
+                          label: '当前回撤',
+                          value: item.isNewHigh ? '0.00%（新高）' : formatObservationDrawdown(item.drawdownPercent),
+                          color: item.isNewHigh ? '#2dd4bf' : '#fb7185'
+                      },
+                      {
+                          label: '趋势温度',
+                          value: formatObservationNumber(item.trendTemperature, 1),
+                          color: '#38bdf8'
+                      },
+                      {
+                          label: '风险压力',
+                          value: formatObservationNumber(item.riskPressure, 1),
+                          color: (item.riskPressure ?? 0) >= 70 ? '#fb7185' : (item.riskPressure ?? 0) >= 40 ? '#fbbf24' : '#34d399'
+                      }
+                  ]
+                  if (item.inRepairZone === true) {
+                      rows.push({
+                          label: '修复温度',
+                          value: formatObservationNumber(item.repairTemperature, 0),
+                          color: '#2dd4bf'
+                      })
+                  }
+                  return formatEvilTooltipCard(item.name, rows)
+              }
+          },
+          xAxis: {
+              type: 'value',
+              min: 0,
+              max: 100,
+              interval: 25,
+              name: '趋势温度',
+              nameLocation: 'middle',
+              nameGap: 20,
+              nameTextStyle: { color: '#94a3b8', fontSize: 10.5 },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 10 },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
+          },
+          yAxis: {
+              type: 'value',
+              min: 0,
+              max: 100,
+              interval: 25,
+              name: '风险压力',
+              nameGap: 10,
+              nameTextStyle: { color: '#94a3b8', fontSize: 10.5, align: 'left', padding: [0, 0, 0, -24] },
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 10 },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
+          },
+          series: [
+              {
+                  type: 'scatter',
+                  symbolSize: 12,
+                  cursor: 'pointer',
+                  labelLayout: { moveOverlap: 'shiftY' },
+                  data: points,
+                  emphasis: {
+                      scale: 1.35,
+                      itemStyle: { borderColor: '#f8fafc', borderWidth: 2 }
+                  },
+                  markArea: {
+                      silent: true,
+                      label: {
+                          show: true,
+                          fontSize: 10,
+                          color: 'rgba(148, 163, 184, 0.72)',
+                          distance: 6
+                      },
+                      data: [
+                          [
+                              {
+                                  xAxis: 0,
+                                  yAxis: 50,
+                                  itemStyle: { color: 'rgba(251, 113, 133, 0.045)' },
+                                  label: { position: 'insideTopLeft' },
+                                  name: '承压风控'
+                              },
+                              { xAxis: 50, yAxis: 100 }
+                          ],
+                          [
+                              {
+                                  xAxis: 50,
+                                  yAxis: 50,
+                                  itemStyle: { color: 'rgba(251, 191, 36, 0.045)' },
+                                  label: { position: 'insideTopRight' },
+                                  name: '顺风高波'
+                              },
+                              { xAxis: 100, yAxis: 100 }
+                          ],
+                          [
+                              {
+                                  xAxis: 0,
+                                  yAxis: 0,
+                                  itemStyle: { color: 'rgba(148, 163, 184, 0.03)' },
+                                  label: { position: 'insideBottomLeft' },
+                                  name: '低波休整'
+                              },
+                              { xAxis: 50, yAxis: 50 }
+                          ],
+                          [
+                              {
+                                  xAxis: 50,
+                                  yAxis: 0,
+                                  itemStyle: { color: 'rgba(45, 212, 191, 0.055)' },
+                                  label: { position: 'insideBottomRight' },
+                                  name: '顺风平稳'
+                              },
+                              { xAxis: 100, yAxis: 50 }
+                          ]
+                      ]
+                  },
+                  markLine: {
+                      silent: true,
+                      symbol: 'none',
+                      lineStyle: { color: 'rgba(148, 180, 210, 0.22)', type: 'dashed', width: 1 },
+                      label: { show: false },
+                      data: [{ xAxis: 50 }, { yAxis: 50 }]
+                  }
+              }
+          ]
       }
-      showStrategyObservationTooltip(event, itemId, metricKey, text, true)
-  }
+  })
 
-  const hideStrategyObservationTooltip = () => {
-      strategyObservationTooltip.value.visible = false
-      strategyObservationTooltip.value.pinned = false
-  }
+  const observationDrawdownOption = computed<echarts.EChartsOption>(() => {
+      const validItems = strategyObservationItems.value.filter(item => item.dataState === 'ready')
+      const ordered = [...validItems].reverse()
+      const categories = ordered.map(item => getObservationShortName(item.name))
+      const data = ordered.map(item => {
+          const pct = item.isNewHigh
+              ? 0
+              : Math.max(0, Math.min(100, Number(item.drawdownPercentile ?? 0)))
+          const barColor = item.isNewHigh
+              ? '#2dd4bf'
+              : pct >= 80
+                ? '#fb7185'
+                : pct >= 50
+                  ? '#fbbf24'
+                  : '#60a5fa'
+          return {
+              value: Number(pct.toFixed(1)),
+              strategyId: item.id,
+              item,
+              itemStyle: {
+                  borderRadius: [0, 6, 6, 0],
+                  color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                      { offset: 0, color: hexToRgba(barColor, 0.36) },
+                      { offset: 1, color: barColor }
+                  ])
+              },
+              label: {
+                  show: true,
+                  position: 'right' as const,
+                  distance: 6,
+                  color: item.isNewHigh ? '#2dd4bf' : pct >= 80 ? '#fda4af' : '#cbd5e1',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  backgroundColor: 'rgba(11, 19, 32, 0.86)',
+                  padding: [2, 5],
+                  borderRadius: 4,
+                  formatter: item.isNewHigh
+                      ? '创新高'
+                      : `${formatObservationDrawdown(item.drawdownPercent)} · ${Math.round(pct)}%`
+              }
+          }
+      })
 
-  const hideUnpinnedStrategyObservationTooltip = () => {
-      if (!strategyObservationTooltip.value.pinned) hideStrategyObservationTooltip()
-  }
-
-  const handleStrategyObservationEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && strategyObservationTooltip.value.visible) {
-          hideStrategyObservationTooltip()
+      return {
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+          grid: { left: 54, right: 104, top: 26, bottom: 26 },
+          tooltip: {
+              trigger: 'axis',
+              axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(148, 180, 210, 0.06)' } },
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              formatter: (params: any) => {
+                  const first = Array.isArray(params) ? params[0] : params
+                  const item = first?.data?.item as StrategyObservationItem | undefined
+                  if (!item) return ''
+                  const statusColor = getObservationStatusColor(item.statusClass)
+                  const rows = [
+                      {
+                          label: '当前状态',
+                          value: item.status,
+                          color: statusColor,
+                          valueColor: statusColor
+                      },
+                      {
+                          label: '当前回撤',
+                          value: item.isNewHigh ? '0.00%' : formatObservationDrawdown(item.drawdownPercent),
+                          color: item.isNewHigh ? '#2dd4bf' : '#fb7185'
+                      },
+                      {
+                          label: '本轮最大',
+                          value: formatOptionalObservationDrawdown(item.currentMaxDrawdownPercent),
+                          color: '#fda4af'
+                      },
+                      {
+                          label: '回撤分位',
+                          value: item.isNewHigh ? '0.0%' : formatPercentilePercent(item.drawdownPercentile),
+                          color: (item.drawdownPercentile ?? 0) >= 80 ? '#fb7185' : '#60a5fa'
+                      }
+                  ]
+                  if (!item.isNewHigh) {
+                      rows.push({
+                          label: '修复进度',
+                          value: formatObservationPercent(item.recoveryProgressPercent),
+                          color: '#2dd4bf'
+                      })
+                      rows.push({
+                          label: '本轮历时',
+                          value: `跌 ${item.currentDrawdownDays ?? 0}日 / 修 ${item.currentRecoveryDays ?? 0}日`,
+                          color: '#94a3b8'
+                      })
+                  }
+                  return formatEvilTooltipCard(item.name, rows)
+              }
+          },
+          xAxis: {
+              type: 'value',
+              min: 0,
+              max: 100,
+              interval: 20,
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 10, formatter: '{value}%' },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
+          },
+          yAxis: {
+              type: 'category',
+              data: categories,
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisTick: { show: false },
+              axisLabel: { color: '#cbd5e1', fontSize: 11 }
+          },
+          series: [
+              {
+                  type: 'bar',
+                  barWidth: 11,
+                  cursor: 'pointer',
+                  showBackground: true,
+                  backgroundStyle: {
+                      color: 'rgba(148, 163, 184, 0.1)',
+                      borderRadius: 999
+                  },
+                  data,
+                  markLine: {
+                      silent: true,
+                      symbol: 'none',
+                      z: 1,
+                      lineStyle: { color: 'rgba(251, 113, 133, 0.5)', type: 'dashed', width: 1 },
+                      label: {
+                          show: true,
+                          position: 'end',
+                          formatter: '80% 深跌线',
+                          color: '#fda4af',
+                          fontSize: 9.5,
+                          distance: 4
+                      },
+                      data: [{ xAxis: 80 }]
+                  }
+              }
+          ]
       }
-  }
+  })
 
   const isStrategyObservationModalVisible = ref(false)
   const fetchStrategyObservationDetails = async () => {
@@ -1354,7 +1803,8 @@
   }
   const closeStrategyObservationModal = () => {
       isStrategyObservationModalVisible.value = false
-      hideStrategyObservationTooltip()
+      clearObservationHighlightTimer()
+      highlightedObservationId.value = null
   }
 
   const strategyRealtimeNavs = ref<StrategyRealtimeNav[]>([
@@ -1562,28 +2012,41 @@
       const base = values[start]
       const chartDates = dates.slice(start, end)
       const option: echarts.EChartsOption = {
+          animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+          animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+          animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+          animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
           color: [item.accent],
           grid: { top: 14, right: 14, bottom: 10, left: 8, containLabel: true },
           tooltip: {
               trigger: 'axis',
-              valueFormatter: (value: any) => formatRealtimePercent(Number(value))
+              ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+              axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+              formatter: (params: any) =>
+                  formatEvilMultiSeriesTooltip(params, { unit: '%', decimals: 2, signed: true })
           },
           xAxis: {
               type: 'category',
+              boundaryGap: false,
               data: chartDates,
-              axisLabel: { color: '#94a3b8', hideOverlap: true, formatter: (date: string) => date.slice(5) }
+              axisTick: { show: false },
+              axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, formatter: (date: string) => date.slice(5) }
           },
           yAxis: {
               type: 'value',
-              axisLabel: { color: '#94a3b8', formatter: '{value}%' },
-              splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.10)' } }
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: '{value}%' },
+              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
           },
           series: [{
               name: '累计涨幅',
               type: 'line',
               data: values.slice(start, end).map(value => Number(((value / base - 1) * 100).toFixed(4))),
+              ...createEvilStrategyLineVisual(item.accent),
               showSymbol: chartDates.length <= 2,
-              areaStyle: { opacity: 0.14 }
+              smooth: 0.22
           }]
       }
       const range = first === end - 1 ? dates[first] : `${dates[first]} – ${dates[end - 1]}`
@@ -1691,8 +2154,8 @@
       const firstMinute = parseTradingTime(times[0])
       if (item.intraday.length && (times.length !== item.intraday.length || firstMinute === null || firstMinute <= MORNING_START_MINUTE)) return null
       // 仅补展示用的零轴，不写入真实分钟数据；首个行情点前保持横线。
-      const endMinute = item.intraday.length
-          ? Math.max(MORNING_START_MINUTE, firstMinute! - 1)
+      const endMinute = item.intraday.length && firstMinute !== null
+          ? Math.max(MORNING_START_MINUTE, firstMinute - 1)
           : clampNumber(parseTradingTime(item.updatedMinute || item.updatedAt) ?? MORNING_START_MINUTE, MORNING_START_MINUTE, AFTERNOON_END_MINUTE)
       const endTime = `${String(Math.floor(endMinute / 60)).padStart(2, '0')}:${String(endMinute % 60).padStart(2, '0')}`
       return {
@@ -2439,8 +2902,8 @@
       },
       {
           id: 19,
-          title: '纳指溢价监控',
-          description: '跟踪纳指 ETF 实时价格、参考净值与折溢价。',
+          title: '美股QDII监控',
+          description: '跟踪纳指 ETF 实时折溢价轮动与美股 QDII 场外申购额度。',
           iconType: 'nasdaq-premium',
           cssClass: 'nasdaq-premium',
           link: '/etf-premium'
@@ -3029,11 +3492,8 @@
       // 页面一挂载就注册入口，避免主页数据请求期间快捷键失效
       window.addEventListener('keydown', handleSecretKeydown)
       window.addEventListener('keydown', handleHomeRealtimeRefreshKeydown)
-      window.addEventListener('keydown', handleStrategyObservationEscape)
       window.addEventListener('keydown', handleRealtimeModalKeydown)
-      window.addEventListener('scroll', hideStrategyObservationTooltip, true)
       window.addEventListener('resize', handleMarketModalChartResize)
-      document.addEventListener('click', hideStrategyObservationTooltip)
       document.addEventListener('visibilitychange', handleHomeVisibilityChange)
       document.addEventListener('visibilitychange', handleForegroundRealtimeScheduleVisibility)
 
@@ -3065,6 +3525,7 @@
           myChart.dispose()
           myChart = null
       }
+      clearObservationHighlightTimer()
 
       if (welcomeModalTimer !== null) {
           window.clearTimeout(welcomeModalTimer)
@@ -3074,11 +3535,8 @@
       // 移除键盘监听
       window.removeEventListener('keydown', handleSecretKeydown)
       window.removeEventListener('keydown', handleHomeRealtimeRefreshKeydown)
-      window.removeEventListener('keydown', handleStrategyObservationEscape)
       window.removeEventListener('keydown', handleRealtimeModalKeydown)
-      window.removeEventListener('scroll', hideStrategyObservationTooltip, true)
       window.removeEventListener('resize', handleMarketModalChartResize)
-      document.removeEventListener('click', hideStrategyObservationTooltip)
       document.removeEventListener('visibilitychange', handleHomeVisibilityChange)
       document.removeEventListener('visibilitychange', handleForegroundRealtimeScheduleVisibility)
       clearForegroundRealtimeSyncTimer()
@@ -3462,10 +3920,143 @@
       return match ? `${match[1]} ${match[2]}` : latestDate.value
   })
 
-  // --- 模态框与 ECharts 逻辑 (无变化) ---
+  // --- 模态框与 ECharts 逻辑 ---
+  type MarketRangePresetKey = '1y' | '3y' | '5y' | '10y' | 'all'
+  const MARKET_RANGE_PRESETS: Array<{ key: MarketRangePresetKey; label: string; years?: number }> = [
+      { key: '1y', label: '近1年', years: 1 },
+      { key: '3y', label: '近3年', years: 3 },
+      { key: '5y', label: '近5年', years: 5 },
+      { key: '10y', label: '近10年', years: 10 },
+      { key: 'all', label: '全部' }
+  ]
+
   const isModalVisible = ref(false)
   const echartContainer = ref<HTMLElement | null>(null)
   let myChart: echarts.ECharts | null = null
+  let isSyncingMarketZoom = false
+
+  function normalizeMarketDate(raw: string): string {
+      const text = String(raw || '').trim()
+      const sepMatch = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/)
+      if (sepMatch) {
+          return `${sepMatch[1]}-${sepMatch[2].padStart(2, '0')}-${sepMatch[3].padStart(2, '0')}`
+      }
+      const compactMatch = text.match(/^(\d{4})(\d{2})(\d{2})$/)
+      if (compactMatch) {
+          return `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`
+      }
+      return text
+  }
+
+  const marketNormalizedDates = computed(() =>
+      processedMarketData.value.map(item => normalizeMarketDate(item.day))
+  )
+  const marketMinDate = computed(() => marketNormalizedDates.value[0] || '')
+  const marketMaxDate = computed(
+      () => marketNormalizedDates.value[marketNormalizedDates.value.length - 1] || ''
+  )
+  const marketRangeStart = ref('')
+  const marketRangeEnd = ref('')
+
+  function clampMarketDate(value: string): string {
+      if (!marketMinDate.value || !marketMaxDate.value) return ''
+      if (!value || value < marketMinDate.value) return marketMinDate.value
+      if (value > marketMaxDate.value) return marketMaxDate.value
+      return value
+  }
+
+  function subtractMarketYears(dateStr: string, years: number): string {
+      const [year, month, day] = dateStr.split('-').map(Number)
+      if (!year || !month || !day) return marketMinDate.value
+      const targetYear = year - years
+      const maxDay = new Date(Date.UTC(targetYear, month, 0)).getUTCDate()
+      const formatted = [targetYear, month, Math.min(day, maxDay)]
+          .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
+          .join('-')
+      return clampMarketDate(formatted)
+  }
+
+  function marketDaysBetween(left: string, right: string): number {
+      const leftTime = Date.parse(`${left}T00:00:00Z`)
+      const rightTime = Date.parse(`${right}T00:00:00Z`)
+      return Number.isFinite(leftTime) && Number.isFinite(rightTime)
+          ? Math.abs(leftTime - rightTime) / 86_400_000
+          : Number.POSITIVE_INFINITY
+  }
+
+  function findMarketRangeIndices(startDate: string, endDate: string): { startIndex: number; endIndex: number } {
+      const dates = marketNormalizedDates.value
+      if (!dates.length) return { startIndex: 0, endIndex: 0 }
+      let startIndex = dates.findIndex(date => date >= startDate)
+      if (startIndex === -1) startIndex = dates.length - 1
+      let endIndex = dates.length - 1
+      for (let index = dates.length - 1; index >= 0; index -= 1) {
+          if (dates[index] <= endDate) {
+              endIndex = index
+              break
+          }
+          if (index === 0) endIndex = 0
+      }
+      if (startIndex > endIndex) startIndex = endIndex
+      return { startIndex, endIndex }
+  }
+
+  const activeMarketRangePreset = computed<MarketRangePresetKey | 'custom'>(() => {
+      if (!marketMinDate.value || !marketMaxDate.value) return 'all'
+      const start = marketRangeStart.value || marketMinDate.value
+      const end = marketRangeEnd.value || marketMaxDate.value
+      if (start <= marketMinDate.value && end >= marketMaxDate.value) return 'all'
+      if (end >= marketMaxDate.value) {
+          const matched = MARKET_RANGE_PRESETS.find(
+              preset =>
+                  typeof preset.years === 'number' &&
+                  marketDaysBetween(start, subtractMarketYears(marketMaxDate.value, preset.years)) <= 7
+          )
+          if (matched) return matched.key
+      }
+      return 'custom'
+  })
+
+  function syncMarketChartZoom(startDate: string, endDate: string) {
+      if (!myChart || !marketNormalizedDates.value.length) return
+      const { startIndex, endIndex } = findMarketRangeIndices(startDate, endDate)
+      isSyncingMarketZoom = true
+      try {
+          myChart.dispatchAction({
+              type: 'dataZoom',
+              dataZoomIndex: 0,
+              startValue: startIndex,
+              endValue: endIndex
+          })
+      } finally {
+          isSyncingMarketZoom = false
+      }
+  }
+
+  function applyMarketRangePreset(key: MarketRangePresetKey) {
+      if (!marketMinDate.value || !marketMaxDate.value) return
+      if (key === 'all') {
+          marketRangeStart.value = marketMinDate.value
+          marketRangeEnd.value = marketMaxDate.value
+      } else {
+          const preset = MARKET_RANGE_PRESETS.find(item => item.key === key)
+          if (!preset?.years) return
+          const targetStart = subtractMarketYears(marketMaxDate.value, preset.years)
+          const { startIndex } = findMarketRangeIndices(targetStart, marketMaxDate.value)
+          marketRangeStart.value = marketNormalizedDates.value[startIndex] || targetStart
+          marketRangeEnd.value = marketMaxDate.value
+      }
+      syncMarketChartZoom(marketRangeStart.value, marketRangeEnd.value)
+  }
+
+  function handleMarketCustomRangeApply() {
+      if (!marketMinDate.value || !marketMaxDate.value) return
+      const start = clampMarketDate(marketRangeStart.value)
+      const end = clampMarketDate(marketRangeEnd.value)
+      marketRangeStart.value = start <= end ? start : end
+      marketRangeEnd.value = start <= end ? end : start
+      syncMarketChartZoom(marketRangeStart.value, marketRangeEnd.value)
+  }
 
   const openModal = () => {
       if (!isMarketSummaryReady.value) return
@@ -3504,12 +4095,9 @@
       // .toString().padStart(2, '0') 用于给个位数前面补 0，例如 1 月会变成 "01"。
       const M = (date.getMonth() + 1).toString().padStart(2, '0')
       const D = date.getDate().toString().padStart(2, '0')
-      const h = date.getHours().toString().padStart(2, '0')
-      const m = date.getMinutes().toString().padStart(2, '0')
-      // const s = date.getSeconds().toString().padStart(2, '0')
 
-      // 5. 拼接成最终的字符串格式
-      return `${Y}-${M}-${D} ${h}:${m}`
+      // 5. 拼接成最终的字符串格式（仅保留日期）
+      return `${Y}-${M}-${D}`
   }
 
   // 【新增】创建 computed 属性来动态显示会员状态
@@ -3533,21 +4121,76 @@
       if (isVisible && historyState === 'loaded' && processedMarketData.value.length > 0) {
           nextTick(() => {
               if (echartContainer.value) {
-                  myChart = echarts.init(echartContainer.value, XKDN_ECHARTS_THEME_NAME)
+                  if (myChart) {
+                      myChart.dispose()
+                      myChart = null
+                  }
                   const dates = processedMarketData.value.map(item => item.day)
+                  const normalizedDates = marketNormalizedDates.value
+                  const minDate = marketMinDate.value
+                  const maxDate = marketMaxDate.value
+                  if (
+                      !marketRangeStart.value ||
+                      !marketRangeEnd.value ||
+                      marketRangeStart.value < minDate ||
+                      marketRangeEnd.value > maxDate ||
+                      marketRangeStart.value > marketRangeEnd.value
+                  ) {
+                      marketRangeStart.value = minDate
+                      marketRangeEnd.value = maxDate
+                  }
+                  const { startIndex, endIndex } = findMarketRangeIndices(
+                      marketRangeStart.value,
+                      marketRangeEnd.value
+                  )
+                  myChart = echarts.init(echartContainer.value, XKDN_ECHARTS_THEME_NAME)
                   const temperatureValues = processedMarketData.value.map(item =>
                       item.temperature.toFixed(2)
                   )
                   const indexValues = processedMarketData.value.map(item => item.china_index)
 
                   const option: echarts.EChartsOption = {
-                      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-                      legend: { data: ['市场温度', '中证全指'], textStyle: { color: '#ccc' } },
-                      grid: { left: '8%', right: '8%', bottom: '20%' },
+                      animationDuration: EVIL_CHART_BASE_OPTIONS.animationDuration,
+                      animationEasing: EVIL_CHART_BASE_OPTIONS.animationEasing,
+                      animationDurationUpdate: EVIL_CHART_BASE_OPTIONS.animationDurationUpdate,
+                      animationEasingUpdate: EVIL_CHART_BASE_OPTIONS.animationEasingUpdate,
+                      tooltip: {
+                          trigger: 'axis',
+                          ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+                          axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+                          formatter: (params: any) => {
+                              const items = Array.isArray(params) ? params : [params]
+                              if (!items.length) return ''
+                              const title = String(items[0].axisValueLabel || items[0].name || '')
+                              const rows = items.map((p: any) => {
+                                  const num = Number(p.value)
+                                  const isTemp = p.seriesName === '市场温度'
+                                  return {
+                                      label: String(p.seriesName || ''),
+                                      value: Number.isFinite(num)
+                                          ? isTemp
+                                              ? `${num.toFixed(2)} °C`
+                                              : num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                          : '--',
+                                      color: isTemp ? '#38bdf8' : '#fbbf24'
+                                  }
+                              })
+                              return formatEvilTooltipCard(title, rows)
+                          }
+                      },
+                      legend: {
+                          data: ['市场温度', '中证全指'],
+                          ...EVIL_CHART_BASE_OPTIONS.legend,
+                          top: 0
+                      },
+                      grid: { left: 52, right: 56, top: 44, bottom: 64 },
                       xAxis: {
                           type: 'category',
+                          boundaryGap: false,
                           data: dates,
-                          axisLine: { lineStyle: { color: '#8392A5' } }
+                          axisTick: { show: false },
+                          axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } },
+                          axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true }
                       },
                       yAxis: [
                           {
@@ -3556,42 +4199,101 @@
                               position: 'left',
                               min: 0,
                               max: 100,
-                              axisLine: { show: true, lineStyle: { color: '#5470C6' } },
-                              axisLabel: { formatter: '{value} °C' }
+                              axisLine: { show: false },
+                              axisTick: { show: false },
+                              nameTextStyle: { color: '#38bdf8', fontSize: 11 },
+                              axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: '{value} °C' },
+                              splitLine: EVIL_CHART_BASE_OPTIONS.splitLine
                           },
                           {
                               type: 'value',
                               name: '中证全指',
                               position: 'right',
                               scale: true,
-                              axisLine: { show: true, lineStyle: { color: '#91CC75' } },
-                              axisLabel: { formatter: '{value}' }
+                              axisLine: { show: false },
+                              axisTick: { show: false },
+                              splitLine: { show: false },
+                              nameTextStyle: { color: '#fbbf24', fontSize: 11 },
+                              axisLabel: { color: '#8fa3b8', fontSize: 11 }
                           }
                       ],
                       dataZoom: [
-                          { type: 'inside', start: 0, end: 100 },
-                          { show: true, type: 'slider', start: 0, end: 100, bottom: 10 }
+                          { type: 'inside', startValue: startIndex, endValue: endIndex },
+                          {
+                              show: true,
+                              type: 'slider',
+                              startValue: startIndex,
+                              endValue: endIndex,
+                              height: 22,
+                              bottom: 8,
+                              backgroundColor: 'rgba(15, 24, 38, 0.72)',
+                              borderColor: 'rgba(148, 180, 210, 0.18)',
+                              fillerColor: 'rgba(56, 189, 248, 0.16)',
+                              handleStyle: { color: '#38bdf8', borderColor: '#0b1320', borderWidth: 1.5 },
+                              dataBackground: {
+                                  lineStyle: { color: 'rgba(56, 189, 248, 0.35)' },
+                                  areaStyle: { color: 'rgba(56, 189, 248, 0.1)' }
+                              },
+                              selectedDataBackground: {
+                                  lineStyle: { color: '#38bdf8' },
+                                  areaStyle: { color: 'rgba(56, 189, 248, 0.22)' }
+                              },
+                              textStyle: { color: '#8fa3b8', fontSize: 10 }
+                          }
                       ],
                       series: [
                           {
                               name: '市场温度',
                               type: 'line',
                               yAxisIndex: 0,
-                              smooth: true,
+                              smooth: 0.22,
                               data: temperatureValues,
-                              itemStyle: { color: '#5470C6' }
+                              ...createEvilStrategyLineVisual('#38bdf8')
                           },
                           {
                               name: '中证全指',
                               type: 'line',
                               yAxisIndex: 1,
-                              smooth: true,
+                              smooth: 0.22,
+                              showSymbol: false,
+                              symbol: 'circle',
+                              symbolSize: 7,
                               data: indexValues,
-                              itemStyle: { color: '#91CC75' }
+                              itemStyle: { color: '#fbbf24', borderColor: '#0b1320', borderWidth: 2 },
+                              lineStyle: {
+                                  width: 2,
+                                  color: '#fbbf24',
+                                  shadowColor: hexToRgba('#fbbf24', 0.35),
+                                  shadowBlur: 10,
+                                  cap: 'round',
+                                  join: 'round'
+                              }
                           }
                       ]
                   }
                   myChart.setOption(option)
+                  myChart.on('datazoom', () => {
+                      if (isSyncingMarketZoom || !myChart || !normalizedDates.length) return
+                      const dz = (myChart.getOption() as any)?.dataZoom?.[0]
+                      if (!dz) return
+                      const lastIdx = normalizedDates.length - 1
+                      const rawStart = Number.isFinite(Number(dz.startValue))
+                          ? Math.round(Number(dz.startValue))
+                          : Math.round(((Number(dz.start ?? 0)) / 100) * lastIdx)
+                      const rawEnd = Number.isFinite(Number(dz.endValue))
+                          ? Math.round(Number(dz.endValue))
+                          : Math.round(((Number(dz.end ?? 100)) / 100) * lastIdx)
+                      const clampedStart = Math.max(0, Math.min(lastIdx, rawStart))
+                      const clampedEnd = Math.max(clampedStart, Math.min(lastIdx, rawEnd))
+                      const nextStart = normalizedDates[clampedStart]
+                      const nextEnd = normalizedDates[clampedEnd]
+                      if (nextStart && marketRangeStart.value !== nextStart) {
+                          marketRangeStart.value = nextStart
+                      }
+                      if (nextEnd && marketRangeEnd.value !== nextEnd) {
+                          marketRangeEnd.value = nextEnd
+                      }
+                  })
               }
           })
       } else {
@@ -3608,6 +4310,21 @@
 
   const isNotificationModalVisible = ref(false)
   const isNotificationIntroModalVisible = ref(false)
+  const notificationEntryTitle = computed(() => {
+      if (!userStore.isVip) return '查看通知功能介绍'
+      const summary = getNotificationSummary(userStore.userInfo?.notificationSettings)
+      if (summary.isActive) {
+          const channelName = summary.channel === 'bark' ? 'Bark' : '企业微信'
+          return `已开启${channelName}通知（已订阅 ${summary.subscriptionCount} 项）`
+      }
+      if (summary.isPartial) {
+          return '通知配置未完成，点击检查渠道或订阅项'
+      }
+      return '点击配置策略调仓与监控通知'
+  })
+  const handleNotificationSettingsUpdated = (settings: any) => {
+      userStore.updateNotificationSettings(settings)
+  }
   const openNotificationModal = () => {
       if (!userStore.isVip) {
           isNotificationIntroModalVisible.value = true
@@ -3623,6 +4340,7 @@
 
   interface HomeRebalanceSignal {
       strategyId: string
+      isTradingDay?: boolean
       tradeDate?: string
       scheduleText: string
       hasActionToday: boolean
@@ -3648,19 +4366,19 @@
   const STRATEGY_CHECKPOINT_TIME_MAP: Record<string, { hour: number; minute: number; second: number }> = {
       microcap: { hour: 14, minute: 20, second: 20 },
       convertible: { hour: 14, minute: 40, second: 20 },
-      rights: { hour: 14, minute: 40, second: 20 },
+      rights: { hour: 14, minute: 50, second: 20 },
       momentum: { hour: 14, minute: 50, second: 20 },
       'high-dividend': { hour: 9, minute: 30, second: 20 },
       'all-weather': { hour: 15, minute: 2, second: 20 }
   }
 
   const STRATEGY_SCHEDULE_LABEL_MAP: Record<string, string> = {
-      'all-weather': '15:02 监测偏离 ≥30% 触发再平衡',
-      'high-dividend': '每周首个交易日 09:30 调仓',
-      microcap: '每个交易日 14:20 检查',
-      convertible: '每个交易日 14:40 轮动',
-      rights: '每周四及登记日 14:40 调仓',
-      momentum: '每日 14:30 预演 · 14:50 确认'
+      'all-weather': '交易日 15:02 · 偏离≥30%再平衡',
+      'high-dividend': '每周首交易日 09:30 调仓',
+      microcap: '交易日 14:20 检查',
+      convertible: '交易日 14:40 轮动',
+      rights: '交易日 14:50 检查',
+      momentum: '交易日 14:30 预演 · 14:50 确认'
   }
 
   const isStrategyVipLocked = (item: Pick<StrategyRealtimeNav, 'id' | 'hasHoldingsAccess'> | null | undefined) =>
@@ -3739,9 +4457,10 @@
       if (autoRefreshedCheckpointKey.value === checkpointKey) return
 
       const signal = rebalanceSignalsByCard.value[strategyId]
+      if (signal?.isTradingDay === false) return
       const isWaitingToday =
           !signal ||
-          signal.actionLabel.startsWith('等待今日') ||
+          signal.actionLabel.startsWith('等待') ||
           (!signal.hasActionToday && signal.tradeDate !== dateKey)
       if (!isWaitingToday) return
 
@@ -3786,6 +4505,7 @@
               ...rebalanceSignalsByCard.value,
               [strategyId]: {
                   strategyId,
+                  isTradingDay: detail.isTradingDay !== false,
                   tradeDate: String(detail.tradeDate || ''),
                   scheduleText: String(detail.scheduleText || ''),
                   hasActionToday: detail.hasActionToday === true,
@@ -3860,22 +4580,26 @@
       gap: 0.55rem;
       flex-shrink: 0;
   }
+
   .realtime-detail-link {
       display: inline-flex;
       align-items: center;
-      gap: 0.28rem;
-      height: 32px;
       padding: 0 0.7rem;
-      color: #8bd8ff;
+      height: 32px;
       font-size: 0.8rem;
       text-decoration: none;
+      white-space: nowrap;
+      color: #8bd8ff;
+      background: rgb(56 189 248 / 10%);
       border: 1px solid rgb(56 189 248 / 34%);
       border-radius: 8px;
-      background: rgb(56 189 248 / 10%);
-      white-space: nowrap;
       transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      gap: 0.28rem;
+      box-sizing: border-box;
   }
+
   .realtime-detail-link svg {
+      display: block;
       width: 13px;
       height: 13px;
       fill: none;
@@ -3884,14 +4608,17 @@
       stroke-linecap: round;
       stroke-linejoin: round;
   }
+
   .realtime-detail-link:hover {
       color: #e0f2fe;
       background: rgb(56 189 248 / 18%);
       border-color: rgb(56 189 248 / 55%);
   }
+
   .quick-menu-card.nasdaq-premium {
       --menu-accent: #60a5fa;
   }
+
   .admin-access-scan {
       position: fixed;
       inset: 0;
@@ -4106,11 +4833,11 @@
   .home-section-title {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
       margin: 1.2rem 0 0.75rem;
       font-size: 0.92rem;
-      color: #dce7f4;
       text-align: left;
+      color: #dce7f4;
+      gap: 0.65rem;
       font-weight: 600;
       letter-spacing: 0.04em;
   }
@@ -4151,8 +4878,8 @@
       position: relative;
       overflow: hidden;
       padding: 0.8rem 1rem;
-      min-height: 0;
       min-width: 0;
+      min-height: 0;
       background: linear-gradient(120deg, rgb(126 195 231 / 5%), transparent 65%), #101822;
       border: 1px solid rgb(148 180 210 / 14%);
       border-radius: 14px;
@@ -4343,7 +5070,7 @@
       align-items: center;
       margin-top: 0.76rem;
       width: 100%;
-      min-height: 49px;
+      min-height: 53px;
   }
 
   .strategy-status-list-loading {
@@ -4367,9 +5094,9 @@
       display: grid;
       justify-items: center;
       align-content: center;
-      padding: 0.1rem 0.28rem;
+      padding: 0.1rem 0.28rem 0.24rem;
       min-width: 0;
-      gap: 0.46rem;
+      gap: 0.38rem;
   }
 
   .strategy-status-item + .strategy-status-item::before {
@@ -4407,17 +5134,26 @@
 
   .strategy-status-placeholder-name {
       width: min(64px, 82%);
-      height: 9px;
+      height: 14px;
   }
 
   .strategy-status-placeholder-value {
       width: min(74px, 88%);
-      height: 17px;
+      height: 18px;
       background:
           linear-gradient(90deg, transparent, rgb(45 212 191 / 24%), transparent),
           rgb(45 212 191 / 14%);
       background-position: -120% 0, 0 0;
       background-size: 120% 100%, 100% 100%;
+  }
+
+  .strategy-status-placeholder-rail {
+      display: block;
+      margin-top: 0.08rem;
+      width: 68%;
+      height: 2px;
+      background: rgb(148 163 184 / 16%);
+      border-radius: 999px;
   }
 
   .strategy-status-placeholder:nth-child(2n) .strategy-status-placeholder-value {
@@ -4926,8 +5662,8 @@
       align-items: stretch;
       overflow: hidden;
       padding: 0.8rem 1rem;
-      min-height: 0;
       min-width: 0;
+      min-height: 0;
       text-align: left;
       color: inherit;
       background: linear-gradient(135deg, rgb(151 184 211 / 3%), transparent), #0e151e;
@@ -5158,11 +5894,11 @@
 
   .market-data-retry {
       padding: 0;
+      font-size: 0.72rem;
       color: var(--overview-accent);
       background: none;
       border: 0;
       font: inherit;
-      font-size: 0.72rem;
       cursor: pointer;
   }
 
@@ -5367,7 +6103,7 @@
   /* 选项 A 样式 */
 
   /* 选项 B 样式 */
-  .portfolio-lab:not(.quick-menu-card):not(.disabled-card):hover {
+  .portfolio-lab:not(.quick-menu-card, .disabled-card):hover {
       border-color: #6366f1;
 
       /* 深邃的蓝紫光晕 */
@@ -5406,7 +6142,7 @@
   }
 
   /* --- 修改：ETF动量策略的卡片样式 (熔岩橙色系) --- */
-  .momentum-strategy:not(.quick-menu-card):not(.disabled-card):hover {
+  .momentum-strategy:not(.quick-menu-card, .disabled-card):hover {
       border-color: #d99262;
 
       /* 悬停时的光晕，改为橙红色 */
@@ -5426,7 +6162,7 @@
                                                                                                                       border: 1px solid rgba(157, 78, 221, 0.2); */
   }
 
-  .micro-cap-admin:not(.quick-menu-card):not(.disabled-card):hover {
+  .micro-cap-admin:not(.quick-menu-card, .disabled-card):hover {
       /* 悬停时：显示香槟金色的边框和光晕，低调奢华 */
       border-color: #d4af37;
       box-shadow: 0 0 15px rgb(212 175 55 / 30%);
@@ -5555,18 +6291,18 @@
       align-items: center;
       width: 100%;
       height: 100%;
-      background-color: rgb(0 0 0 / 70%);
-      backdrop-filter: blur(8px);
+      background-color: var(--xk-modal-backdrop);
+      backdrop-filter: var(--xk-modal-blur);
   }
 
   .modal-content {
       padding: 1.5rem 2rem;
       width: 90%;
       max-width: 800px;
-      background: #1e1e1e;
-      border: 1px solid rgb(255 255 255 / 20%);
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+      background: var(--xk-modal-surface);
+      border: 1px solid var(--xk-modal-border);
+      border-radius: var(--xk-modal-radius);
+      box-shadow: var(--xk-modal-shadow);
       transform: scale(1);
   }
 
@@ -5582,15 +6318,6 @@
   .modal-header h3 {
       margin: 0;
       font-size: 1.4rem;
-  }
-
-  .modal-close-button {
-      font-size: 2rem;
-      color: #fff;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      line-height: 1;
   }
 
   .realtime-chart-backdrop {
@@ -5628,12 +6355,12 @@
   }
 
   .realtime-header-dot {
-      align-self: center;
       width: 9px;
       height: 9px;
-      border-radius: 50%;
       background: var(--accent-color);
+      border-radius: 50%;
       box-shadow: 0 0 10px var(--accent-color);
+      align-self: center;
       flex: 0 0 auto;
   }
 
@@ -5644,53 +6371,48 @@
       line-height: 1.2;
   }
 
-  .realtime-header-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.15rem;
-      padding: 0.14rem 0.2rem 0.14rem 0.6rem;
+  .realtime-header-updated {
+      padding: 0.2rem 0.6rem;
+      font-size: 0.74rem;
+      white-space: nowrap;
+      color: #94a3b8;
       background: rgb(255 255 255 / 4.5%);
       border: 1px solid rgb(148 163 184 / 18%);
       border-radius: 999px;
-  }
-
-  .realtime-header-updated {
-      padding: 0;
-      font-size: 0.74rem;
       line-height: 1.2;
-      color: #94a3b8;
-      background: transparent;
-      border: 0;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
   }
 
   .realtime-modal-nav {
       display: inline-flex;
       align-items: center;
-      height: 32px;
       padding: 2px;
+      height: 32px;
+      background: rgb(15 23 42 / 78%);
       border: 1px solid rgb(148 163 184 / 22%);
       border-radius: 8px;
-      background: rgb(15 23 42 / 78%);
       box-sizing: border-box;
   }
 
   .realtime-modal-nav button {
-      display: inline-grid;
-      place-items: center;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      padding: 0;
       width: 26px;
       height: 26px;
-      padding: 0;
       color: #cbd5e1;
       background: transparent;
       border: 0;
       border-radius: 6px;
-      cursor: pointer;
       transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+      box-sizing: border-box;
+      line-height: 0;
+      cursor: pointer;
   }
 
   .realtime-modal-nav button svg {
+      display: block;
       width: 14px;
       height: 14px;
       fill: none;
@@ -5711,43 +6433,36 @@
   }
 
   .realtime-modal-nav-index {
-      min-width: 2.8ch;
       padding: 0 0.2rem;
+      min-width: 2.8ch;
       font-size: 0.72rem;
-      font-variant-numeric: tabular-nums;
       text-align: center;
       color: #94a3b8;
+      font-variant-numeric: tabular-nums;
       user-select: none;
   }
 
   .realtime-modal-refresh-btn {
-      position: relative;
-      display: inline-grid;
-      place-items: center;
-      width: 24px;
-      height: 24px;
-      margin-left: 0.2rem;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
       padding: 0;
-      color: #94a3b8;
-      background: transparent;
-      border: 0;
-      border-radius: 999px;
+      width: 32px;
+      height: 32px;
+      color: #cbd5e1;
+      background: rgb(15 23 42 / 78%);
+      border: 1px solid rgb(148 163 184 / 22%);
+      border-radius: 8px;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+      box-sizing: border-box;
+      line-height: 0;
       cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
-  }
-
-  .realtime-modal-refresh-btn::before {
-      position: absolute;
-      left: -0.18rem;
-      width: 1px;
-      height: 11px;
-      background: rgb(148 163 184 / 22%);
-      content: '';
   }
 
   .realtime-modal-refresh-btn svg {
-      width: 13px;
-      height: 13px;
+      display: block;
+      width: 14px;
+      height: 14px;
       fill: none;
       stroke: currentcolor;
       stroke-width: 2;
@@ -5756,8 +6471,9 @@
   }
 
   .realtime-modal-refresh-btn:hover:not(:disabled) {
-      color: #e0f2fe;
+      color: #fff;
       background: rgb(56 189 248 / 18%);
+      border-color: rgb(56 189 248 / 44%);
   }
 
   .realtime-modal-refresh-btn:disabled {
@@ -5769,39 +6485,11 @@
       animation: realtime-modal-spin 0.8s linear infinite;
   }
 
-  .realtime-chart-close-btn {
-      display: inline-grid;
-      place-items: center;
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      color: #94a3b8;
-      background: rgb(15 23 42 / 78%);
-      border: 1px solid rgb(148 163 184 / 20%);
-      border-radius: 8px;
-      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-  }
-
-  .realtime-chart-close-btn svg {
-      width: 15px;
-      height: 15px;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-  }
-
-  .realtime-chart-close-btn:hover {
-      color: #f8fafc;
-      background: rgb(255 255 255 / 10%);
-      border-color: rgb(148 163 184 / 36%);
-  }
-
   @keyframes realtime-modal-spin {
       from {
           transform: rotate(0deg);
       }
+
       to {
           transform: rotate(360deg);
       }
@@ -5864,22 +6552,22 @@
 
   .realtime-holdings-panel {
       display: flex;
-      flex-direction: column;
-      flex: 1 1 auto;
-      min-height: 0;
       padding: 0.78rem 0.85rem;
+      min-height: 0;
       background: rgb(8 14 24 / 58%);
       border: 1px solid color-mix(in srgb, var(--accent-color) 20%, rgb(148 163 184 / 16%));
       border-radius: 10px;
+      flex-direction: column;
+      flex: 1 1 auto;
   }
 
   .realtime-holdings-head {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      align-items: center;
       padding-bottom: 0.52rem;
       margin-bottom: 0.5rem;
+      gap: 0.5rem;
       border-bottom: 1px solid rgb(148 163 184 / 14%);
   }
 
@@ -5896,22 +6584,22 @@
 
   .realtime-holdings-list {
       display: flex;
+      overflow-y: auto;
+      padding-right: 0.15rem;
+      max-height: 316px;
       flex-direction: column;
       gap: 0.34rem;
-      overflow-y: auto;
-      max-height: 316px;
-      padding-right: 0.15rem;
   }
 
   .realtime-holding-row {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 0.6rem;
+      align-items: center;
       padding: 0.44rem 0.58rem;
       background: rgb(255 255 255 / 3.2%);
       border: 1px solid rgb(148 163 184 / 10%);
       border-radius: 7px;
+      gap: 0.6rem;
   }
 
   .realtime-holding-row.is-take-profit {
@@ -5928,11 +6616,11 @@
 
   .realtime-holding-name span {
       overflow: hidden;
+      font-size: 0.8rem;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 0.8rem;
-      font-weight: 500;
       color: #e2e8f0;
+      font-weight: 500;
   }
 
   .realtime-holding-name small {
@@ -5951,19 +6639,19 @@
   }
 
   .realtime-holding-figures strong {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #f8fafc;
       min-width: 3.6rem;
+      font-size: 0.82rem;
       text-align: right;
+      color: #f8fafc;
+      font-weight: 700;
   }
 
   .realtime-holding-figures em {
+      min-width: 3.7rem;
       font-size: 0.78rem;
+      text-align: right;
       font-style: normal;
       font-weight: 700;
-      min-width: 3.7rem;
-      text-align: right;
   }
 
   .realtime-take-profit-badge {
@@ -5987,8 +6675,8 @@
 
   .realtime-holdings-empty {
       margin: 1rem 0;
-      text-align: center;
       font-size: 0.8rem;
+      text-align: center;
       color: #8fa3bb;
   }
 
@@ -5996,18 +6684,18 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      width: 100%;
       padding: 0.85rem 0.9rem;
-      font: inherit;
+      width: 100%;
       font-size: 0.82rem;
       text-align: left;
       color: #94a3b8;
       background: rgb(255 255 255 / 3.5%);
       border: 1px solid color-mix(in srgb, var(--accent-color) 24%, rgb(255 255 255 / 10%));
       border-radius: 8px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+      font: inherit;
       line-height: 1.4;
       cursor: pointer;
-      transition: background 0.2s ease, border-color 0.2s ease;
   }
 
   .realtime-allocation-locked:hover {
@@ -6022,11 +6710,11 @@
 
   .realtime-chart-toolbar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      align-items: center;
       margin-bottom: 0.55rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
   }
 
   .realtime-chart-period-title {
@@ -6043,28 +6731,28 @@
 
   .realtime-chart-periods {
       position: relative;
-      isolation: isolate;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
       padding: 3px;
+      background: rgb(0 0 0 / 18%);
       border: 1px solid rgb(255 255 255 / 9%);
       border-radius: 8px;
-      background: rgb(0 0 0 / 18%);
+      isolation: isolate;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .realtime-chart-periods::before {
       position: absolute;
       z-index: -1;
-      inset: 3px auto 3px 3px;
-      box-sizing: border-box;
       width: calc((100% - 6px) / 3);
+      background: color-mix(in srgb, var(--accent-color) 12%, transparent);
       border: 1px solid color-mix(in srgb, var(--accent-color) 42%, transparent);
       border-radius: 6px;
-      background: color-mix(in srgb, var(--accent-color) 12%, transparent);
       box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent-color) 8%, transparent);
+      transition: transform 200ms ease-out;
+      inset: 3px auto 3px 3px;
+      box-sizing: border-box;
       pointer-events: none;
       content: '';
-      transition: transform 200ms ease-out;
   }
 
   .realtime-chart-periods[data-period='month']::before {
@@ -6078,21 +6766,21 @@
   .realtime-chart-periods button,
   .realtime-history-status button {
       padding: 0.4rem 0.65rem;
-      color: #cbd5e1;
-      font: inherit;
       white-space: nowrap;
+      color: #cbd5e1;
+      background: transparent;
       border: 0;
       border-radius: 5px;
-      background: transparent;
+      font: inherit;
       cursor: pointer;
   }
 
   .realtime-chart-periods button {
       min-width: 3.25rem;
-      color: #9fb0c2;
       font-size: 0.8125rem;
-      font-weight: 600;
+      color: #9fb0c2;
       transition: color 180ms ease, background-color 180ms ease;
+      font-weight: 600;
   }
 
   .realtime-chart-periods button:hover:not([aria-pressed='true']),
@@ -6113,10 +6801,10 @@
 
   .realtime-history-status {
       display: flex;
-      align-items: center;
       justify-content: center;
-      gap: 0.5rem;
+      align-items: center;
       color: #94a3b8;
+      gap: 0.5rem;
       cursor: default;
   }
 
@@ -6138,7 +6826,7 @@
 
   .realtime-history-chart {
       width: 100%;
-      height: 320px;
+      height: calc(320px + 1.6rem);
   }
 
   .realtime-large-chart svg {
@@ -6340,42 +7028,77 @@
       letter-spacing: 0.02em;
   }
 
-  .strategy-observation-modal-content .modal-close-button {
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      width: 30px;
-      height: 30px;
-      color: #94a3b8;
-      background: rgb(15 23 42 / 68%);
-      border: 0;
-      border-radius: 9px;
-      transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  .strategy-observation-modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.78rem;
   }
 
-  .strategy-observation-modal-content .modal-close-button:hover {
-      color: #e0f2fe;
-      background: rgb(56 189 248 / 10%);
+  .strategy-observation-overview-charts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.72rem;
+  }
+
+  .strategy-observation-chart-card {
+      padding: 0.62rem 0.72rem 0.45rem;
+      min-width: 0;
+      background: rgb(15 23 42 / 58%);
+      border: 1px solid rgb(148 163 184 / 16%);
+      border-radius: 8px;
+  }
+
+  .strategy-observation-chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+  }
+
+  .strategy-observation-chart-header span {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #e2e8f0;
+  }
+
+  .strategy-observation-chart-header small {
+      font-size: 0.68rem;
+      color: #8fa3b8;
+  }
+
+  .strategy-observation-chart {
+      width: 100%;
+      height: 218px;
   }
 
   .strategy-observation-modal-list {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.72rem;
-      align-items: start;
+      align-items: stretch;
   }
 
   .strategy-observation-modal-item {
       --status-accent: #94a3b8;
 
       position: relative;
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
-      padding: 0.62rem 0.68rem 0.68rem;
+      padding: 0.66rem 0.74rem 0.72rem;
       min-width: 0;
       background: rgb(15 23 42 / 62%);
       border: 1px solid rgb(148 163 184 / 18%);
       border-radius: 8px;
       box-shadow: none;
+      transition: border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+  }
+
+  .strategy-observation-modal-item.is-highlighted {
+      background: rgb(18 32 54 / 82%);
+      border-color: rgb(56 189 248 / 72%);
+      box-shadow: 0 0 0 1px rgb(56 189 248 / 38%), 0 10px 26px rgb(56 189 248 / 16%);
   }
 
   .strategy-observation-modal-item.new-high {
@@ -6400,33 +7123,69 @@
       gap: 0.45rem;
       align-items: center;
       padding-bottom: 0.48rem;
-      margin-bottom: 0.3rem;
+      margin-bottom: 0.44rem;
       border-bottom: 1px solid color-mix(in srgb, var(--status-accent) 16%, transparent);
   }
 
   .strategy-observation-modal-top div {
       display: flex;
-      gap: 0.5rem;
+      flex-wrap: wrap;
+      gap: 0.4rem;
       align-items: center;
       min-width: 0;
   }
 
   .strategy-observation-modal-top strong {
-      font-size: 1rem;
+      font-size: 0.98rem;
       color: #f8fafc;
       line-height: 1.2;
   }
 
-  .strategy-observation-modal-top span {
+  .strategy-observation-status-pill {
       flex: 0 0 auto;
-      padding: 0.16rem 0.46rem;
-      font-size: 0.7rem;
+      padding: 0.14rem 0.46rem;
+      font-size: 0.69rem;
       color: var(--status-accent);
       background: color-mix(in srgb, var(--status-accent) 10%, transparent);
       border: 1px solid color-mix(in srgb, var(--status-accent) 38%, transparent);
       border-radius: 999px;
       line-height: 1.2;
       box-shadow: 0 0 12px color-mix(in srgb, var(--status-accent) 12%, transparent);
+  }
+
+  .strategy-observation-regime-pill {
+      flex: 0 0 auto;
+      padding: 0.13rem 0.42rem;
+      font-size: 0.66rem;
+      font-style: normal;
+      font-weight: 500;
+      border: 1px solid rgb(148 163 184 / 24%);
+      border-radius: 999px;
+      line-height: 1.2;
+  }
+
+  .strategy-observation-regime-pill.tone-calm {
+      color: #5eead4;
+      background: rgb(45 212 191 / 10%);
+      border-color: rgb(45 212 191 / 28%);
+  }
+
+  .strategy-observation-regime-pill.tone-repair {
+      color: #93c5fd;
+      background: rgb(96 165 250 / 10%);
+      border-color: rgb(96 165 250 / 28%);
+  }
+
+  .strategy-observation-regime-pill.tone-warm {
+      color: #fcd34d;
+      background: rgb(251 191 36 / 10%);
+      border-color: rgb(251 191 36 / 28%);
+  }
+
+  .strategy-observation-regime-pill.tone-caution {
+      color: #fda4af;
+      background: rgb(251 113 133 / 10%);
+      border-color: rgb(251 113 133 / 30%);
   }
 
   .strategy-observation-modal-top time {
@@ -6441,9 +7200,9 @@
   }
 
   .strategy-observation-section {
-      padding-top: 0.4rem;
-      margin-top: 0.32rem;
-      border-top: 1px solid rgb(148 163 184 / 12%);
+      padding-top: 0.44rem;
+      margin-top: 0.42rem;
+      border-top: 1px solid rgb(148 163 184 / 11%);
   }
 
   .strategy-observation-modal-top + .strategy-observation-section {
@@ -6454,25 +7213,33 @@
 
   .strategy-observation-metric-grid {
       display: grid;
-      gap: 0.34rem;
+      gap: 0.38rem;
   }
 
-  .strategy-observation-analysis-grid {
+  .strategy-observation-core-grid.is-new-high-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .strategy-observation-core-grid.is-drawdown-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .strategy-observation-temperature-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .strategy-observation-temperature-grid.has-three-temps {
       grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .strategy-observation-metric,
   .strategy-observation-temperature {
       position: relative;
-      padding: 0.3rem 0.42rem;
+      padding: 0.36rem 0.48rem;
       min-width: 0;
-      background: linear-gradient(145deg, rgb(51 65 85 / 36%), rgb(15 23 42 / 42%));
+      background: linear-gradient(145deg, rgb(51 65 85 / 34%), rgb(15 23 42 / 42%));
       border: 1px solid rgb(148 163 184 / 11%);
-      border-radius: 8px;
+      border-radius: 7px;
       box-shadow: inset 0 1px 0 rgb(255 255 255 / 2%);
       transition: background 0.2s ease, border-color 0.2s ease;
   }
@@ -6502,48 +7269,159 @@
 
   .strategy-observation-metric > strong {
       display: block;
-      margin-top: 0.17rem;
-      font-size: 0.86rem;
+      margin-top: 0.18rem;
+      font-size: 0.84rem;
       overflow-wrap: anywhere;
       color: #f8fafc;
       line-height: 1.2;
       font-variant-numeric: tabular-nums;
   }
 
-  .strategy-observation-analysis-grid .strategy-observation-metric:nth-child(-n + 2) > strong {
+  .strategy-observation-metric.tone-positive > strong {
+      color: #5eead4;
+  }
+
+  .strategy-observation-metric.tone-negative > strong {
       color: #fda4af;
   }
 
-  .strategy-observation-analysis-grid .strategy-observation-metric:nth-child(6) > strong {
-      color: #5eead4;
+  .strategy-observation-metric.tone-accent > strong {
+      color: #93c5fd;
+  }
+
+  .strategy-observation-recovery-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      padding: 0.36rem 0.48rem;
+      margin-top: 0.42rem;
+      background: rgb(15 23 42 / 44%);
+      border: 1px solid rgb(148 163 184 / 10%);
+      border-radius: 7px;
+  }
+
+  .strategy-observation-recovery-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.66rem;
+      color: #8fa3b8;
+      font-variant-numeric: tabular-nums;
+  }
+
+  .strategy-observation-recovery-meta strong {
+      font-size: 0.7rem;
+      color: #7dd3fc;
+      font-weight: 600;
+  }
+
+  .strategy-observation-recovery-track {
+      --recovery-progress: 0%;
+
+      position: relative;
+      height: 5px;
+      background: linear-gradient(90deg, rgb(251 113 133 / 24%), rgb(96 165 250 / 18%), rgb(45 212 191 / 20%));
+      border-radius: 999px;
+  }
+
+  .strategy-observation-recovery-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: clamp(0%, var(--recovery-progress), 100%);
+      background: linear-gradient(90deg, #fb7185, #60a5fa, #2dd4bf);
+      border-radius: inherit;
+  }
+
+  .strategy-observation-recovery-dot {
+      position: absolute;
+      top: 50%;
+      left: clamp(0%, var(--recovery-progress), 100%);
+      width: 9px;
+      height: 9px;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgb(56 189 248 / 70%);
+      transform: translate(-50%, -50%);
+  }
+
+  .strategy-observation-newhigh-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      padding: 0.4rem 0.52rem;
+      margin-top: 0.42rem;
+      font-size: 0.72rem;
+      color: #99f6e4;
+      background: linear-gradient(90deg, rgb(45 212 191 / 12%), rgb(45 212 191 / 4%));
+      border: 1px solid rgb(45 212 191 / 20%);
+      border-radius: 7px;
+  }
+
+  .strategy-observation-newhigh-dot {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      background: #2dd4bf;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgb(45 212 191 / 75%);
   }
 
   .strategy-observation-temperature-label {
       display: flex;
       justify-content: space-between;
-      gap: 0.45rem;
+      gap: 0.42rem;
       align-items: center;
+  }
+
+  .strategy-observation-temp-value {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.3rem;
+      white-space: nowrap;
+  }
+
+  .strategy-observation-temp-value em {
+      font-size: 0.62rem;
+      font-style: normal;
+      color: color-mix(in srgb, var(--temperature-accent) 72%, #cbd5e1);
+      opacity: 0.9;
   }
 
   .strategy-observation-temperature-label strong {
       font-size: 0.88rem;
       text-align: right;
       overflow-wrap: anywhere;
-      color: #f8fafc;
+      color: color-mix(in srgb, var(--temperature-accent) 78%, #fff);
       line-height: 1.2;
       font-variant-numeric: tabular-nums;
   }
 
-  .strategy-observation-temperature:nth-child(1) {
+  .strategy-observation-temperature.is-trend {
       --temperature-accent: #38bdf8;
   }
 
-  .strategy-observation-temperature:nth-child(2) {
+  .strategy-observation-temperature.is-repair {
       --temperature-accent: #2dd4bf;
   }
 
-  .strategy-observation-temperature:nth-child(3) {
+  .strategy-observation-temperature.is-risk-low {
+      --temperature-accent: #34d399;
+  }
+
+  .strategy-observation-temperature.is-risk-medium {
+      --temperature-accent: #fbbf24;
+  }
+
+  .strategy-observation-temperature.is-risk-high {
       --temperature-accent: #fb7185;
+  }
+
+  .strategy-observation-temperature.is-risk-neutral {
+      --temperature-accent: #94a3b8;
   }
 
   .strategy-observation-temperature {
@@ -6551,87 +7429,7 @@
           linear-gradient(135deg, color-mix(in srgb, var(--temperature-accent) 9%, transparent), transparent 70%),
           rgb(30 41 59 / 38%);
       border-color: color-mix(in srgb, var(--temperature-accent) 18%, #334155);
-      border-radius: 6px;
-  }
-
-  .strategy-observation-temperature .strategy-observation-temperature-label strong {
-      color: color-mix(in srgb, var(--temperature-accent) 78%, #fff);
-  }
-
-  .strategy-observation-help {
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      padding: 0;
-      width: 12px;
-      height: 12px;
-      font: inherit;
-      font-size: 9px;
-      color: #a8c4df;
-      background: rgb(15 23 42 / 78%);
-      border: 1px solid rgb(125 211 252 / 38%);
-      border-radius: 50%;
-      cursor: help;
-      line-height: 1;
-      font-weight: 800;
-      flex: 0 0 auto;
-      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-  }
-
-  .strategy-observation-help:hover,
-  .strategy-observation-help:focus-visible,
-  .strategy-observation-help[aria-expanded='true'] {
-      color: #93c5fd;
-      background: rgb(56 189 248 / 12%);
-      border-color: #60a5fa;
-      outline: none;
-      box-shadow: 0 0 8px rgb(96 165 250 / 34%);
-  }
-
-  .strategy-observation-tooltip {
-      position: fixed;
-      z-index: 5000;
-      box-sizing: border-box;
-      padding: 2.05rem 0.86rem 0.78rem;
-      width: 320px;
-      max-width: calc(100vw - 24px);
-      font-size: 0.78rem;
-      text-align: left;
-      white-space: pre-line;
-      color: #d9e5f3;
-      background:
-          radial-gradient(circle at 0% 0%, rgb(56 189 248 / 13%), transparent 38%),
-          rgb(10 18 32 / 98%);
-      border: 1px solid rgb(125 211 252 / 38%);
-      border-radius: 11px;
-      box-shadow: 0 18px 46px rgb(0 0 0 / 52%), 0 0 22px rgb(56 189 248 / 12%);
-      line-height: 1.65;
-      pointer-events: none;
-      backdrop-filter: blur(12px);
-  }
-
-  .strategy-observation-tooltip::before {
-      position: absolute;
-      top: 0.62rem;
-      left: 0.86rem;
-      padding: 0.14rem 0.42rem;
-      font-size: 0.64rem;
-      color: #7dd3fc;
-      background: rgb(14 165 233 / 10%);
-      border: 1px solid rgb(56 189 248 / 18%);
-      border-radius: 999px;
-      content: '指标说明';
-      letter-spacing: 0.06em;
-      line-height: 1.2;
-      font-weight: 700;
-  }
-
-  .strategy-observation-tooltip--top {
-      transform: translate(-50%, -100%);
-  }
-
-  .strategy-observation-tooltip--bottom {
-      transform: translate(-50%, 0);
+      border-radius: 7px;
   }
 
   .strategy-observation-progress {
@@ -6693,6 +7491,41 @@
       line-height: 1.45;
   }
 
+  .modal-content.market-temp-modal-content {
+      max-width: 880px;
+  }
+
+  .market-modal-chart-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+  }
+
+  .market-modal-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+  }
+
+  .market-range-chips .xk-chip {
+      padding: 0.36rem 0.72rem;
+      font-size: 0.8rem;
+  }
+
+  .market-range-chips .xk-chip:hover {
+      color: #e0f2fe;
+      border-color: rgb(56 189 248 / 36%);
+  }
+
+  .market-range-chips .xk-chip.active {
+      color: #e0f2fe;
+      background: rgb(56 189 248 / 16%);
+      border-color: rgb(56 189 248 / 50%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  }
+
   .echart-container {
       width: 100%;
       height: 450px;
@@ -6734,12 +7567,12 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .strategy-observation-analysis-grid {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+      .strategy-observation-overview-charts {
+          grid-template-columns: 1fr;
       }
 
-      .strategy-observation-temperature-grid {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+      .strategy-observation-core-grid.is-drawdown-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
       .strategy-status-item {
@@ -6791,7 +7624,7 @@
       }
 
       .quick-menu-title-wrap strong {
-          display: -webkit-box;
+          display: box;
           overflow: hidden;
           text-overflow: clip;
           white-space: normal;
@@ -6847,6 +7680,14 @@
 
       .modal-header h3 {
           font-size: 1.2rem;
+      }
+
+      .market-modal-toolbar {
+          gap: 0.55rem;
+      }
+
+      .market-range-chips {
+          width: 100%;
       }
 
       .echart-container {
@@ -7022,11 +7863,16 @@
           padding: 1rem;
       }
 
-      .strategy-observation-analysis-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      .strategy-observation-chart {
+          height: 196px;
       }
 
-      .strategy-observation-temperature-grid {
+      .strategy-observation-core-grid.is-drawdown-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .strategy-observation-temperature-grid,
+      .strategy-observation-temperature-grid.has-three-temps {
           grid-template-columns: 1fr;
       }
 
@@ -7043,9 +7889,12 @@
           padding: 0.75rem 0.75rem 0.6rem;
       }
 
-      .realtime-large-chart svg,
-      .realtime-history-chart {
+      .realtime-large-chart svg {
           height: 230px;
+      }
+
+      .realtime-history-chart {
+          height: calc(230px + 1.6rem);
       }
 
       .features-grid {
@@ -7270,9 +8119,18 @@
       margin-bottom: 0.5rem;
   }
 
+  .realtime-six-card .realtime-card-value span {
+      height: 0.94rem;
+      line-height: 0.94rem;
+  }
+
   .realtime-six-card .realtime-card-value strong {
+      overflow: hidden;
       margin-top: 0.4rem;
+      height: 1.65rem;
       font-size: 1.65rem;
+      white-space: nowrap;
+      line-height: 1.65rem;
       font-weight: 650;
       letter-spacing: -0.035em;
   }
@@ -7280,6 +8138,7 @@
   .realtime-six-card .realtime-card-chart {
       margin-bottom: 0.42rem;
       height: 46px;
+      flex-shrink: 0;
   }
 
   .realtime-six-card .realtime-return-grid {
@@ -7295,11 +8154,15 @@
   }
 
   .realtime-six-card .realtime-return-grid em {
+      height: 0.85rem;
       font-size: 0.68rem;
+      line-height: 0.85rem;
   }
 
   .realtime-six-card .realtime-return-grid strong {
+      height: 0.9rem;
       font-size: 0.78rem;
+      line-height: 0.9rem;
   }
 
   @media (max-width: 1200px) {
@@ -7380,7 +8243,9 @@
       }
 
       .realtime-six-card .realtime-card-value strong {
+          height: 1.4rem;
           font-size: 1.4rem;
+          line-height: 1.4rem;
       }
   }
 
@@ -7397,14 +8262,14 @@
           --home-tool-padding-y: calc(11.808px + var(--home-card-height-growth) * 12 / 341);
 
           display: flex;
-          flex-direction: column;
           justify-content: center;
-          gap: 20px;
           padding: 12px 0;
-          min-height: clamp(937px, 100dvh, 1271px);
-          box-sizing: border-box;
           width: 1194px;
           max-width: 100%;
+          min-height: clamp(937px, 100dvh, 1271px);
+          flex-direction: column;
+          gap: 20px;
+          box-sizing: border-box;
           flex-shrink: 0;
       }
 
@@ -7413,9 +8278,9 @@
       .home-page-wrapper .realtime-nav-panel,
       .home-page-wrapper .home-tools-section,
       .home-page-wrapper .user-actions-footer {
-          flex-shrink: 0;
-          width: 100%;
           margin: 0;
+          width: 100%;
+          flex-shrink: 0;
       }
 
       .home-page-wrapper .home-masthead,
@@ -7505,6 +8370,7 @@
           transition: none;
       }
   }
+
   /* =========================================================================
      方案 C：量化终端 × Linear 暗黑玻璃光影（含移动端自适应与静谧模式降级）
      ========================================================================= */
@@ -7526,16 +8392,16 @@
 
   .home-tech-grid {
       position: absolute;
+      background-size: 36px 36px, 36px 36px, 36px 36px;
+      opacity: 0.9;
+      transition: opacity 0.35s ease;
       inset: 0;
       background-image:
           linear-gradient(to right, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
           linear-gradient(to bottom, rgb(125 211 252 / 5.5%) 1px, transparent 1px),
           radial-gradient(circle at 1px 1px, rgb(125 211 252 / 14%) 1px, transparent 0);
-      background-size: 36px 36px, 36px 36px, 36px 36px;
-      mask-image: radial-gradient(ellipse 84% 70% at 50% 18%, #000 18%, rgb(0 0 0 / 55%) 56%, transparent 92%);
       -webkit-mask-image: radial-gradient(ellipse 84% 70% at 50% 18%, #000 18%, rgb(0 0 0 / 55%) 56%, transparent 92%);
-      opacity: 0.9;
-      transition: opacity 0.35s ease;
+      mask-image: radial-gradient(ellipse 84% 70% at 50% 18%, #000 18%, rgb(0 0 0 / 55%) 56%, transparent 92%);
   }
 
   .home-tech-aurora {
@@ -7618,18 +8484,18 @@
   .section-accent-bar {
       width: 3px;
       height: 14px;
-      border-radius: 999px;
       background: linear-gradient(180deg, #67e8f9 0%, #38bdf8 55%, rgb(56 189 248 / 20%) 100%);
+      border-radius: 999px;
       box-shadow: 0 0 10px rgb(56 189 248 / 65%);
       flex: 0 0 auto;
   }
 
   .section-en-tag {
-      font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
       font-size: 0.62rem;
+      font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      color: rgb(148 180 210 / 52%);
       font-weight: 600;
       letter-spacing: 0.14em;
-      color: rgb(148 180 210 / 52%);
       line-height: 1;
       transform: translateY(0.5px);
   }
@@ -7638,6 +8504,30 @@
       height: 1px;
       flex: 1 1 auto;
       background: linear-gradient(90deg, rgb(56 189 248 / 32%) 0%, rgb(148 180 210 / 12%) 35%, transparent 100%);
+  }
+
+  .section-entry-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.24rem 0.72rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      color: #f6d586;
+      background: rgb(229 190 115 / 10%);
+      border: 1px solid rgb(229 190 115 / 32%);
+      border-radius: 999px;
+      flex: 0 0 auto;
+      transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
+  }
+
+  .section-entry-link:hover {
+      color: #fef3c7;
+      background: rgb(229 190 115 / 18%);
+      border-color: rgb(229 190 115 / 60%);
+      box-shadow: 0 0 14px rgb(229 190 115 / 18%);
+      transform: translateY(-1px);
   }
 
   /* 核心交互特效：探照光玻璃边框 + 3D 微倾视差 */
@@ -7693,14 +8583,14 @@
           color-mix(in srgb, var(--card-beam-color, var(--overview-accent, var(--menu-accent, #38bdf8))) 88%, #fff 12%),
           transparent 68%
       );
-      mask:
-          linear-gradient(#000 0 0) content-box,
-          linear-gradient(#000 0 0);
       -webkit-mask:
           linear-gradient(#000 0 0) content-box,
           linear-gradient(#000 0 0);
-      mask-composite: exclude;
+      mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
       -webkit-mask-composite: xor;
+      mask-composite: exclude;
   }
 
   .tech-interactive-card > :not(.tech-card-spotlight, .tech-card-border-beam, .quick-menu-lock-overlay, .quick-menu-arrow) {
@@ -7744,8 +8634,8 @@
 
   .gauge-bar {
       height: 10px;
-      border-radius: 999px;
       background: linear-gradient(90deg, #0ea5e9 0%, #2dd4bf 26%, #fbbf24 58%, #f97316 80%, #fb7185 100%);
+      border-radius: 999px;
       box-shadow:
           inset 0 1px 2px rgb(0 0 0 / 45%),
           0 0 14px color-mix(in srgb, var(--temp-glow, #38bdf8) 28%, transparent);
@@ -7753,8 +8643,6 @@
 
   .gauge-ticks {
       position: absolute;
-      inset: 0;
-      border-radius: inherit;
       background: repeating-linear-gradient(
           90deg,
           transparent 0,
@@ -7762,6 +8650,8 @@
           rgb(6 10 16 / 46%) calc(5% - 1px),
           rgb(6 10 16 / 46%) 5%
       );
+      border-radius: inherit;
+      inset: 0;
       pointer-events: none;
   }
 
@@ -7791,11 +8681,11 @@
 
   .strategy-status-rail {
       display: block;
+      margin-top: 0.08rem;
       width: 68%;
       height: 2px;
-      margin-top: 0.08rem;
-      border-radius: 999px;
       background: rgb(148 163 184 / 24%);
+      border-radius: 999px;
       box-shadow: 0 0 8px transparent;
       transition: width 0.25s ease, opacity 0.25s ease;
   }
@@ -7844,29 +8734,29 @@
 
   /* 沿卡片圆角弧线精准贴合的四段发光角弧，绝不凸出圆角边框 */
   .realtime-six-card::after {
-      inset: 0;
-      border-radius: inherit;
-      border: 1.5px solid var(--accent-color);
       background: none;
+      border: 1.5px solid var(--accent-color);
+      border-radius: inherit;
+      opacity: 0.24;
+      transition: opacity 0.24s ease, mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1), -webkit-mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      inset: 0;
       box-sizing: border-box;
-      mask-image:
-          linear-gradient(#000, #000),
-          linear-gradient(#000, #000),
-          linear-gradient(#000, #000),
-          linear-gradient(#000, #000);
       -webkit-mask-image:
           linear-gradient(#000, #000),
           linear-gradient(#000, #000),
           linear-gradient(#000, #000),
           linear-gradient(#000, #000);
-      mask-position: top left, top right, bottom left, bottom right;
+      mask-image:
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000),
+          linear-gradient(#000, #000);
       -webkit-mask-position: top left, top right, bottom left, bottom right;
-      mask-size: 16px 16px;
+      mask-position: top left, top right, bottom left, bottom right;
       -webkit-mask-size: 16px 16px;
-      mask-repeat: no-repeat;
+      mask-size: 16px 16px;
       -webkit-mask-repeat: no-repeat;
-      opacity: 0.24;
-      transition: opacity 0.24s ease, mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1), -webkit-mask-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      mask-repeat: no-repeat;
   }
 
   .realtime-six-card.is-refreshing {
@@ -7876,13 +8766,14 @@
   .realtime-six-card .realtime-card-top {
       flex-wrap: nowrap;
       gap: 0.3rem;
+      height: 1.25rem;
       min-height: 1.25rem;
   }
 
   .realtime-six-card .strategy-name {
-      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
   }
 
   .realtime-six-card .realtime-card-time {
@@ -7896,16 +8787,16 @@
   }
 
   .realtime-six-card.is-refreshing::after {
-      border: 0;
-      mask-image: none;
-      -webkit-mask-image: none;
       background: linear-gradient(
           105deg,
           transparent 28%,
           color-mix(in srgb, var(--accent-color) 18%, transparent) 48%,
           transparent 68%
       );
+      border: 0;
       opacity: 1;
+      -webkit-mask-image: none;
+      mask-image: none;
   }
 
   .realtime-six-card.is-interactive:hover {
@@ -7930,9 +8821,9 @@
   }
 
   .realtime-six-card.is-interactive:hover:not(.is-refreshing)::after {
-      mask-size: 22px 22px;
-      -webkit-mask-size: 22px 22px;
       opacity: 0.92;
+      -webkit-mask-size: 22px 22px;
+      mask-size: 22px 22px;
   }
 
   .realtime-six-card .realtime-card-value strong {
@@ -7970,9 +8861,9 @@
       z-index: 3;
       width: 6px;
       height: 6px;
-      border-radius: 50%;
       background: #f8fafc;
       border: 1.5px solid var(--accent-color);
+      border-radius: 50%;
       box-shadow: 0 0 8px var(--accent-color), 0 0 14px color-mix(in srgb, var(--accent-color) 65%, transparent);
       transform: translate(-50%, -50%);
       pointer-events: none;
@@ -7980,9 +8871,9 @@
 
   .sparkline-live-beacon::after {
       position: absolute;
-      inset: -4px;
-      border-radius: 50%;
       border: 1.5px solid var(--accent-color);
+      border-radius: 50%;
+      inset: -4px;
       content: '';
       animation: sparkline-beacon-ring 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
   }
@@ -8051,16 +8942,16 @@
 
   .home-page-wrapper .quick-menu-card .quick-menu-icon {
       display: grid;
-      place-items: center;
       width: 34px;
       height: 34px;
       background: none;
       border: none;
       border-radius: 0;
-      box-shadow: none;
       opacity: 0.94;
       filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+      box-shadow: none;
       transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+      place-items: center;
   }
 
   .home-page-wrapper .quick-menu-icon > .home-terminal-icon {
@@ -8096,16 +8987,16 @@
       right: 10px;
       z-index: 3;
       display: grid;
-      place-items: center;
       width: 20px;
       height: 20px;
-      border-radius: 6px;
       color: color-mix(in srgb, var(--menu-accent, #38bdf8) 78%, #e2e8f0);
       background: color-mix(in srgb, var(--menu-accent, #38bdf8) 10%, rgb(15 23 42 / 55%));
       border: 1px solid color-mix(in srgb, var(--menu-accent, #38bdf8) 26%, transparent);
+      border-radius: 6px;
       opacity: 0;
-      transform: translate(-3px, 3px);
       transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      place-items: center;
+      transform: translate(-3px, 3px);
       pointer-events: none;
   }
 
@@ -8129,20 +9020,18 @@
 
   /* 彻底覆盖旧的原生 🔒 emoji 锁遮罩，改用精致 SVG 科技锁 */
   .quick-menu-card.disabled-card::after {
-      content: '';
       background: transparent;
-      backdrop-filter: none;
+      content: '';
       -webkit-backdrop-filter: none;
+      backdrop-filter: none;
   }
 
   .quick-menu-lock-overlay {
       position: absolute;
-      inset: 0;
       z-index: 5;
       display: flex;
       justify-content: center;
       align-items: center;
-      border-radius: inherit;
       background:
           repeating-linear-gradient(
               -45deg,
@@ -8152,10 +9041,12 @@
               transparent 12px
           ),
           rgb(6 10 18 / 64%);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      border-radius: inherit;
       opacity: 0;
       transition: opacity 0.24s ease;
+      inset: 0;
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
       pointer-events: none;
   }
 
@@ -8167,14 +9058,14 @@
   .quick-menu-lock-badge {
       display: inline-flex;
       align-items: center;
-      gap: 0.42rem;
       padding: 0.4rem 0.78rem;
-      border-radius: 999px;
-      border: 1px solid rgb(251 191 36 / 42%);
-      background: linear-gradient(135deg, rgb(24 32 46 / 92%), rgb(12 18 28 / 96%));
-      box-shadow: 0 6px 20px rgb(0 0 0 / 42%), 0 0 16px rgb(251 191 36 / 18%);
-      color: #fde68a;
       font-size: 0.76rem;
+      color: #fde68a;
+      background: linear-gradient(135deg, rgb(24 32 46 / 92%), rgb(12 18 28 / 96%));
+      border: 1px solid rgb(251 191 36 / 42%);
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgb(0 0 0 / 42%), 0 0 16px rgb(251 191 36 / 18%);
+      gap: 0.42rem;
       font-weight: 700;
       letter-spacing: 0.04em;
   }
@@ -8188,33 +9079,33 @@
 
   /* 底部悬浮玻璃 Dock 栏（Command Bar） */
   .user-actions-footer {
-      margin-top: 1.5rem;
       padding: 0.25rem 0 0.5rem;
+      margin-top: 1.5rem;
   }
 
   .command-dock {
       display: inline-flex;
-      align-items: center;
       justify-content: center;
-      gap: 0.85rem;
-      max-width: 100%;
+      align-items: center;
       padding: 0.48rem 0.78rem 0.48rem 0.95rem;
-      border-radius: 999px;
-      border: 1px solid rgb(148 180 210 / 18%);
+      max-width: 100%;
       background: linear-gradient(180deg, rgb(17 27 40 / 82%), rgb(10 17 26 / 88%));
+      border: 1px solid rgb(148 180 210 / 18%);
+      border-radius: 999px;
       box-shadow:
           inset 0 1px 0 rgb(255 255 255 / 9%),
           0 12px 30px rgb(0 0 0 / 34%);
-      backdrop-filter: blur(16px);
+      gap: 0.85rem;
       -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
   }
 
   .command-dock .membership-status {
-      gap: 0.42rem;
-      color: #cbd5e1;
       font-size: 0.8rem;
-      font-weight: 600;
       white-space: nowrap;
+      color: #cbd5e1;
+      gap: 0.42rem;
+      font-weight: 600;
   }
 
   .command-dock .membership-icon {
@@ -8247,22 +9138,22 @@
 
   .command-dock .action-link.action-button {
       padding: 0.34rem 0.68rem;
+      font-size: 0.8rem;
+      color: #9cb0c6;
+      background: transparent;
       border: 1px solid transparent;
       border-radius: 999px;
-      background: transparent;
-      color: #9cb0c6;
-      font-size: 0.8rem;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
       font-weight: 500;
       line-height: 1.2;
-      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .command-dock .action-link.action-button:hover:not(:disabled) {
       color: #e0f2fe;
       background: rgb(56 189 248 / 12%);
       border-color: rgb(56 189 248 / 32%);
-      text-shadow: 0 0 10px rgb(56 189 248 / 45%);
       box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+      text-shadow: 0 0 10px rgb(56 189 248 / 45%);
   }
 
   .command-dock .action-link.action-button-danger:hover:not(:disabled) {
@@ -8284,8 +9175,8 @@
       }
 
       .home-page-wrapper .user-actions-footer {
-          margin: 0;
           padding: 0;
+          margin: 0;
       }
   }
 
@@ -8311,9 +9202,9 @@
 
   @media (max-width: 1024px) {
       .home-page-wrapper .main-container {
-          width: 100%;
-          padding-left: 0.25rem;
           padding-right: 0.25rem;
+          padding-left: 0.25rem;
+          width: 100%;
       }
   }
 
@@ -8323,8 +9214,8 @@
       }
 
       .home-page-wrapper .main-container {
-          padding-left: 0;
           padding-right: 0;
+          padding-left: 0;
       }
 
       .home-tech-grid {
@@ -8368,9 +9259,9 @@
       }
 
       .realtime-six-card::after {
-          mask-size: 14px 14px;
-          -webkit-mask-size: 14px 14px;
           opacity: 0.18;
+          -webkit-mask-size: 14px 14px;
+          mask-size: 14px 14px;
       }
 
       .sparkline-live-beacon {
@@ -8397,18 +9288,18 @@
 
       /* 移动端 Dock 切换为全宽圆角磨砂控制台面板 */
       .user-actions-footer {
-          margin-top: 1.45rem;
           padding: 0;
+          margin-top: 1.45rem;
           width: 100%;
       }
 
       .command-dock {
           display: flex;
+          padding: 0.8rem 0.75rem;
+          width: 100%;
+          border-radius: 16px;
           flex-direction: column;
           gap: 0.65rem;
-          width: 100%;
-          padding: 0.8rem 0.75rem;
-          border-radius: 16px;
           box-sizing: border-box;
       }
 
@@ -8419,9 +9310,9 @@
       }
 
       .command-dock .actions-wrapper {
+          justify-content: center;
           width: 100%;
           flex-wrap: wrap;
-          justify-content: center;
           gap: 0.38rem;
       }
 
@@ -8459,9 +9350,9 @@
   }
 
   .realtime-rebalance-banner {
+      padding: 0.72rem 0.88rem;
       margin: 0;
       min-height: 76px;
-      padding: 0.72rem 0.88rem;
       text-align: left;
       background: rgb(15 23 42 / 72%);
       border: 1px solid rgb(148 180 210 / 20%);
@@ -8480,11 +9371,11 @@
 
   .realtime-rebalance-banner-head {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      align-items: center;
       margin-bottom: 0.35rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
   }
 
   .realtime-rebalance-banner-title {
@@ -8563,38 +9454,38 @@
   }
 
   .realtime-rebalance-unlock {
-      margin-top: 0.5rem;
       padding: 0.28rem 0.65rem;
-      font: inherit;
+      margin-top: 0.5rem;
       font-size: 0.76rem;
       color: #fde68a;
       background: rgb(245 158 11 / 14%);
       border: 1px solid rgb(245 158 11 / 38%);
       border-radius: 6px;
+      font: inherit;
       cursor: pointer;
   }
 
   .realtime-vip-lock-card {
       display: flex;
-      flex-direction: column;
-      height: 100%;
       padding: 1.15rem 1.05rem;
+      height: 100%;
       text-align: left;
       background:
           radial-gradient(circle at 92% 8%, rgb(245 196 81 / 12%), transparent 46%),
           linear-gradient(180deg, rgb(17 28 45 / 88%), rgb(10 18 30 / 94%));
       border: 1px solid rgb(245 196 81 / 24%);
       border-radius: 11px;
+      flex-direction: column;
       box-sizing: border-box;
   }
 
   .realtime-vip-lock-head {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 0.45rem;
+      align-items: center;
       margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+      gap: 0.45rem;
   }
 
   .realtime-vip-lock-badge {
@@ -8670,18 +9561,18 @@
   }
 
   .realtime-vip-lock-cta {
-      width: 100%;
-      margin-top: auto;
       padding: 0.62rem 1rem;
-      font: inherit;
+      margin-top: auto;
+      width: 100%;
       font-size: 0.84rem;
-      font-weight: 600;
       color: #f6d586;
       background: linear-gradient(135deg, rgb(245 196 81 / 18%), rgb(217 146 98 / 14%));
       border: 1px solid rgb(245 196 81 / 42%);
       border-radius: 8px;
-      cursor: pointer;
       transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
   }
 
   .realtime-vip-lock-cta:hover {
@@ -8708,8 +9599,8 @@
       }
 
       .realtime-header-actions {
-          width: 100%;
           justify-content: space-between;
+          width: 100%;
           gap: 0.5rem;
       }
 

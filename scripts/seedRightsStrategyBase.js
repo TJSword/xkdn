@@ -75,7 +75,7 @@ function buildBaseDoc(data) {
         latestHoldingCount: data.holdingCount[lastIndex],
         latestTurnover: data.turnover[lastIndex],
         latestFee: data.fee[lastIndex],
-        rebalanceTime: '14:40',
+        rebalanceTime: '14:50',
         slippageRate: 0.001,
         seededAt: new Date().toISOString(),
         source: data.source || 'public/static/rightsStrategyData.json',

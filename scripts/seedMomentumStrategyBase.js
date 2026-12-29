@@ -10,7 +10,9 @@ const REALTIME_COLLECTION = 'momentum_strategy_realtime'
 const DOC_ID = 'latest'
 const SERIES_CHUNK_SIZE = 100
 const ROOT = path.resolve(__dirname, '..')
-const DATA_FILE = path.join(ROOT, 'public', 'static', 'momentumData.json')
+const DATA_FILE = fs.existsSync(path.join(ROOT, 'data', 'momentumM6dBase.json'))
+    ? path.join(ROOT, 'data', 'momentumM6dBase.json')
+    : path.join(ROOT, 'public', 'static', 'momentumData.json')
 
 function runCommand(collection, commandType, command) {
     const payload = JSON.stringify([
@@ -66,9 +68,19 @@ function buildDailyReturn(strategyData) {
 
 function buildBaseDoc(data, dailyReturn) {
     const lastIndex = data.dateList.length - 1
+    const fallbackHolding = {
+        code: '159259',
+        name: '成长ETF易方达',
+        indexName: '成长100',
+        weight: 1
+    }
+    const latestHoldings = Array.isArray(data.latestHoldings) && data.latestHoldings.length
+        ? data.latestHoldings
+        : [data.latestHolding || fallbackHolding]
     return {
         _id: DOC_ID,
         strategyId: 'momentum',
+        strategyVersion: data.strategyVersion || 'm6d_v1',
         name: '动量策略',
         dateList: [],
         strategyData: [],
@@ -78,17 +90,17 @@ function buildBaseDoc(data, dailyReturn) {
         latestStrategyIndexValue: data.strategyData[lastIndex],
         latestHs300: data.hs300[lastIndex],
         latestDailyReturn: dailyReturn[lastIndex],
-        latestHolding: {
-            code: '159259',
-            name: '成长ETF易方达',
-            indexName: '成长100',
-            weight: 1
-        },
+        latestRegime: data.latestRegime || 'low_vol',
+        latestAvgVol20: Number.isFinite(Number(data.latestAvgVol20)) ? Number(data.latestAvgVol20) : null,
+        latestSwitchDate: data.latestSwitchDate || data.dateList[lastIndex],
+        latestHoldings,
+        latestHolding: latestHoldings[0],
+        avgHoldingDays: Number.isFinite(Number(data.avgHoldingDays)) ? Number(data.avgHoldingDays) : null,
         rebalanceTime: '14:50',
         slippageRate: 0.001,
         seededAt: new Date().toISOString(),
-        source: 'public/static/momentumData.json',
-        hs300Source: 'public/static/allWeatherData.json'
+        source: path.relative(ROOT, DATA_FILE).replace(/\\/g, '/'),
+        hs300Source: 'tencent-sh000300-qfq'
     }
 }
 

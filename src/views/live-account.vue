@@ -125,6 +125,7 @@ import MonthlyRecapPosterModal from '@/components/MonthlyRecapPosterModal.vue'
 import type { RecapPosterPayload } from '@/components/MonthlyRecapPosterModal.vue'
 import { useMonthlyReturnCalendar, formatCalendarPercent, getCalendarTone, getDailyCalendarCellStyle } from '@/composables/useMonthlyReturnCalendar'
 import { calculateMonthlyReturns } from '@/utils/strategyMetrics'
+import { createEvilGradientArea, EVIL_CHART_BASE_OPTIONS, formatEvilTooltipCard, hexToRgba } from '@/plugins/echarts/evilChartPreset'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart, PieChart } from 'echarts/charts'
@@ -287,8 +288,22 @@ onBeforeUnmount(() => {
 const allocationOption = computed(() => {
   const compact = isCompactViewport.value
   return {
-    animation: false,
-    tooltip: { trigger: 'item', renderMode: 'richText', confine: true, formatter: (params: { name: string; value: number; data: { strategyId: string } }) => params.name + '：' + Number(params.value).toFixed(1) + '%' },
+    animation: !isPlaying.value,
+    animationDuration: 480,
+    animationEasing: 'cubicOut' as const,
+    tooltip: {
+      trigger: 'item',
+      confine: true,
+      ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+      formatter: (params: { name: string; value: number; color?: string }) =>
+        formatEvilTooltipCard('持仓配置', [
+          {
+            label: String(params.name || ''),
+            value: `${Number(params.value || 0).toFixed(1)}%`,
+            color: typeof params.color === 'string' ? params.color : '#38bdf8'
+          }
+        ])
+    },
     graphic: [{ type: 'text', left: 'center', top: 'middle', silent: true, style: { text: '持仓配置', fill: '#a5c2d0', fontSize: 14, align: 'center', verticalAlign: 'middle' } }],
     series: [{
       type: 'pie',
@@ -296,11 +311,15 @@ const allocationOption = computed(() => {
       center: ['50%', '50%'],
       label: compact
         ? { show: false }
-        : { show: true, position: 'outside', formatter: '{b}', color: '#b4cbd6', fontSize: 12, alignTo: 'edge', edgeDistance: 6, overflow: 'truncate', width: 78 },
-      labelLine: compact ? { show: false } : { show: true, length: 12, length2: 10 },
+        : { show: true, position: 'outside', formatter: '{b}', color: '#cbd5e1', fontSize: 12, alignTo: 'edge', edgeDistance: 6, overflow: 'truncate', width: 78 },
+      labelLine: compact ? { show: false } : { show: true, length: 12, length2: 10, smooth: 0.2, lineStyle: { color: '#607184', width: 1 } },
       labelLayout: { hideOverlap: true },
-      emphasis: { scale: false },
-      itemStyle: { borderRadius: 4, borderWidth: 3, borderColor: '#192b35' },
+      emphasis: {
+        scale: !isPlaying.value,
+        scaleSize: 5,
+        itemStyle: { shadowBlur: 16, shadowColor: 'rgba(0, 0, 0, 0.45)' }
+      },
+      itemStyle: { borderRadius: 6, borderWidth: 3, borderColor: '#0b1320' },
       data: holdings.value.map(item => ({ strategyId: item.strategyId, name: item.name, value: item.weight, itemStyle: { color: item.color } }))
     }]
   }
@@ -355,13 +374,19 @@ const rangeReturns = computed(() => allSeries.value.map(series => ({
 const historicalNames = computed(() => new Map((overview.value?.snapshots || []).map(snapshot => [
   snapshot.date, new Map(snapshot.holdings.map(holding => [holding.strategyId, holding.name]))
 ])))
-function formatNavTooltip(params: Array<{ axisValue: string; seriesId: string; seriesName: string; marker: string; value: number | null }>) {
+function formatNavTooltip(params: Array<{ axisValue: string; seriesId: string; seriesName: string; color?: string; value: number | null }>) {
   if (!params.length) return ''
   const date = params[0].axisValue
-  return [date, ...params.map(item => {
+  const rows = params.map(item => {
     const name = historicalNames.value.get(date)?.get(item.seriesId) || item.seriesName
-    return `${item.marker}${name}：${item.value === null ? '—' : Number(item.value).toFixed(4)}`
-  })].join('\n')
+    const valueText = item.value === null ? '—' : Number(item.value).toFixed(4)
+    return {
+      label: String(name || ''),
+      value: valueText,
+      color: typeof item.color === 'string' ? item.color : '#94a3b8'
+    }
+  })
+  return formatEvilTooltipCard(date, rows)
 }
 const alignedSeriesMap = computed(() => {
   const dates = visiblePoints.value.map(point => point.date)
@@ -380,22 +405,70 @@ const alignedSeriesMap = computed(() => {
 const chartOption = computed(() => {
   const { dates, map } = alignedSeriesMap.value
   return {
-    animation: false,
-    legend: { type: 'scroll', top: 0, textStyle: { color: '#b4cbd6' }, selected: { [selectedSeries.value.name]: true } },
+    animation: !isPlaying.value,
+    animationDuration: 520,
+    animationEasing: 'cubicOut' as const,
+    animationDurationUpdate: 280,
+    animationEasingUpdate: 'cubicOut' as const,
+    legend: {
+      ...EVIL_CHART_BASE_OPTIONS.legend,
+      type: 'scroll',
+      top: 0,
+      textStyle: { color: '#cbd5e1', fontSize: 12 },
+      selected: { [selectedSeries.value.name]: true }
+    },
     grid: { left: 52, right: 18, top: 45, bottom: 43 },
-    tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, backgroundColor: '#162b36', borderColor: '#365c70', textStyle: { color: '#eef0f2' }, formatter: formatNavTooltip },
-    xAxis: { type: 'category', boundaryGap: false, data: dates, axisLabel: { color: '#8da9b8', hideOverlap: true, margin: 16 }, axisLine: { lineStyle: { color: '#36505f' } } },
-    yAxis: { type: 'value', scale: true, axisLabel: { color: '#8da9b8', formatter: (value: number) => value.toFixed(3) }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.07)', type: 'dashed' } } },
-    series: allSeries.value.map(series => ({
-      id: series.strategyId,
-      name: series.name,
-      type: 'line',
-      showSymbol: false,
-      data: map.get(series.strategyId) || [],
-      lineStyle: { color: series.color, width: series.strategyId === selectedId.value ? 3 : 1.8, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
-      itemStyle: { color: series.color, opacity: selectedId.value === 'account' || series.strategyId === selectedId.value ? 1 : 0.25 },
-      z: series.strategyId === selectedId.value ? 3 : 2
-    }))
+    tooltip: {
+      trigger: 'axis',
+      confine: true,
+      ...EVIL_CHART_BASE_OPTIONS.tooltipSurface,
+      axisPointer: EVIL_CHART_BASE_OPTIONS.axisPointer,
+      formatter: formatNavTooltip
+    },
+    xAxis: { type: 'category', boundaryGap: false, data: dates, axisTick: { show: false }, axisLabel: { color: '#8fa3b8', fontSize: 11, hideOverlap: true, margin: 16 }, axisLine: { lineStyle: { color: 'rgba(148, 180, 210, 0.16)' } } },
+    yAxis: { type: 'value', scale: true, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#8fa3b8', fontSize: 11, formatter: (value: number) => value.toFixed(3) }, splitLine: EVIL_CHART_BASE_OPTIONS.splitLine },
+    series: allSeries.value.map(series => {
+      const isSelected = series.strategyId === selectedId.value
+      const isHighlighted = selectedId.value === 'account' || isSelected
+      return {
+        id: series.strategyId,
+        name: series.name,
+        type: 'line',
+        showSymbol: false,
+        symbol: 'circle',
+        symbolSize: isSelected ? 8 : 6,
+        smooth: 0.2,
+        data: map.get(series.strategyId) || [],
+        lineStyle: {
+          color: series.color,
+          width: isSelected ? 2.8 : 1.7,
+          opacity: isHighlighted ? 1 : 0.22,
+          cap: 'round' as const,
+          join: 'round' as const,
+          shadowColor: isSelected ? hexToRgba(series.color, 0.36) : 'transparent',
+          shadowBlur: isSelected ? 12 : 0
+        },
+        itemStyle: {
+          color: series.color,
+          borderColor: '#0b1320',
+          borderWidth: 2,
+          opacity: isHighlighted ? 1 : 0.22
+        },
+        emphasis: {
+          focus: 'none' as const,
+          scale: true,
+          itemStyle: {
+            color: series.color,
+            borderColor: '#f8fafc',
+            borderWidth: 2,
+            shadowColor: hexToRgba(series.color, 0.45),
+            shadowBlur: 14
+          }
+        },
+        ...(isSelected ? { areaStyle: createEvilGradientArea(series.color, 0.22, 0.06) } : {}),
+        z: isSelected ? 3 : 2
+      }
+    })
   }
 })
 
@@ -603,4 +676,59 @@ td { padding: 16px 10px; border-bottom: 1px solid rgb(255 255 255 / 7%); text-al
 .positive, .metric-card strong.positive { color: #f87171; }
 .negative, .metric-card strong.negative { color: #4ade80; }
 @media (max-width: 640px) { .nav-chart { height: 260px; }.metric-card strong { font-size: 1.65rem; } }
+
+.metric-card {
+  transition:
+    transform var(--xk-dur-base, 220ms) var(--xk-ease-out, ease),
+    border-color var(--xk-dur-base, 220ms) var(--xk-ease-out, ease);
+}
+
+.metric-card:hover {
+  border-color: rgb(94 181 216 / 38%);
+  transform: translateY(-2px);
+}
+
+.strategy-switch button:active,
+.mode-switch button:active,
+.play-button:active,
+.recap-trigger-btn:active {
+  transform: scale(0.97);
+}
+
+.monthly-table td button {
+  transition:
+    color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    background-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    box-shadow var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    transform var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
+}
+
+.monthly-table td button:hover,
+.monthly-table td button:focus-visible {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
+}
+
+.monthly-table td button:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric-card,
+  .strategy-switch button,
+  .mode-switch button,
+  .play-button,
+  .recap-trigger-btn,
+  .monthly-table td button {
+    transition: none;
+  }
+
+  .metric-card:hover,
+  .strategy-switch button:active,
+  .mode-switch button:active,
+  .play-button:active,
+  .recap-trigger-btn:active,
+  .monthly-table td button:active {
+    transform: none;
+  }
+}
 </style>

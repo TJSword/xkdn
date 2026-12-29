@@ -10,18 +10,15 @@
         <p class="subtitle">管理会员、数据源授权与策略数据刷新。</p>
       </div>
 
-      <nav class="admin-tabs" aria-label="管理中心功能">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          :class="['admin-tab', { active: activeTab === tab.key }]"
-          type="button"
-          @click="selectTab(tab.key)"
-        >
-          <strong>{{ tab.label }}</strong>
-          <span>{{ tab.description }}</span>
-        </button>
-      </nav>
+      <SegmentedTabs
+        :model-value="activeTab"
+        class="admin-tabs-bar"
+        :items="adminTabItems"
+        align="stretch"
+        accent="#38bdf8"
+        aria-label="管理中心功能"
+        @change="selectTab"
+      />
 
       <KeepAlive>
         <component :is="activeTabComponent" />
@@ -33,6 +30,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import type { SegmentedTabItem } from '@/components/SegmentedTabs.vue'
 import AdminDataSourceTab from '@/components/admin/AdminDataSourceTab.vue'
 import AdminDataViewTab from '@/components/admin/AdminDataViewTab.vue'
 import AdminLiveDescriptionsTab from '@/components/admin/AdminLiveDescriptionsTab.vue'
@@ -48,6 +47,12 @@ const tabs: Array<{ key: TabKey; label: string; description: string }> = [
   { key: 'refresh', label: '数据更新', description: '健康看板与补跑' },
   { key: 'live-descriptions', label: '实盘说明', description: '编辑策略公开介绍' }
 ]
+
+const adminTabItems: SegmentedTabItem[] = tabs.map(tab => ({
+  key: tab.key,
+  label: tab.label,
+  title: tab.description
+}))
 
 const tabComponents: Record<TabKey, Component> = {
   users: AdminUsersTab,
@@ -71,7 +76,8 @@ function parseTabQuery(raw: unknown): TabKey {
 const activeTab = ref<TabKey>(parseTabQuery(route.query.tab))
 const activeTabComponent = computed(() => tabComponents[activeTab.value])
 
-function selectTab(tab: TabKey) {
+function selectTab(rawTab: string) {
+  const tab = parseTabQuery(rawTab)
   activeTab.value = tab
   if (route.query.tab !== tab) {
     void router.replace({ query: { ...route.query, tab } })
@@ -160,54 +166,9 @@ watch(
   color: #b0c4de;
 }
 
-.admin-tabs {
-  display: grid;
+.admin-tabs-bar {
   margin-bottom: 1.5rem;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
   animation: fade-in-up 0.45s ease-out 0.06s both;
-}
-
-.admin-tab {
-  display: grid;
-  padding: 0.85rem 1rem;
-  min-height: 70px;
-  text-align: left;
-  color: #b0c4de;
-  background: rgb(0 0 0 / 22%);
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 8px;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-  gap: 0.2rem;
-  cursor: pointer;
-}
-
-.admin-tab strong {
-  font-size: 0.98rem;
-  color: #f4f7fb;
-}
-
-.admin-tab span {
-  overflow: hidden;
-  font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #8392a5;
-}
-
-.admin-tab:hover,
-.admin-tab.active {
-  color: #0af;
-  background: rgb(0 170 255 / 10%);
-  border-color: rgb(0 170 255 / 55%);
-}
-
-.admin-tab.active strong {
-  color: #fff;
-}
-
-.admin-tab.active span {
-  color: #9bdcff;
 }
 
 @keyframes fade-in-up {
@@ -223,10 +184,6 @@ watch(
 }
 
 @media (max-width: 640px) {
-  .admin-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .main-title {
     font-size: 2rem;
   }
@@ -234,12 +191,6 @@ watch(
   .title-icon {
     width: 40px;
     height: 40px;
-  }
-}
-
-@media (max-width: 420px) {
-  .admin-tabs {
-    grid-template-columns: 1fr;
   }
 }
 </style>

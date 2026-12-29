@@ -184,15 +184,15 @@ terminal=1&version=0.0.0&userid=669081153&user_id=669081153&fund_key=164339135
 
 ## 4. 关联的管理接口
 
-`tonghuashunAccountConfig` 用于维护上述数据源配置，不是两个策略各自的数据查询接口。要求已登录且数据库用户 `admin === true`。
+`tonghuashunAccountConfig` 用于维护上述数据源配置，不是各策略的数据查询接口。要求已登录且数据库用户 `admin === true`。
 
-该管理函数的 check 仍按旧逻辑直接使用已保存 Cookie，没有采用 NAV 查询函数的请求前 v 更新；旧 v 失效时可能校验失败，而 NAV 请求仍可成功。
+该管理函数的 `check` 已与 NAV 查询函数 `getAccountObservation` 对齐：读取配置并兼容两账户/三账户映射，每次校验请求前通过 `tonghuashun-cookie.js` 刷新 `v` 校验值（支持 v3/v4，缺失或格式异常时回退原始 Cookie 直连），使用相同的 `Referer`、`User-Agent` 及走势/`rate` 校验逻辑。
 
 | SDK 请求 | 用途 |
 | --- | --- |
-| `{ name: 'tonghuashunAccountConfig', data: { action: 'get' } }` | 读取配置状态、脱敏 Cookie 提示及更新时间 |
-| `{ name: 'tonghuashunAccountConfig', data: { action: 'check' } }` | 请求两个子账户验证 Cookie，并更新校验状态 |
-| `{ name: 'tonghuashunAccountConfig', data: { action: 'update', cookie: '<完整 Cookie>' } }` | 保存 Cookie，以及代码中的固定 userId / 两个账户映射 |
+| `{ name: 'tonghuashunAccountConfig', data: { action: 'get' } }` | 读取配置状态、脱敏 Cookie 提示、最近校验状态/结果及更新时间 |
+| `{ name: 'tonghuashunAccountConfig', data: { action: 'check' } }` | 按与 NAV 一致的请求前续期逻辑校验所有子账户，并更新校验状态与结果消息 |
+| `{ name: 'tonghuashunAccountConfig', data: { action: 'update', cookie: '<完整 Cookie>' } }` | 保存 Cookie，以及代码中的固定 userId / 三个账户映射 |
 
 配置位置：云数据库 `system_configs/tonghuashun_account`；查询函数读取 `cookie`、`userId`、`accounts`。真实 Cookie 不应写入本文档或前端代码。
 
@@ -204,5 +204,5 @@ terminal=1&version=0.0.0&userid=669081153&user_id=669081153&fund_key=164339135
 - `src/lib/cloudbase.ts`：CloudBase 环境初始化。
 - `functions/getAccountObservation/index.js`：上游请求、数据转换和统一返回。
 - `functions/getAccountObservation/tonghuashun-cookie.js`：本次请求的 v 状态更新与编码。
-- `functions/tonghuashunAccountConfig/index.js`：固定账户映射及 Cookie 管理。
+- `functions/tonghuashunAccountConfig/index.js`、`functions/tonghuashunAccountConfig/tonghuashun-cookie.js`：固定账户映射、Cookie 管理及与 NAV 对齐的有效性校验。
 - `cloudbaserc.json`：两个云函数的本地部署配置，超时均为 30 秒。

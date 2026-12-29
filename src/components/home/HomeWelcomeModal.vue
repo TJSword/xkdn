@@ -10,7 +10,7 @@
       >
         <div class="modal-header account-modal-header">
           <h3 id="welcome-modal-title">新手指引 · 3 步快速上手</h3>
-          <button type="button" class="modal-close-button" aria-label="关闭" @click="emit('close')">×</button>
+          <ModalCloseButton aria-label="关闭" @click="emit('close')" />
         </div>
 
         <div class="modal-body welcome-modal-body">

@@ -23,28 +23,30 @@ const rankings = [
     { stockCode: 'a', currentRank: 1, isHolding: true },
     { stockCode: 'b', currentRank: 2, isHolding: false },
     { stockCode: 'c', currentRank: 4, isHolding: false },
-    { stockCode: 'd', currentRank: 6, isHolding: true },
-    { stockCode: 'e', currentRank: 9, isHolding: true },
-    { stockCode: 'f', currentRank: 10, isHolding: false }
+    { stockCode: 'd', currentRank: 9, isHolding: true },
+    { stockCode: 'e', currentRank: 10, isHolding: true },
+    { stockCode: 'f', currentRank: 11, isHolding: false }
 ]
 const holdings = [
     { stockCode: 'a', recordDate: '', currentRank: 1 },
-    { stockCode: 'd', recordDate: '', currentRank: 6 },
-    { stockCode: 'e', recordDate: '', currentRank: 9 }
+    { stockCode: 'd', recordDate: '', currentRank: 9 },
+    { stockCode: 'e', recordDate: '', currentRank: 10 },
+    { stockCode: 'g', recordDate: '', currentRank: 3 }
 ]
-const thursday = { tradeDate: '2026-09-24', isTradingDay: true, holdings }
-assert.deepEqual(suggestComparisonPairs(rankings, thursday), [{ sell: 'e', buy: 'b' }, { sell: 'd', buy: 'c' }])
-const friday = { ...thursday, tradeDate: '2026-09-25' }
-assert.deepEqual(suggestComparisonPairs(rankings, friday), [])
+const day1 = { tradeDate: '2026-09-24', isTradingDay: true, holdings }
+assert.deepEqual(suggestComparisonPairs(rankings, day1), [{ sell: 'e', buy: 'b' }])
+const noExit = { tradeDate: '2026-09-25', isTradingDay: true, holdings: holdings.slice(0, 2).concat([{ stockCode: 'g', recordDate: '', currentRank: 3 }, { stockCode: 'h', recordDate: '', currentRank: 5 }]) }
+assert.deepEqual(suggestComparisonPairs(rankings, noExit), [])
 const expiryHoldings = holdings.map(row => ({ ...row, recordDate: row.stockCode === 'a' ? '2026-09-25' : '' }))
-assert.deepEqual(suggestComparisonPairs(rankings, { ...friday, holdings: expiryHoldings }), [{ sell: 'a', buy: 'b' }])
-assert.deepEqual(suggestComparisonPairs(rankings, { ...friday, holdings: holdings.map(row => ({ ...row, recordDate: '2026-09-25' })) }), [{ sell: 'e', buy: 'b' }, { sell: 'd', buy: 'c' }, { sell: 'a', buy: 'f' }])
-assert.deepEqual(suggestComparisonPairs(rankings, { ...thursday, holdings: [{ stockCode: 'outside', currentRank: null, recordDate: '2026-09-24' }, ...holdings] }), [{ sell: 'outside', buy: 'b' }, { sell: 'e', buy: 'c' }])
-assert.deepEqual(suggestComparisonPairs(rankings.map(row => ({ ...row, recordDate: '2026-09-24' })), thursday), [])
-assert.deepEqual(suggestComparisonPairs(rankings, { ...thursday, isTradingDay: false }), [])
+assert.deepEqual(suggestComparisonPairs(rankings, { ...day1, tradeDate: '2026-09-25', holdings: expiryHoldings }), [{ sell: 'a', buy: 'b' }, { sell: 'e', buy: 'c' }])
+const timeoutHoldings = holdings.map(row => ({ ...row, timedOut: row.stockCode === 'd' }))
+assert.deepEqual(suggestComparisonPairs(rankings, { ...day1, holdings: timeoutHoldings }), [{ sell: 'd', buy: 'b' }, { sell: 'e', buy: 'c' }])
+assert.deepEqual(suggestComparisonPairs(rankings, { ...day1, holdings: [{ stockCode: 'outside', currentRank: null, recordDate: '2026-09-24' }, ...holdings] }), [{ sell: 'outside', buy: 'b' }, { sell: 'e', buy: 'c' }])
+assert.deepEqual(suggestComparisonPairs(rankings.map(row => ({ ...row, recordDate: '2026-09-24' })), day1), [])
+assert.deepEqual(suggestComparisonPairs(rankings, { ...day1, isTradingDay: false }), [])
 assert.deepEqual(suggestComparisonPairs(rankings, null), [])
-assert.deepEqual(suggestComparisonPairs([], thursday), [])
-console.log('PASS: Thursday ranking, ordinary-day no rotation, record-date exits including top-ranked holdings, multiple exits, outside holdings and non-trading days')
+assert.deepEqual(suggestComparisonPairs([], day1), [])
+console.log('PASS: daily 4+5 buffer pairing, top-9 retention, record-date & timeout exits, outside holdings and non-trading days')
 
 assert.equal(tradingMinutes.length, 242)
 assert.equal(tradingMinutes[0], '09:30')
