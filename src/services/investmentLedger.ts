@@ -19,6 +19,12 @@ export interface LedgerStrategy {
     sortOrder: number
     archived?: boolean
     nameHistory?: StrategyNameChange[]
+    managedSource?: {
+        managedStrategyId: string
+        investorId: string
+        syncMode: 'auto' | 'paused'
+        takeoverFromDate?: string
+    } | null
 }
 
 export interface LedgerRecordInput {

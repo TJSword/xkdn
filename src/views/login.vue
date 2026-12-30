@@ -14,6 +14,10 @@
       <h1 class="login-title">{{ pageTitle }}</h1>
       <p class="login-subtitle">{{ pageSubtitle }}</p>
 
+      <div v-if="isSharedPortfolioRedirect && mode !== 'forgot'" class="share-redirect-tip" role="status">
+        正在打开好友分享的策略组合方案，登录或注册后将自动为你加载并回测。
+      </div>
+
       <form @submit.prevent="handleSubmit">
         <!-- 手机号 (所有模式通用) -->
         <div class="form-group">
@@ -61,6 +65,23 @@
         <template v-else>
           <a @click.prevent="switchMode('login')">已有账号？返回登录</a>
         </template>
+      </div>
+
+      <div v-if="mode !== 'forgot'" class="guest-entry-section">
+        <router-link
+          :to="GUEST_PREVIEW_ENTRY_PATH"
+          class="guest-entry-btn"
+          aria-label="先不登录，进入游客预览查看老何实盘与公开工具"
+        >
+          <span class="guest-entry-main">
+            <span class="guest-entry-dot" aria-hidden="true"></span>
+            <span class="guest-entry-text">
+              <strong>先不登录，进入游客预览</strong>
+              <small>可看老何实盘 · 转债全景 · 套利监控与小工具</small>
+            </span>
+          </span>
+          <span class="guest-entry-arrow" aria-hidden="true">→</span>
+        </router-link>
       </div>
 
       <div class="admin-contact-bar">
@@ -140,6 +161,7 @@
   const isExpiryModalVisible = ref(false)
   const isAdminContactModalVisible = ref(false)
   const ADMIN_WECHAT_ID = 'lib-young'
+  const GUEST_PREVIEW_ENTRY_PATH = '/live-account'
   const isSubmitting = ref(false)
 
   const formData = reactive({
@@ -174,6 +196,13 @@
       return '登 录'
   })
 
+  const isSharedPortfolioRedirect = computed(() => {
+      const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      return rawRedirect.startsWith('/p/') ||
+          (rawRedirect.startsWith('/portfolio-analysis') &&
+              (rawRedirect.includes('share=') || /(?:[?&])s=/.test(rawRedirect)))
+  })
+
   // ======== 3. 核心功能逻辑 ========
   const switchMode = (newMode: 'login' | 'register' | 'forgot') => {
       mode.value = newMode
@@ -197,6 +226,16 @@
           return '验证码不正确，请核对后重新输入；如仍不通过，请重新获取验证码。'
       }
       return message
+  }
+
+  const getSafeRedirect = () => {
+      const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+      return rawRedirect.startsWith('/') &&
+          !rawRedirect.startsWith('//') &&
+          rawRedirect !== '/login' &&
+          rawRedirect !== '/permission-unavailable'
+          ? rawRedirect
+          : ''
   }
 
   const handleSubmit = async () => {
@@ -246,9 +285,7 @@
           // 登录成功后的逻辑保持不变
           // if (userInfo.isVip) {
           showMessage('登录成功', 'success', 3000)
-          const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-          const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && rawRedirect !== '/login' && rawRedirect !== '/permission-unavailable' ? rawRedirect : '/home'
-          router.push(redirect)
+          router.push(getSafeRedirect() || '/home')
           // } else {
           //     openExpiryModal()
           // }
@@ -302,7 +339,12 @@
           })
 
           showMessage('首次注册，已自动开启 7 天全功能 VIP 体验~', 'success', 5000)
-          router.push({ name: 'home', state: { newUser: true } })
+          const redirect = getSafeRedirect()
+          if (redirect) {
+              router.push(redirect)
+          } else {
+              router.push({ name: 'home', state: { newUser: true } })
+          }
       } catch (error: any) {
           console.error('注册失败:', error)
           showMessage(getErrorMessage(error, '注册失败，请稍后重试'), 'error')
@@ -1066,13 +1108,105 @@
       text-shadow: 0 0 12px rgb(56 189 248 / 38%);
   }
 
+  .share-redirect-tip {
+      padding: 0.62rem 0.85rem;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: #bae6fd;
+      background: rgb(56 189 248 / 10%);
+      border: 1px solid rgb(56 189 248 / 34%);
+      border-radius: 8px;
+      line-height: 1.5;
+  }
+
+  .guest-entry-section {
+      padding-top: 0.95rem;
+      margin-top: 1.15rem;
+      border-top: 1px solid rgb(148 180 210 / 12%);
+      animation: fadeIn 0.6s ease-out 0.42s forwards;
+      opacity: 0;
+  }
+
+  .guest-entry-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.68rem 0.9rem;
+      text-align: left;
+      text-decoration: none;
+      color: #e2e8f0;
+      background: rgb(15 24 38 / 68%);
+      border: 1px solid rgb(148 180 210 / 18%);
+      border-radius: 10px;
+      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .guest-entry-btn:hover,
+  .guest-entry-btn:focus-visible {
+      background: rgb(15 28 46 / 88%);
+      border-color: rgb(56 189 248 / 45%);
+      outline: none;
+      box-shadow: 0 0 16px rgb(56 189 248 / 14%);
+      transform: translateY(-1px);
+  }
+
+  .guest-entry-main {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+  }
+
+  .guest-entry-dot {
+      width: 7px;
+      height: 7px;
+      background: #38bdf8;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgb(56 189 248 / 65%);
+      flex-shrink: 0;
+  }
+
+  .guest-entry-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.16rem;
+      min-width: 0;
+  }
+
+  .guest-entry-text strong {
+      font-size: 0.84rem;
+      color: #f1f5f9;
+      font-weight: 600;
+      line-height: 1.3;
+  }
+
+  .guest-entry-text small {
+      font-size: 0.73rem;
+      color: #8ea3ba;
+      line-height: 1.4;
+  }
+
+  .guest-entry-arrow {
+      font-size: 0.88rem;
+      color: #7dd3fc;
+      transition: transform 0.2s ease, color 0.2s ease;
+      flex-shrink: 0;
+  }
+
+  .guest-entry-btn:hover .guest-entry-arrow,
+  .guest-entry-btn:focus-visible .guest-entry-arrow {
+      color: #e0f2fe;
+      transform: translateX(2px);
+  }
+
   .admin-contact-bar {
       display: flex;
       justify-content: center;
       align-items: center;
       gap: 0.35rem;
-      margin-top: 1.1rem;
-      padding-top: 1rem;
+      margin-top: 0.9rem;
+      padding-top: 0.85rem;
       border-top: 1px solid rgb(148 180 210 / 12%);
       font-size: 0.82rem;
       color: #889bb0;
@@ -1209,6 +1343,10 @@
 
       .input-field {
           font-size: 16px;
+      }
+
+      .guest-entry-btn:hover {
+          transform: none;
       }
   }
 

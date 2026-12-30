@@ -79,67 +79,141 @@
 }
 
 .admin-select {
+  padding-right: 2.25rem;
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23b0c4de' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
+  cursor: pointer;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+.admin-select::picker-icon {
+  display: none;
+}
+
+.admin-select:hover:not(:disabled) {
+  border-color: rgb(0 170 255 / 42%);
 }
 
 .admin-select option {
   color: #d8e4f2;
-  background-color: #202020;
+  background-color: #16202e;
 }
 
 .action-button,
 .button-primary,
 .button-secondary,
 .button-danger {
-  padding: 0.38rem 0.72rem;
-  min-height: 32px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0.42rem 0.92rem;
+  min-height: 34px;
+  font-size: 0.84rem;
+  font-family: inherit;
   white-space: nowrap;
-  color: #d7e8fb;
-  background: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 6px;
-  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+  color: #cbd5e1;
+  background: rgb(15 24 38 / 72%);
+  border: 1px solid rgb(148 180 210 / 22%);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  transition:
+    color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    background var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    border-color var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    box-shadow var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    transform var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease),
+    opacity var(--xk-dur-fast, 140ms) var(--xk-ease-out, ease);
+  gap: 0.38rem;
   font-weight: 600;
   cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.action-button {
+  padding: 0.3rem 0.68rem;
+  min-height: 28px;
+  font-size: 0.8rem;
+  border-radius: 7px;
 }
 
 .button-primary,
 .edit-button {
-  color: #dff6ff;
-  background: rgb(0 170 255 / 10%);
-  border-color: rgb(0 170 255 / 45%);
+  color: #e0f2fe;
+  background: linear-gradient(135deg, rgb(56 189 248 / 20%), rgb(14 165 233 / 10%));
+  border-color: rgb(56 189 248 / 48%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 0 14px rgb(56 189 248 / 12%);
 }
 
 .button-secondary {
-  color: #cfdbe8;
-  background: rgb(0 0 0 / 18%);
+  color: #cbd5e1;
+  background: rgb(15 24 38 / 72%);
+  border-color: rgb(148 180 210 / 22%);
 }
 
 .button-danger {
-  color: #fecaca;
-  background: rgb(239 68 68 / 16%);
-  border-color: rgb(239 68 68 / 38%);
+  color: #fca5a5;
+  background: linear-gradient(135deg, rgb(239 68 68 / 14%), rgb(239 68 68 / 6%));
+  border-color: rgb(248 113 113 / 34%);
 }
 
 .action-button:hover:not(:disabled),
-.button-primary:hover:not(:disabled),
 .button-secondary:hover:not(:disabled) {
+  color: #f8fafc;
+  background: rgb(56 189 248 / 10%);
+  border-color: rgb(56 189 248 / 46%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    0 0 12px rgb(56 189 248 / 14%);
+}
+
+.button-primary:hover:not(:disabled),
+.edit-button:hover:not(:disabled) {
   color: #fff;
-  background: rgb(255 255 255 / 11%);
-  border-color: rgb(0 170 255 / 45%);
+  background: linear-gradient(135deg, rgb(56 189 248 / 28%), rgb(14 165 233 / 16%));
+  border-color: rgb(56 189 248 / 72%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 0 18px rgb(56 189 248 / 24%);
 }
 
 .button-danger:hover:not(:disabled) {
   color: #fff;
-  background: rgb(239 68 68 / 28%);
-  border-color: rgb(239 68 68 / 60%);
+  background: linear-gradient(135deg, rgb(239 68 68 / 24%), rgb(239 68 68 / 12%));
+  border-color: rgb(248 113 113 / 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    0 0 14px rgb(239 68 68 / 20%);
+}
+
+.action-button:active:not(:disabled),
+.button-primary:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.button-danger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.action-button:focus-visible,
+.button-primary:focus-visible,
+.button-secondary:focus-visible,
+.button-danger:focus-visible {
+  outline: 2px solid rgb(56 189 248 / 70%);
+  outline-offset: 2px;
 }
 
 .action-button:disabled,
 .button-primary:disabled,
 .button-secondary:disabled,
 .button-danger:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 

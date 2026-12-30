@@ -110,3 +110,47 @@ test('已获取验证码的新手机号继续提交验证码并在成功后跳�
   assert.equal(state.registrations[0].verificationCode, '123456')
   assert.equal(state.routes[0].name, 'home')
 })
+
+test('携带合法 redirect（如组合方案分享链接）注册成功后直接跳回目标页面', async () => {
+  for (const target of ['/portfolio-analysis?share=test_token', '/portfolio-analysis?s=k8m3x9p']) {
+    const verification = { verification_id: 'test-id', is_user: false }
+    const state = setup(verification)
+    state.context.route.query.redirect = target
+    await state.context.handleRegister()
+    assert.equal(state.registrations.length, 1)
+    assert.equal(state.routes[0], target)
+  }
+})
+
+test('登录页游客预览入口直达老何实盘，且策略全景不在游客入口中并需登录访问', () => {
+  const expectedPublicPaths = [
+    '/live-account',
+    '/bond-market',
+    '/etf-premium',
+    '/lof',
+    '/tools',
+    '/about'
+  ]
+  const bannerSource = fs.readFileSync(path.join(__dirname, '../components/GuestAccessBanner.vue'), 'utf8')
+  const routerSource = fs.readFileSync(path.join(__dirname, '../router/index.ts'), 'utf8')
+
+  assert.ok(source.includes("'/live-account'"), 'login.vue 缺少游客预览直达入口: /live-account')
+  assert.ok(!source.includes("'/strategy-watch'"), 'login.vue 不应包含 /strategy-watch 游客入口')
+  assert.ok(!bannerSource.includes("'/strategy-watch'"), 'GuestAccessBanner.vue 不应包含 /strategy-watch')
+
+  for (const routePath of expectedPublicPaths) {
+    assert.ok(
+      bannerSource.includes(`'${routePath}'`),
+      `GuestAccessBanner.vue 缺少公开导航入口: ${routePath}`
+    )
+    const escapedPath = routePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const routeBlockRegex = new RegExp(`path:\\s*'${escapedPath}'[\\s\\S]*?requiresAuth:\\s*(true|false)`)
+    const match = routerSource.match(routeBlockRegex)
+    assert.ok(match, `router/index.ts 中未找到路由配置: ${routePath}`)
+    assert.equal(match[1], 'false', `游客预览路由 ${routePath} 必须设置 requiresAuth: false`)
+  }
+
+  const strategyWatchMatch = routerSource.match(/path:\s*'\/strategy-watch'[\s\S]*?requiresAuth:\s*(true|false)/)
+  assert.ok(strategyWatchMatch, 'router/index.ts 中未找到路由配置: /strategy-watch')
+  assert.equal(strategyWatchMatch[1], 'true', '/strategy-watch 必须设置 requiresAuth: true')
+})

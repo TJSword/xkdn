@@ -167,34 +167,6 @@ onMounted(() => {
   gap: 0.75rem;
 }
 
-.description-select {
-  position: relative;
-}
-
-.description-select select {
-  padding-right: 2.75rem;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-}
-
-.description-select select::picker-icon {
-  display: none;
-}
-
-.description-select::after {
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid #b0c4de;
-  border-bottom: 1.5px solid #b0c4de;
-  content: '';
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
-
 .description-textarea {
   resize: vertical;
 }

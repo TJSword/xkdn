@@ -25,8 +25,62 @@
         :steps="['策略数据', '时间交集', '分析模型']"
       />
 
-      <div v-else class="content-card config-card">
-        <div class="card-header-row">
+      <template v-else>
+        <div class="lab-mode-tabs-wrap">
+          <SegmentedTabs
+            v-model="activeLabMode"
+            :items="labModeTabs"
+            align="center"
+            :accent="THEME_COLOR"
+            :as-nav="false"
+            aria-label="切换组合实验室模式"
+          />
+        </div>
+
+        <PortfolioComparePanel
+          v-show="activeLabMode === 'compare'"
+          :active="activeLabMode === 'compare'"
+          :presets="presets"
+          :current-config="currentEditorConfig"
+          :current-total-weight="totalWeight"
+          :raw-data-map="rawDataMap"
+          :ensure-strategies-loaded="ensureStrategiesLoaded"
+          @go-single="activeLabMode = 'single'"
+          @load-preset="handleSelectPresetAndSwitch"
+          @share-scheme="handleShareScheme"
+        />
+
+        <div v-show="activeLabMode === 'single'">
+          <div class="content-card config-card">
+            <PortfolioPresetSection
+              :presets="presets"
+              :active-preset-id="activePresetId"
+              :shared-scheme="activeSharedScheme"
+              :is-dirty="isActivePresetDirty"
+              :is-saving="presetSaving"
+              :is-syncing="presetSyncing"
+              :cloud-synced="presetCloudSynced"
+              :total-weight="totalWeight"
+              :current-config="currentEditorConfig"
+              :min-date="minDate"
+              :max-date="maxDate"
+              :current-start-date="startDate"
+              :current-end-date="endDate"
+              :latest-summary="latestPortfolioSummary"
+              :create-share-url="createShareUrlForPayload"
+              @select="handleSelectPreset"
+              @save="handleSavePreset"
+              @update-meta="handleUpdatePresetMeta"
+              @set-default="handleSetDefaultPreset"
+              @delete="handleDeletePreset"
+              @overwrite-active="handleOverwriteActivePreset"
+              @revert-active="handleRevertActivePreset"
+              @reset-default="handleResetToInitial"
+              @dismiss-shared="handleDismissSharedScheme"
+              @share-preset="handleSharePreset"
+            />
+
+            <div class="card-header-row">
           <h2 class="card-title no-margin">参数配置</h2>
           <div class="config-header-actions">
             <HelpTooltip
@@ -787,12 +841,15 @@
         </div>
 
       </div>
+        </div>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
   import * as echarts from '@/plugins/echarts/core'
   import { XKDN_ECHARTS_THEME_NAME } from '@/plugins/echarts/core'
   import {
@@ -802,16 +859,60 @@
       formatEvilTooltipCard,
       hexToRgba
   } from '@/plugins/echarts/evilChartPreset'
-  import { callCloudFunction, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { callCloudFunction, isAuthExpiredError, throwIfAuthExpired } from '@/services/cloudFunction'
+  import { useUserStore } from '@/store/user'
+  import { getAuthSessionUid } from '@/services/authSession'
+  import { useMessage } from '@/composables/useMessage'
+  import SegmentedTabs, { type SegmentedTabItem } from '@/components/SegmentedTabs.vue'
+  import PortfolioPresetSection from '@/components/portfolio-lab/PortfolioPresetSection.vue'
+  import PortfolioComparePanel from '@/components/portfolio-lab/PortfolioComparePanel.vue'
   import {
-      calculateCorrelation as calculateStrategyCorrelation,
-      calculateDrawdownAnalysis as calculateStrategyDrawdownAnalysis,
-      calculateMonthlyReturns as calculateStrategyMonthlyReturns,
-      calculateStats as calculateStrategyStats,
-      DEFAULT_TRADING_DAYS,
-      getDailyReturns as getStrategyDailyReturns
-  } from '@/utils/strategyMetrics'
-  const mcYears = ref(1) // 默认预测1年
+      ALL_WEATHER_ID,
+      BONDS_ID,
+      JINGHONG_ID,
+      RIGHTS_ID,
+      MARKET_DATA_FUNCTION,
+      WATCH_DATA_FUNCTION,
+      TRANSACTION_FEE_RATE,
+      arePortfolioConfigsEqual,
+      buildPortfolioConfigFromState,
+      buildPresetSummaryFromStats,
+      createDefaultPortfolioConfig,
+      createInitialStrategyRows,
+      getCleanConservativeFactor,
+      getCommonDateListForIds,
+      inferDateRangeMode,
+      normalizePortfolioConfig,
+      resolvePresetDateRange,
+      simulateSinglePortfolio,
+      type DateRangeMode,
+      type McYears,
+      type PortfolioLabConfig,
+      type PortfolioLabPreset,
+      type PortfolioPresetSummary
+  } from '@/utils/portfolioLabEngine'
+  import {
+      createPortfolioShare,
+      deletePortfolioPreset,
+      fetchPortfolioPresets,
+      fetchPortfolioShare,
+      readCachedPortfolioPresets,
+      savePortfolioPreset,
+      setDefaultPortfolioPreset,
+      updatePortfolioPresetMeta
+  } from '@/services/portfolioLabPresets'
+  import {
+      buildPortfolioShareUrl,
+      copyTextToClipboard,
+      decodePortfolioShareToken,
+      encodePortfolioShareToken,
+      isValidShareCode
+  } from '@/utils/portfolioLabShare'
+  const route = useRoute()
+  const router = useRouter()
+  const userStore = useUserStore()
+  const { showMessage } = useMessage()
+  const mcYears = ref<McYears>(1) // 默认预测1年
   const mcChartContainer = ref<HTMLElement | null>(null)
   const rollingVolatilityChartContainer = ref<HTMLElement | null>(null)
   const rollingCorrelationChartContainer = ref<HTMLElement | null>(null)
@@ -837,14 +938,6 @@
   // 🎨 主题色：电光靛
   // ============================================
   const THEME_COLOR = '#6366f1'
-  const ALL_WEATHER_ID = 'all_weather'
-  const BONDS_ID = 'bonds'
-  const JINGHONG_ID = 'jinghong'
-  const RIGHTS_ID = 'rights_strategy'
-  const MARKET_DATA_FUNCTION = 'getPortfolioMarketData'
-  const WATCH_DATA_FUNCTION = 'getWatchStrategiesData'
-  const FINANCING_DAYS = 365
-  const TRANSACTION_FEE_RATE = 0.1
   const PORTFOLIO_ANALYSIS_CACHE_KEY = 'portfolio-analysis:strategy-data:v1'
   const PORTFOLIO_ANALYSIS_CACHE_VERSION = 1
   const PORTFOLIO_ANALYSIS_CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 14
@@ -857,7 +950,7 @@
       gainPainRatio:
           '累计收益率除以溃疡指数。数值越高，说明每承受一单位回撤痛感，换来的收益越多。',
       conservativeFactor:
-          '保守系数用于估算未来收益的兑现程度。它只作用于“策略表现对比统计”里的“保守后年化”，以及“蒙特卡洛未来模拟”的收益漂移假设；不改变净值走势、历史年化收益、历史波动、夏普、最大回撤、持有体验、相关性、月度收益和历史回撤明细。',
+          '保守系数用于估算未来收益的兑现程度。它只作用于“策略表现对比统计”里的“保守后年化”，以及“蒙特卡洛未来模拟”的收益漂移假设（组合层面按各策略资金权重与区间正年化收益贡献加权合成）；不改变净值走势、历史年化收益、历史波动、夏普、最大回撤、持有体验、相关性、月度收益和历史回撤明细。',
       var95:
           '可以把 VaR 理解为“多数日子的坏情况上限”。例如 1.33%，表示按历史表现估计，约 95% 的交易日单日亏损不会超过 1.33%；仍有约 5% 的日子可能亏得更多。',
       cvar95:
@@ -905,6 +998,29 @@
   })
 
   // --- 核心状态 ---
+  const activeLabMode = ref<'single' | 'compare'>('single')
+  const presets = ref<PortfolioLabPreset[]>([])
+  const activePresetId = ref('')
+  const activeSharedScheme = ref<{
+      name: string
+      note: string
+      config: PortfolioLabConfig
+      key: string
+  } | null>(null)
+  const shareCreating = ref(false)
+  const presetSaving = ref(false)
+  const presetSyncing = ref(false)
+  const presetCloudSynced = ref(false)
+  const latestPortfolioSummary = ref<PortfolioPresetSummary | null>(null)
+  const hasUserModifiedEditor = ref(false)
+  const labModeTabs = computed<SegmentedTabItem[]>(() => [
+      { key: 'single', label: '单方案深度分析' },
+      {
+          key: 'compare',
+          label: '多方案横向 PK',
+          badge: presets.value.length > 0 ? presets.value.length : undefined
+      }
+  ])
   const isLoading = ref(false)
   const dataReady = ref(false) // 数据是否加载完毕
   const analysisDone = ref(false)
@@ -956,125 +1072,45 @@
   })
 
   // --- 策略定义 ---
-  const strategies = ref([
-      {
-          id: 'all_weather',
-          name: '全天候策略',
-          weight: 15,
-          selected: true,
-          color: '#5ca8d8',
-          conservativeFactor: 0.95,
-          functionName: 'getAllWeatherData'
-      },
-      {
-          id: 'bonds',
-          name: '可转债策略',
-          weight: 50,
-          selected: true,
-          color: '#a6b6c6',
-          conservativeFactor: 0.6,
-          functionName: 'getBondStrategyData'
-      },
-      {
-          id: 'high_dividend',
-          name: '高股息策略',
-          weight: 5,
-          selected: true,
-          color: '#5bb8ad',
-          conservativeFactor: 0.9,
-          functionName: 'getHighDividendStrategyData'
-      },
-    
-      {
-          id: RIGHTS_ID,
-          name: '含权策略',
-          weight: 5,
-          selected: true,
-          color: '#8f97d8',
-          conservativeFactor: 0.8,
-          functionName: 'getRightsStrategySeries'
-      }  ,
-      {
-          id: 'momentum',
-          name: '动量策略',
-          weight: 5,
-          selected: true,
-          color: '#d99262',
-          conservativeFactor: 0.7,
-          functionName: 'getMomentumStrategyData'
-      },
-      {
-          id: 'micro_cap',
-          name: '微盘股策略',
-          weight: 20,
-          selected: true,
-          color: '#d9c06c',
-          conservativeFactor: 0.8,
-          functionName: 'getMicroCapStrategyData'
-      },
-      {
-          id: 'jinghong',
-          name: '惊鸿策略',
-          weight: 0, // 建议初始设为 0，防止总权重直接超过 100% 导致报错
-          selected: false, // 建议初始不选中，由用户手动勾选
-          color: '#ff4081', // 🎨 推荐色：荧光玫红。在深色背景极具穿透力，且与蓝/橙/黄形成完美互补。
-          conservativeFactor: 0.6,
-          functionName: 'getJinghongStrategyData'
-      },
-      {
-          id: 'xinghe',
-          name: '小盘价值',
-          description: '观察池策略：沪深主板与创业板中小盘价值多因子，10 只等权、每日 14:50 调仓、9% 盘中止盈。',
-          weight: 0,
-          selected: false,
-          isWatch: true,
-          color: '#c084fc',
-          conservativeFactor: 0.75,
-          functionName: WATCH_DATA_FUNCTION
-      },
-      {
-          id: 'beixing',
-          name: '北证小盘',
-          description: '观察池策略：北交所多因子选股，10 只等权、每日 14:50 调仓、28% 盘中止盈（2023 年起）。',
-          weight: 0,
-          selected: false,
-          isWatch: true,
-          color: '#34d399',
-          conservativeFactor: 0.7,
-          functionName: WATCH_DATA_FUNCTION
-      },
-      {
-          id: 'hongxing',
-          name: '红利轮动',
-          description: '观察池策略：沪深主板高股息质量多因子，10 只等权、每周首个交易日 14:50 调仓、9% 盘中止盈。',
-          weight: 0,
-          selected: false,
-          isWatch: true,
-          color: '#f87171',
-          conservativeFactor: 0.85,
-          functionName: WATCH_DATA_FUNCTION
-      },
-      {
-          id: 'nasdaq100',
-          name: '纳斯达克100',
-          description: '按国内交易日估值，取当日国内收盘前已知的最近一次纳指收盘点位，未折算汇率。',
-          weight: 0,
-          selected: false,
-          color: '#a78bfa',
-          conservativeFactor: 1,
-          functionName: MARKET_DATA_FUNCTION
-      },
-      {
-          id: 'gold_spot',
-          name: '现货黄金',
-          description: '上海黄金交易所 Au99.99 现货收盘价，人民币元/克。',
-          weight: 0,
-          selected: false,
-          color: '#dca43c',
-          conservativeFactor: 1,
-          functionName: MARKET_DATA_FUNCTION
+  const strategies = ref(createInitialStrategyRows())
+
+  const currentUid = computed(() => String(userStore.userInfo?.uid || getAuthSessionUid() || ''))
+
+  const currentEditorConfig = computed<PortfolioLabConfig>(() =>
+      buildPortfolioConfigFromState(
+          strategies.value,
+          rebalanceConfig.value,
+          leverageConfig.value,
+          inferDateRangeMode(startDate.value, endDate.value, minDate.value, maxDate.value),
+          mcYears.value
+      )
+  )
+
+  const activePreset = computed(
+      () => presets.value.find(item => item.id === activePresetId.value) || null
+  )
+
+  const isActivePresetDirty = computed(() => {
+      if (!activePreset.value) return false
+      return !arePortfolioConfigsEqual(
+          activePreset.value.config,
+          currentEditorConfig.value,
+          minDate.value,
+          maxDate.value
+      )
+  })
+
+  watch(isActivePresetDirty, dirty => {
+      if (dirty) hasUserModifiedEditor.value = true
+  })
+
+  watch(activeLabMode, mode => {
+      if (mode === 'single') {
+          nextTick(() => {
+              handlePortfolioResize()
+          })
       }
-  ])
+  })
 
   // 计算属性
   const totalWeight = computed(() => {
@@ -1211,35 +1247,8 @@
       return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(2)}x`
   }
 
-  const getCleanConservativeFactor = (value: number) => {
-      const numericValue = Number(value)
-      if (!Number.isFinite(numericValue)) return 1
-      return Math.min(1, Math.max(0, numericValue))
-  }
-
   const normalizeConservativeFactor = (strat: any) => {
       strat.conservativeFactor = Number(getCleanConservativeFactor(strat.conservativeFactor).toFixed(2))
-  }
-
-  const getPortfolioConservativeFactor = (selectedStrats: any[]) => {
-      const totalSelectedWeight = selectedStrats.reduce((sum, strat) => sum + Number(strat.weight || 0), 0)
-      if (totalSelectedWeight <= 0) return 1
-
-      return selectedStrats.reduce((sum, strat) => {
-          return (
-              sum +
-              (Number(strat.weight || 0) / totalSelectedWeight) *
-                  getCleanConservativeFactor(strat.conservativeFactor)
-          )
-      }, 0)
-  }
-
-  const applyConservativeAnnualizedReturn = (annualizedReturn: string | number, factor: number) => {
-      const value = Number(annualizedReturn)
-      if (!Number.isFinite(value)) return '0.00'
-
-      const adjustedValue = value > 0 ? value * getCleanConservativeFactor(factor) : value
-      return adjustedValue.toFixed(2)
   }
 
   const getStrategyDisplayName = (strat: any) => {
@@ -1318,237 +1327,6 @@
   const confirmLeverageSettings = () => {
       normalizeLeverageInputs()
       closeLeverageModal()
-  }
-
-  const getCalendarDayGap = (start: string, end: string) => {
-      const startTime = new Date(start).getTime()
-      const endTime = new Date(end).getTime()
-      if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) return 1
-      return Math.max(1, Math.round((endTime - startTime) / (1000 * 60 * 60 * 24)))
-  }
-
-  const parseDateAsUtc = (date: string) => {
-      const [year, month, day] = date.split('-').map(Number)
-      return new Date(Date.UTC(year, month - 1, day))
-  }
-
-  const getIsoWeekKey = (date: string) => {
-      const current = parseDateAsUtc(date)
-      current.setUTCDate(current.getUTCDate() + 4 - (current.getUTCDay() || 7))
-      const yearStart = new Date(Date.UTC(current.getUTCFullYear(), 0, 1))
-      const week = Math.ceil(((current.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
-      return `${current.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
-  }
-
-  const formatRate = (value: number) => {
-      return Number.isFinite(value) ? (value * 100).toFixed(2) : '0.00'
-  }
-
-  const calculateWinRate = (returns: number[]) => {
-      const validReturns = returns.filter(ret => Number.isFinite(ret))
-      if (validReturns.length === 0) return '0.00'
-      return formatRate(validReturns.filter(ret => ret > 0).length / validReturns.length)
-  }
-
-  const calculateReturnSkewness = (returns: number[]) => {
-      const validReturns = returns.filter(ret => Number.isFinite(ret))
-      if (validReturns.length < 2) return '0.000'
-
-      const mean = validReturns.reduce((sum, ret) => sum + ret, 0) / validReturns.length
-      const variance =
-          validReturns.reduce((sum, ret) => sum + Math.pow(ret - mean, 2), 0) /
-          validReturns.length
-      const stdDev = Math.sqrt(variance)
-      if (stdDev === 0) return '0.000'
-
-      const skewness =
-          validReturns.reduce((sum, ret) => sum + Math.pow((ret - mean) / stdDev, 3), 0) /
-          validReturns.length
-      return skewness.toFixed(3)
-  }
-
-  const calculateUlcerIndex = (prices: number[]) => {
-      if (prices.length < 2 || prices[0] <= 0) return '0.00'
-
-      let peak = prices[0]
-      const squaredDrawdowns: number[] = []
-
-      prices.forEach(price => {
-          if (!Number.isFinite(price) || price <= 0) return
-          if (price > peak) peak = price
-          const drawdownPercent = ((price - peak) / peak) * 100
-          squaredDrawdowns.push(Math.pow(drawdownPercent, 2))
-      })
-
-      if (squaredDrawdowns.length === 0) return '0.00'
-      const meanSquaredDrawdown =
-          squaredDrawdowns.reduce((sum, value) => sum + value, 0) / squaredDrawdowns.length
-      return Math.sqrt(meanSquaredDrawdown).toFixed(2)
-  }
-
-  const calculateGainPainRatio = (prices: number[], ulcerIndex: string) => {
-      const validPrices = prices.filter(price => Number.isFinite(price) && price > 0)
-      if (validPrices.length < 2) return '0.000'
-
-      const totalReturnPercent =
-          ((validPrices[validPrices.length - 1] / validPrices[0]) - 1) * 100
-      const ulcerValue = parseFloat(ulcerIndex)
-
-      if (!Number.isFinite(ulcerValue) || ulcerValue <= 0) {
-          return totalReturnPercent > 0 ? '∞' : '0.000'
-      }
-
-      return (totalReturnPercent / ulcerValue).toFixed(3)
-  }
-
-  const calculatePeriodReturns = (
-      prices: number[],
-      dates: string[],
-      getPeriodKey: (date: string) => string
-  ) => {
-      const returns: number[] = []
-      const length = Math.min(prices.length, dates.length)
-      if (length < 2) return returns
-
-      let currentKey = getPeriodKey(dates[1])
-      let periodReturn = 1
-
-      for (let i = 1; i < length; i++) {
-          const key = getPeriodKey(dates[i])
-          if (key !== currentKey) {
-              returns.push(periodReturn - 1)
-              periodReturn = 1
-              currentKey = key
-          }
-
-          const prevPrice = prices[i - 1]
-          const currentPrice = prices[i]
-          const dailyReturn =
-              Number.isFinite(prevPrice) && prevPrice > 0 && Number.isFinite(currentPrice)
-                  ? currentPrice / prevPrice
-                  : 1
-          periodReturn *= dailyReturn
-      }
-
-      returns.push(periodReturn - 1)
-      return returns
-  }
-
-  const calculateExperienceStats = (prices: number[], dates: string[]) => {
-      const length = Math.min(prices.length, dates.length)
-      if (length < 2 || prices[0] <= 0) {
-          return {
-              highWatermarkRate: '0.00',
-              dailyWinRate: '0.00',
-              weeklyWinRate: '0.00',
-              monthlyWinRate: '0.00',
-              yearlyWinRate: '0.00',
-              longestNoHighDays: 0,
-              returnSkewness: '0.000',
-              ulcerIndex: '0.00',
-              gainPainRatio: '0.000'
-          }
-      }
-
-      const epsilon = 0.0000001
-      let peak = prices[0]
-      let highWatermarkDays = 1
-      let noHighStartDate = ''
-      let longestNoHighDays = 0
-
-      for (let i = 1; i < length; i++) {
-          const currentPrice = prices[i]
-          if (!Number.isFinite(currentPrice)) continue
-
-          if (currentPrice >= peak * (1 - epsilon)) {
-              if (noHighStartDate) {
-                  const noHighDays = getCalendarDayGap(noHighStartDate, dates[i])
-                  if (noHighDays > longestNoHighDays) {
-                      longestNoHighDays = noHighDays
-                  }
-                  noHighStartDate = ''
-              }
-              highWatermarkDays += 1
-              peak = Math.max(peak, currentPrice)
-          } else if (!noHighStartDate) {
-              noHighStartDate = dates[i]
-          }
-      }
-
-      if (noHighStartDate) {
-          const noHighDays = getCalendarDayGap(noHighStartDate, dates[length - 1])
-          if (noHighDays > longestNoHighDays) {
-              longestNoHighDays = noHighDays
-          }
-      }
-
-      const dailyReturns = getStrategyDailyReturns(prices)
-      const weeklyReturns = calculatePeriodReturns(prices, dates, getIsoWeekKey)
-      const monthlyPeriodReturns = calculatePeriodReturns(prices, dates, date => date.slice(0, 7))
-      const yearlyReturns = calculatePeriodReturns(prices, dates, date => date.slice(0, 4))
-
-      const ulcerIndex = calculateUlcerIndex(prices)
-
-      return {
-          highWatermarkRate: formatRate(highWatermarkDays / length),
-          dailyWinRate: calculateWinRate(dailyReturns),
-          weeklyWinRate: calculateWinRate(weeklyReturns),
-          monthlyWinRate: calculateWinRate(monthlyPeriodReturns),
-          yearlyWinRate: calculateWinRate(yearlyReturns),
-          longestNoHighDays,
-          returnSkewness: calculateReturnSkewness(dailyReturns),
-          ulcerIndex,
-          gainPainRatio: calculateGainPainRatio(prices, ulcerIndex)
-      }
-  }
-
-  const resetLeverageSummary = () => {
-      leverageSummary.value = {
-          enabled: false,
-          multiplier: 1,
-          financingRate: 0,
-          totalFinancingCost: '0.00'
-      }
-  }
-
-  const applyLeverageToAllWeather = (baseCurve: number[], dates: string[]) => {
-      if (!leverageEnabled.value || baseCurve.length < 2) {
-          resetLeverageSummary()
-          return baseCurve
-      }
-
-      const multiplier = cleanLeverageMultiplier.value
-      const annualFinancingRate = cleanFinancingRate.value / 100
-      const borrowedMultiplier = multiplier - 1
-      const leveragedCurve = [1]
-      let totalFinancingCost = 0
-
-      for (let i = 1; i < baseCurve.length; i++) {
-          const prevBaseValue = baseCurve[i - 1]
-          const currentBaseValue = baseCurve[i]
-          const baseReturn =
-              Number.isFinite(prevBaseValue) && prevBaseValue > 0 && Number.isFinite(currentBaseValue)
-                  ? currentBaseValue / prevBaseValue - 1
-                  : 0
-          const financingDays = getCalendarDayGap(dates[i - 1], dates[i])
-          const periodFinancingRate = annualFinancingRate * (financingDays / FINANCING_DAYS)
-          const previousLeveragedValue = leveragedCurve[i - 1]
-          const financingCost = previousLeveragedValue * borrowedMultiplier * periodFinancingRate
-          const leveragedReturn = multiplier * baseReturn - borrowedMultiplier * periodFinancingRate
-          const nextValue = previousLeveragedValue * (1 + leveragedReturn)
-
-          totalFinancingCost += financingCost
-          leveragedCurve.push(Number.isFinite(nextValue) && nextValue > 0 ? nextValue : 0.000001)
-      }
-
-      leverageSummary.value = {
-          enabled: true,
-          multiplier,
-          financingRate: cleanFinancingRate.value,
-          totalFinancingCost: (totalFinancingCost * 100).toFixed(2)
-      }
-
-      return leveragedCurve
   }
 
   const isValidStrategyData = (data: any) => {
@@ -1806,6 +1584,348 @@
       await loadStrategyDataBatch(missingStrategies)
   }
 
+  const ensureStrategiesLoaded = async (strategyIds: string[]) => {
+      const targetIdSet = new Set(strategyIds)
+      const missingStrategies = strategies.value.filter(
+          strategy => targetIdSet.has(strategy.id) && strategy.functionName && !rawDataMap.value[strategy.id]
+      )
+      if (missingStrategies.length === 0) return
+      await loadStrategyDataBatch(missingStrategies)
+  }
+
+  const applyConfigToEditor = (config: PortfolioLabConfig) => {
+      const normalized = normalizePortfolioConfig(config)
+      const itemMap = new Map(normalized.items.map(item => [item.id, item]))
+      strategies.value.forEach(strat => {
+          const item = itemMap.get(strat.id)
+          if (!item) return
+          strat.selected = item.selected
+          strat.weight = item.weight
+          strat.conservativeFactor = item.conservativeFactor
+      })
+      rebalanceConfig.value = { ...normalized.rebalance }
+      leverageConfig.value = { ...normalized.leverage }
+      mcYears.value = normalized.mcYears
+  }
+
+  const applyPresetAndRun = async (preset: PortfolioLabPreset, options: { autoRun?: boolean } = {}) => {
+      const autoRun = options.autoRun !== false
+      activePresetId.value = preset.id
+      applyConfigToEditor(preset.config)
+      try {
+          isLoading.value = true
+          await loadMissingSelectedStrategyData()
+          updateDateRangeLimits({ preferredDateRange: preset.config.dateRange })
+          hasUserModifiedEditor.value = false
+          if (autoRun && startDate.value && endDate.value && totalWeight.value === 100) {
+              await runAnalysis()
+          }
+      } catch (error) {
+          throwIfAuthExpired(error)
+          console.error('加载方案数据失败:', error)
+          showMessage('方案所需策略数据加载失败，请稍后重试', 'error')
+      } finally {
+          isLoading.value = false
+      }
+  }
+
+  const getRouteShareDescriptor = ():
+      | { kind: 'short'; value: string; key: string }
+      | { kind: 'token'; value: string; key: string }
+      | null => {
+      const rawShort = Array.isArray(route.query.s) ? route.query.s[0] : route.query.s
+      if (isValidShareCode(rawShort)) {
+          const code = rawShort.trim().toLowerCase()
+          return { kind: 'short', value: code, key: `short:${code}` }
+      }
+      const rawToken = Array.isArray(route.query.share) ? route.query.share[0] : route.query.share
+      if (typeof rawToken === 'string' && rawToken.trim()) {
+          const token = rawToken.trim()
+          return { kind: 'token', value: token, key: `token:${token}` }
+      }
+      return null
+  }
+
+  const clearShareQueryParam = () => {
+      if (route.query.share === undefined && route.query.s === undefined) return
+      const nextQuery = { ...route.query }
+      delete nextQuery.share
+      delete nextQuery.s
+      void router.replace({ path: route.path, query: nextQuery })
+  }
+
+  const createShareUrlForPayload = async (payload: {
+      name: string
+      note: string
+      config: PortfolioLabConfig
+  }): Promise<{ url: string; isShort: boolean }> => {
+      try {
+          const res = await createPortfolioShare(payload)
+          const resolved = router.resolve(`/p/${res.code}`)
+          return {
+              url: buildPortfolioShareUrl(
+                  resolved.href,
+                  window.location.origin,
+                  window.location.pathname
+              ),
+              isShort: true
+          }
+      } catch (error: any) {
+          if (isAuthExpiredError(error)) throw error
+          const code = String(error?.code || '')
+          if (code === 'BAD_REQUEST' || /权重|勾选/.test(String(error?.message || ''))) {
+              throw error
+          }
+          // 网络/短链服务暂不可用时自动降级为无状态完整链接
+          const token = encodePortfolioShareToken(payload)
+          const resolved = router.resolve({
+              path: '/portfolio-analysis',
+              query: { share: token }
+          })
+          return {
+              url: buildPortfolioShareUrl(
+                  resolved.href,
+                  window.location.origin,
+                  window.location.pathname
+              ),
+              isShort: false
+          }
+      }
+  }
+
+  const handleShareScheme = async (payload: {
+      name: string
+      note: string
+      config: PortfolioLabConfig
+  }) => {
+      if (shareCreating.value) return
+      shareCreating.value = true
+      try {
+          const res = await createShareUrlForPayload(payload)
+          const copied = await copyTextToClipboard(res.url)
+          if (copied) {
+              const label = payload.name ? `「${payload.name}」的` : ''
+              showMessage(`已复制${label}分享链接，发给好友即可直达该组合`, 'success')
+          } else {
+              showMessage('自动复制失败，请点击「分享方案」弹窗手动复制链接', 'info')
+          }
+      } catch (error: any) {
+          throwIfAuthExpired(error)
+          showMessage(error?.message || '生成分享链接失败', 'error')
+      } finally {
+          shareCreating.value = false
+      }
+  }
+
+  const handleSharePreset = (preset: PortfolioLabPreset) => {
+      void handleShareScheme({
+          name: preset.name,
+          note: preset.note,
+          config: preset.config
+      })
+  }
+
+  const applySharedSchemeAndRun = async (
+      shared: { name: string; note: string; config: PortfolioLabConfig },
+      key: string
+  ) => {
+      activeSharedScheme.value = { ...shared, key }
+      activePresetId.value = ''
+      activeLabMode.value = 'single'
+      applyConfigToEditor(shared.config)
+      try {
+          isLoading.value = true
+          await loadMissingSelectedStrategyData()
+          updateDateRangeLimits({ preferredDateRange: shared.config.dateRange })
+          hasUserModifiedEditor.value = true
+          if (startDate.value && endDate.value && totalWeight.value === 100) {
+              await runAnalysis()
+          }
+      } catch (error) {
+          throwIfAuthExpired(error)
+          console.error('加载分享方案数据失败:', error)
+          showMessage('分享方案所需策略数据加载失败，请稍后重试', 'error')
+      } finally {
+          isLoading.value = false
+      }
+  }
+
+  const handleDismissSharedScheme = () => {
+      activeSharedScheme.value = null
+      clearShareQueryParam()
+  }
+
+  const handleSelectPreset = (preset: PortfolioLabPreset) => {
+      activeSharedScheme.value = null
+      clearShareQueryParam()
+      void applyPresetAndRun(preset)
+  }
+
+  const handleSelectPresetAndSwitch = (preset: PortfolioLabPreset) => {
+      activeSharedScheme.value = null
+      clearShareQueryParam()
+      activeLabMode.value = 'single'
+      void applyPresetAndRun(preset)
+  }
+
+  const buildDateRangeByMode = (mode: DateRangeMode) => {
+      if (mode === 'auto_latest') {
+          return { mode: 'auto_latest' as DateRangeMode, startDate: '', endDate: '' }
+      }
+      if (mode === 'custom_start') {
+          return { mode: 'custom_start' as DateRangeMode, startDate: startDate.value, endDate: '' }
+      }
+      return {
+          mode: 'fixed' as DateRangeMode,
+          startDate: startDate.value,
+          endDate: endDate.value
+      }
+  }
+
+  const handleSavePreset = async (payload: {
+      id?: string
+      name: string
+      note: string
+      isDefault: boolean
+      dateRangeMode: DateRangeMode
+  }) => {
+      if (presetSaving.value) return
+      presetSaving.value = true
+      try {
+          const configToSave = buildPortfolioConfigFromState(
+              strategies.value,
+              rebalanceConfig.value,
+              leverageConfig.value,
+              buildDateRangeByMode(payload.dateRangeMode),
+              mcYears.value
+          )
+          const res = await savePortfolioPreset(currentUid.value, {
+              id: payload.id,
+              name: payload.name,
+              note: payload.note,
+              isDefault: payload.isDefault,
+              config: configToSave,
+              summary: analysisDone.value ? latestPortfolioSummary.value : activePreset.value?.summary ?? null
+          })
+          presets.value = res.presets
+          presetCloudSynced.value = res.synced
+          const savedItem = payload.id
+              ? res.presets.find(item => item.id === payload.id)
+              : res.presets.find(item => item.name === payload.name) || res.presets[res.presets.length - 1]
+          if (savedItem) {
+              activePresetId.value = savedItem.id
+              hasUserModifiedEditor.value = false
+              activeSharedScheme.value = null
+              clearShareQueryParam()
+          }
+          showMessage(
+              res.synced ? '方案已保存到云端' : '方案已暂存到本地，网络恢复后将自动同步',
+              res.synced ? 'success' : 'info'
+          )
+      } catch (error: any) {
+          throwIfAuthExpired(error)
+          showMessage(error?.message || '保存方案失败', 'error')
+      } finally {
+          presetSaving.value = false
+      }
+  }
+
+  const handleOverwriteActivePreset = async () => {
+      if (!activePreset.value || presetSaving.value || totalWeight.value !== 100) return
+      await handleSavePreset({
+          id: activePreset.value.id,
+          name: activePreset.value.name,
+          note: activePreset.value.note,
+          isDefault: activePreset.value.isDefault,
+          dateRangeMode: activePreset.value.config.dateRange.mode
+      })
+  }
+
+  const handleRevertActivePreset = () => {
+      if (!activePreset.value) return
+      void applyPresetAndRun(activePreset.value)
+  }
+
+  const handleResetToInitial = async () => {
+      activeSharedScheme.value = null
+      clearShareQueryParam()
+      activePresetId.value = ''
+      hasUserModifiedEditor.value = false
+      const defaultConfig = createDefaultPortfolioConfig()
+      applyConfigToEditor(defaultConfig)
+      try {
+          isLoading.value = true
+          await loadMissingSelectedStrategyData()
+          updateDateRangeLimits({ preferredDateRange: defaultConfig.dateRange })
+          analysisDone.value = false
+          latestPortfolioSummary.value = null
+      } catch (error) {
+          throwIfAuthExpired(error)
+          console.error('恢复初始配比失败:', error)
+      } finally {
+          isLoading.value = false
+      }
+  }
+
+  const handleUpdatePresetMeta = async (payload: {
+      presetId: string
+      name: string
+      note: string
+      isDefault?: boolean
+  }) => {
+      if (presetSaving.value) return
+      presetSaving.value = true
+      try {
+          const res = await updatePortfolioPresetMeta(currentUid.value, payload)
+          presets.value = res.presets
+          presetCloudSynced.value = res.synced
+          showMessage(res.synced ? '方案信息已更新' : '已更新至本地暂存', res.synced ? 'success' : 'info')
+      } catch (error: any) {
+          throwIfAuthExpired(error)
+          showMessage(error?.message || '更新方案失败', 'error')
+      } finally {
+          presetSaving.value = false
+      }
+  }
+
+  const handleSetDefaultPreset = async (presetId: string) => {
+      if (presetSaving.value) return
+      presetSaving.value = true
+      try {
+          const res = await setDefaultPortfolioPreset(currentUid.value, presetId)
+          presets.value = res.presets
+          presetCloudSynced.value = res.synced
+          showMessage(
+              presetId ? '已设为默认加载方案' : '已取消默认方案',
+              res.synced ? 'success' : 'info'
+          )
+      } catch (error: any) {
+          throwIfAuthExpired(error)
+          showMessage(error?.message || '设置默认方案失败', 'error')
+      } finally {
+          presetSaving.value = false
+      }
+  }
+
+  const handleDeletePreset = async (presetId: string) => {
+      if (presetSaving.value) return
+      presetSaving.value = true
+      try {
+          const res = await deletePortfolioPreset(currentUid.value, presetId)
+          presets.value = res.presets
+          presetCloudSynced.value = res.synced
+          if (activePresetId.value === presetId) {
+              activePresetId.value = ''
+          }
+          showMessage(res.synced ? '方案已删除' : '已从本地移除', res.synced ? 'success' : 'info')
+      } catch (error: any) {
+          throwIfAuthExpired(error)
+          showMessage(error?.message || '删除方案失败', 'error')
+      } finally {
+          presetSaving.value = false
+      }
+  }
+
   // =======================================================
   // 1. 初始化：加载所有数据
   // =======================================================
@@ -1819,13 +1939,110 @@
 
   onMounted(async () => {
       window.addEventListener('resize', handlePortfolioResize)
+      const uid = currentUid.value
+      const cached = readCachedPortfolioPresets(uid)
+      presets.value = cached.presets
+      presetCloudSynced.value = false
+      const localDefault = cached.presets.find(item => item.isDefault) || null
+
+      const initialShareDesc = getRouteShareDescriptor()
+      let initialShared: {
+          name: string
+          note: string
+          config: PortfolioLabConfig
+          key: string
+      } | null = null
+
+      if (initialShareDesc?.kind === 'short') {
+          try {
+              const record = await fetchPortfolioShare(initialShareDesc.value)
+              initialShared = {
+                  name: record.name,
+                  note: record.note,
+                  config: record.config,
+                  key: initialShareDesc.key
+              }
+              activeSharedScheme.value = initialShared
+              activePresetId.value = ''
+              activeLabMode.value = 'single'
+              applyConfigToEditor(record.config)
+              hasUserModifiedEditor.value = true
+          } catch (error: any) {
+              throwIfAuthExpired(error)
+              showMessage(error?.message || '分享链接不存在或已失效', 'error')
+              clearShareQueryParam()
+          }
+      } else if (initialShareDesc?.kind === 'token') {
+          const decoded = decodePortfolioShareToken(initialShareDesc.value)
+          if (decoded.ok) {
+              initialShared = { ...decoded.payload, key: initialShareDesc.key }
+              activeSharedScheme.value = initialShared
+              activePresetId.value = ''
+              activeLabMode.value = 'single'
+              applyConfigToEditor(decoded.payload.config)
+              hasUserModifiedEditor.value = true
+          } else {
+              showMessage(decoded.error, 'error')
+              clearShareQueryParam()
+          }
+      }
+
+      if (!initialShared && localDefault) {
+          activePresetId.value = localDefault.id
+          applyConfigToEditor(localDefault.config)
+      }
+
+      const cloudPresetTask = (async () => {
+          presetSyncing.value = true
+          try {
+              const res = await fetchPortfolioPresets(uid)
+              presets.value = res.presets
+              presetCloudSynced.value = res.synced
+              return res
+          } catch (error) {
+              throwIfAuthExpired(error)
+              console.warn('同步组合方案失败:', error)
+              return null
+          } finally {
+              presetSyncing.value = false
+          }
+      })()
+
       try {
           isLoading.value = true
           const cloudStrategies = strategies.value.filter(s => s.functionName && s.selected)
           await loadStrategyDataBatch(cloudStrategies)
 
           dataReady.value = true
-          updateDateRangeLimits() // 计算初始日期范围
+          const initialDateRange = initialShared?.config.dateRange || localDefault?.config.dateRange
+          updateDateRangeLimits({ preferredDateRange: initialDateRange })
+          if ((initialShared || localDefault) && startDate.value && endDate.value && totalWeight.value === 100) {
+              if (!initialShared) hasUserModifiedEditor.value = false
+              await runAnalysis()
+              if (initialShared) {
+                  showMessage(
+                      initialShared.name
+                          ? `已加载分享方案「${initialShared.name}」`
+                          : '已加载分享的组合方案',
+                      'success'
+                  )
+              }
+          }
+
+          const remoteRes = await cloudPresetTask
+          if (remoteRes) {
+              const remoteDefault = remoteRes.presets.find(item => item.isDefault) || null
+              if (
+                  !activeSharedScheme.value &&
+                  remoteDefault &&
+                  !hasUserModifiedEditor.value &&
+                  remoteDefault.id !== activePresetId.value
+              ) {
+                  await applyPresetAndRun(remoteDefault)
+              } else if (activePresetId.value && !remoteRes.presets.some(item => item.id === activePresetId.value)) {
+                  activePresetId.value = ''
+              }
+          }
       } catch (error) {
           throwIfAuthExpired(error)
           console.error('组合分析数据加载失败:', error)
@@ -1834,6 +2051,55 @@
           isLoading.value = false
       }
   })
+
+  watch(
+      () => [route.query.s, route.query.share],
+      async () => {
+          if (!dataReady.value) return
+          const nextDesc = getRouteShareDescriptor()
+          if (!nextDesc) {
+              activeSharedScheme.value = null
+              return
+          }
+          if (activeSharedScheme.value?.key === nextDesc.key) return
+
+          if (nextDesc.kind === 'short') {
+              try {
+                  const record = await fetchPortfolioShare(nextDesc.value)
+                  await applySharedSchemeAndRun(
+                      { name: record.name, note: record.note, config: record.config },
+                      nextDesc.key
+                  )
+                  showMessage(
+                      record.name
+                          ? `已加载分享方案「${record.name}」`
+                          : '已加载分享的组合方案',
+                      'success'
+                  )
+              } catch (error: any) {
+                  throwIfAuthExpired(error)
+                  showMessage(error?.message || '分享链接不存在或已失效', 'error')
+                  clearShareQueryParam()
+              }
+              return
+          }
+
+          const decoded = decodePortfolioShareToken(nextDesc.value)
+          if (!decoded.ok) {
+              showMessage(decoded.error, 'error')
+              clearShareQueryParam()
+              return
+          }
+          void applySharedSchemeAndRun(decoded.payload, nextDesc.key).then(() => {
+              showMessage(
+                  decoded.payload.name
+                      ? `已加载分享方案「${decoded.payload.name}」`
+                      : '已加载分享的组合方案',
+                  'success'
+              )
+          })
+      }
+  )
 
   onUnmounted(() => {
       window.removeEventListener('resize', handlePortfolioResize)
@@ -1865,22 +2131,16 @@
   }
 
   const getCommonDateList = (selectedStrats: any[]) => {
-      if (selectedStrats.length === 0) return []
-
-      let commonDates = [...(rawDataMap.value[selectedStrats[0].id]?.dateList || [])]
-
-      for (let i = 1; i < selectedStrats.length; i++) {
-          const nextDates = new Set(rawDataMap.value[selectedStrats[i].id]?.dateList || [])
-          commonDates = commonDates.filter((d: string) => nextDates.has(d))
-      }
-
-      return commonDates.sort()
+      return getCommonDateListForIds(
+          selectedStrats.map(s => s.id),
+          rawDataMap.value
+      )
   }
 
   // =======================================================
   // 2. 核心逻辑：计算日期交集并设置限制
   // =======================================================
-  const updateDateRangeLimits = () => {
+  const updateDateRangeLimits = (options?: { preferredDateRange?: PortfolioLabConfig['dateRange'] }) => {
       const selectedStrats = strategies.value.filter(s => s.selected)
       if (selectedStrats.length === 0) return
 
@@ -1889,19 +2149,29 @@
       if (commonDates.length > 0) {
           minDate.value = commonDates[0]
           maxDate.value = commonDates[commonDates.length - 1]
-          startDate.value = minDate.value
-          endDate.value = maxDate.value
+          if (options?.preferredDateRange) {
+              const resolved = resolvePresetDateRange(
+                  options.preferredDateRange,
+                  minDate.value,
+                  maxDate.value
+              )
+              startDate.value = resolved.startDate
+              endDate.value = resolved.endDate
+          } else {
+              startDate.value = minDate.value
+              endDate.value = maxDate.value
+          }
       } else {
           minDate.value = ''
           maxDate.value = ''
           startDate.value = ''
           endDate.value = ''
-          alert('所选策略之间没有共同的时间交集！')
+          showMessage('所选策略之间没有共同的时间交集！', 'error')
       }
   }
 
   // =======================================================
-  // 3. 运行分析：数据处理与计算 (包含 NaN 修复 + 再平衡逻辑)
+  // 3. 运行分析：数据处理与计算 (委托给 portfolioLabEngine)
   // =======================================================
   const runAnalysis = async () => {
       if (!startDate.value || !endDate.value) return
@@ -1927,439 +2197,45 @@
   }
 
   const calculateAllMetrics = () => {
-      const selectedStrats = strategies.value.filter(s => s.selected)
+      const result = simulateSinglePortfolio({
+          strategies: strategies.value,
+          rebalanceConfig: rebalanceConfig.value,
+          leverageConfig: leverageConfig.value,
+          rawDataMap: rawDataMap.value,
+          startDate: startDate.value,
+          endDate: endDate.value
+      })
 
-      if (selectedStrats.length === 0) return
-
-      // 1. 确定计算用的日期列表 (基于 Map 匹配，解决 NaN 问题)
-      const calcDateList = getCommonDateList(selectedStrats).filter(
-          (d: string) => d >= startDate.value && d <= endDate.value
-      )
-
-      if (calcDateList.length < 2) {
-          alert('回测区间至少需要两个共同交易日。')
+      if (!result) {
+          showMessage('回测区间至少需要两个共同交易日。', 'error')
           return
       }
 
-      // 2. 数据清洗与归一化：构建 Map 映射
-      const normalizedDataMap: Record<string, number[]> = {}
+      leverageSummary.value = result.leverageSummary
+      transactionCostSummary.value = result.transactionCostSummary
+      portfolioStats.value = result.portfolioStats
+      latestPortfolioSummary.value = buildPresetSummaryFromStats(result.portfolioStats)
+      portfolioExperienceStats.value = result.portfolioExperienceStats
+      individualStats.value = result.individualStats
+      individualExperienceStats.value = result.individualExperienceStats
+      correlationMatrix.value = result.correlationMatrix
+      strategyContributions.value = result.strategyContributions
+      tailRiskStats.value = result.tailRiskStats
+      rollingRiskData.value = result.rollingRiskData
+      top10Drawdowns.value = result.top10Drawdowns
+      drawdownDistribution.value = result.drawdownDistribution
+      monthlyReturns.value = result.monthlyReturns
 
-      selectedStrats.forEach(strat => {
-          const rawObj = rawDataMap.value[strat.id]
-
-          // 构建查找表: Date -> Value
-          const datePriceMap: Record<string, number> = {}
-          for (let i = 0; i < rawObj.dateList.length; i++) {
-              datePriceMap[rawObj.dateList[i]] = rawObj.strategyData[i]
-          }
-
-          const alignedData: number[] = []
-          calcDateList.forEach((date: string) => {
-              const val = datePriceMap[date]
-              if (val === undefined || isNaN(val)) {
-                  // 容错：沿用前值
-                  alignedData.push(alignedData.length > 0 ? alignedData[alignedData.length - 1] : 1)
-              } else {
-                  alignedData.push(val)
-              }
-          })
-
-          // 归一化 (Start = 1.0)
-          if (alignedData.length > 0) {
-              const baseVal = alignedData[0]
-              normalizedDataMap[strat.id] =
-                  Number.isFinite(baseVal) && baseVal > 0
-                      ? alignedData.map(v => v / baseVal)
-                      : alignedData.map(() => 1)
-          } else {
-              normalizedDataMap[strat.id] = []
-          }
-      })
-
-      if (selectedStrats.some(strat => strat.id === ALL_WEATHER_ID)) {
-          normalizedDataMap[ALL_WEATHER_ID] = applyLeverageToAllWeather(
-              normalizedDataMap[ALL_WEATHER_ID],
-              calcDateList
-          )
-      } else {
-          resetLeverageSummary()
-      }
-
-      // 3. 计算组合净值曲线 (核心：再平衡逻辑)
-      const portfolioCurve: number[] = []
-      const dailyPnlContributions: Record<string, number[]> = {}
-      selectedStrats.forEach(strat => {
-          dailyPnlContributions[strat.id] = [0]
-      })
-      const transactionFeeRateDecimal = TRANSACTION_FEE_RATE / 100
-      let rebalanceCount = 0
-      let totalTransactionCost = 0
-
-      const rebalanceThreshold = cleanRebalanceThreshold.value / 100
-      const rebalanceStartYear = Number(calcDateList[0].slice(0, 4))
-
-      const getTimeRebalancePeriodIndex = (date: string) => {
-          const year = Number(date.slice(0, 4))
-          const monthIndex = Number(date.slice(5, 7)) - 1
-          const intervalMonths = rebalanceConfig.value.intervalMonths
-          if (intervalMonths === 24) return Math.floor((year - rebalanceStartYear) / 2)
-          return year * (12 / intervalMonths) + Math.floor(monthIndex / intervalMonths)
-      }
-
-      // 初始状态：总资金为 1.0，按目标权重分配
-      let currentTotalEquity = 1.0
-      const currentHoldings: Record<string, number> = {}
-      selectedStrats.forEach(s => {
-          currentHoldings[s.id] = currentTotalEquity * (s.weight / 100)
-      })
-
-      // 第0天也就是初始状态
-      portfolioCurve.push(currentTotalEquity)
-
-      // 从第1天开始迭代
-      for (let t = 1; t < calcDateList.length; t++) {
-          let newTotalEquity = 0
-
-          // A. 根据当日涨跌幅更新各持仓市值
-          selectedStrats.forEach(s => {
-              const prevPrice = normalizedDataMap[s.id][t - 1]
-              const currPrice = normalizedDataMap[s.id][t]
-              const dailyReturn =
-                  Number.isFinite(prevPrice) && prevPrice > 0 && Number.isFinite(currPrice)
-                      ? currPrice / prevPrice
-                      : 1 // 当日涨幅因子
-
-              const dailyPnl = currentHoldings[s.id] * (dailyReturn - 1)
-              dailyPnlContributions[s.id].push(dailyPnl)
-              currentHoldings[s.id] += dailyPnl
-              newTotalEquity += currentHoldings[s.id]
-          })
-
-          currentTotalEquity = newTotalEquity
-
-          // B. 检查是否需要再平衡
-          let needsRebalance = false
-          if (rebalanceConfig.value.mode === 'time') {
-              const currentPeriodIndex = getTimeRebalancePeriodIndex(calcDateList[t])
-              const previousPeriodIndex = getTimeRebalancePeriodIndex(calcDateList[t - 1])
-              needsRebalance = currentPeriodIndex > previousPeriodIndex
-          } else {
-              for (const s of selectedStrats) {
-                  const targetW = s.weight / 100
-                  const currentW = currentHoldings[s.id] / currentTotalEquity
-
-                  // 计算偏离度： |当前权重 - 目标权重| / 目标权重
-                  const deviation = Math.abs(currentW - targetW) / targetW
-
-                  if (deviation > rebalanceThreshold) {
-                      needsRebalance = true
-                      break // 只要有一个触发，就整体再平衡
-                  }
-              }
-          }
-
-          // C. 执行再平衡 (卖出/买入，重置为目标权重)
-          if (needsRebalance) {
-              const targetHoldings: Record<string, number> = {}
-              const turnover = selectedStrats.reduce((sum, s) => {
-                  targetHoldings[s.id] = currentTotalEquity * (s.weight / 100)
-                  return sum + Math.abs(currentHoldings[s.id] - targetHoldings[s.id])
-              }, 0)
-              const transactionCost = turnover * transactionFeeRateDecimal
-
-              selectedStrats.forEach(s => {
-                  const strategyCost = Math.abs(currentHoldings[s.id] - targetHoldings[s.id]) * transactionFeeRateDecimal
-                  dailyPnlContributions[s.id][dailyPnlContributions[s.id].length - 1] -= strategyCost
-              })
-              totalTransactionCost += transactionCost
-              currentTotalEquity = Math.max(0.000001, currentTotalEquity - transactionCost)
-              rebalanceCount += 1
-
-              selectedStrats.forEach(s => {
-                  currentHoldings[s.id] = currentTotalEquity * (s.weight / 100)
-              })
-          }
-
-          // D. 记录当日组合净值
-          portfolioCurve.push(currentTotalEquity)
-      }
-
-      // 4. 计算各项统计指标
-      const portfolioConservativeFactor = getPortfolioConservativeFactor(selectedStrats)
-      const rawPortfolioStats = calculateStrategyStats(portfolioCurve, calcDateList)
-      portfolioStats.value = {
-          ...rawPortfolioStats,
-          conservativeAnnualizedReturn: applyConservativeAnnualizedReturn(
-              rawPortfolioStats.annualizedReturn,
-              portfolioConservativeFactor
-          )
-      }
-      portfolioExperienceStats.value = calculateExperienceStats(portfolioCurve, calcDateList)
-      transactionCostSummary.value = {
-          rebalanceCount,
-          totalCost: (totalTransactionCost * 100).toFixed(2)
-      }
-
-      individualStats.value = selectedStrats.map(strat => {
-          const stats = calculateStrategyStats(normalizedDataMap[strat.id], calcDateList)
-          return {
-              name: getStrategyDisplayName(strat),
-              conservativeAnnualizedReturn: applyConservativeAnnualizedReturn(
-                  stats.annualizedReturn,
-                  getCleanConservativeFactor(strat.conservativeFactor)
-              ),
-              ...stats
-          }
-      })
-
-      individualExperienceStats.value = selectedStrats.map(strat => {
-          const stats = calculateExperienceStats(normalizedDataMap[strat.id], calcDateList)
-          return {
-              name: getStrategyDisplayName(strat),
-              ...stats
-          }
-      })
-
-      // 5. 相关性矩阵
-      const returnsMap: Record<string, number[]> = {}
-      selectedStrats.forEach(strat => {
-          returnsMap[strat.id] = getStrategyDailyReturns(normalizedDataMap[strat.id])
-      })
-
-      const matrix: number[][] = []
-      for (let i = 0; i < selectedStrats.length; i++) {
-          const row: number[] = []
-          for (let j = 0; j < selectedStrats.length; j++) {
-              if (i === j) {
-                  row.push(1.0)
-              } else {
-                  const corr = calculateStrategyCorrelation(
-                      returnsMap[selectedStrats[i].id],
-                      returnsMap[selectedStrats[j].id]
-                  )
-                  row.push(corr)
-              }
-          }
-          matrix.push(row)
-      }
-      correlationMatrix.value = matrix
-
-      strategyContributions.value = calculateStrategyContributions(
-          selectedStrats,
-          returnsMap,
-          dailyPnlContributions
-      )
-      tailRiskStats.value = calculateTailRiskStats(portfolioCurve, calcDateList)
-      rollingRiskData.value = calculateRollingRiskData(
-          calcDateList,
-          getStrategyDailyReturns(portfolioCurve),
-          selectedStrats.map(strat => returnsMap[strat.id])
-      )
-
-      // 6. Top 10 回撤 & 回撤分布
-      const { drawdowns, distribution } = calculateStrategyDrawdownAnalysis(portfolioCurve, calcDateList)
-      top10Drawdowns.value = drawdowns.map(drawdown => {
-          const mostDrag = getMostDragStrategy(
-              drawdown,
-              calcDateList,
-              selectedStrats,
-              dailyPnlContributions,
-              portfolioCurve
-          )
-          return {
-              ...drawdown,
-              mostDragStrategy: mostDrag.name,
-              mostDragContribution: mostDrag.value
-          }
-      })
-    //   console.log(drawdowns)
-      drawdownDistribution.value = distribution
-
-      // 7. 月度/年度收益
-      monthlyReturns.value = calculateStrategyMonthlyReturns(portfolioCurve, calcDateList)
-
-      // 保存数据给图表
       chartData.value = {
-          dateList: calcDateList,
-          portfolio: portfolioCurve,
-          singles: normalizedDataMap,
-          conservativeFactor: portfolioConservativeFactor
+          dateList: result.calcDateList,
+          portfolio: result.portfolioCurve,
+          singles: result.normalizedDataMap,
+          conservativeFactor: result.portfolioConservativeFactor
       }
-  }
-
-  const calculateStrategyContributions = (
-      selectedStrats: any[],
-      returnsMap: Record<string, number[]>,
-      dailyPnlContributions: Record<string, number[]>
-  ) => {
-      const weights = selectedStrats.map(strat => Number(strat.weight || 0) / 100)
-      const returns = selectedStrats.map(strat => returnsMap[strat.id] || [])
-      const count = returns[0]?.length || 0
-      const means = returns.map(series =>
-          count > 0 ? series.reduce((sum, value) => sum + value, 0) / count : 0
-      )
-      const covariance = returns.map((series, rowIndex) =>
-          returns.map((otherSeries, colIndex) => {
-              if (count === 0) return 0
-              return series.reduce(
-                  (sum, value, index) =>
-                      sum + (value - means[rowIndex]) * (otherSeries[index] - means[colIndex]),
-                  0
-              ) / count
-          })
-      )
-      const portfolioVariance = covariance.reduce(
-          (sum, row, rowIndex) =>
-              sum + row.reduce((rowSum, value, colIndex) => rowSum + weights[rowIndex] * weights[colIndex] * value, 0),
-          0
-      )
-      const portfolioDailyVolatility = Math.sqrt(Math.max(0, portfolioVariance))
-
-      return selectedStrats.map((strat, index) => {
-          const covarianceWithPortfolio = covariance[index].reduce(
-              (sum, value, colIndex) => sum + value * weights[colIndex],
-              0
-          )
-          const riskContribution =
-              portfolioDailyVolatility > 0
-                  ? (weights[index] * covarianceWithPortfolio) / portfolioDailyVolatility
-                  : 0
-          const riskShare =
-              portfolioDailyVolatility > 0 ? (riskContribution / portfolioDailyVolatility) * 100 : 0
-          const returnContributionValue = (dailyPnlContributions[strat.id] || []).reduce(
-              (sum, value) => sum + value,
-              0
-          ) * 100
-          const weightPercent = weights[index] * 100
-          const riskAmplification = weightPercent > 0 ? riskShare / weightPercent : 0
-
-          return {
-              name: getStrategyDisplayName(strat),
-              weight: weightPercent.toFixed(1),
-              returnContributionValue,
-              returnContribution: returnContributionValue.toFixed(2),
-              riskContribution: riskShare.toFixed(1),
-              riskAmplificationValue: riskAmplification,
-              riskAmplification: riskAmplification.toFixed(2)
-          }
-      })
-  }
-
-  const calculateTailRiskStats = (prices: number[], dates: string[]) => {
-      const dailyReturns = getStrategyDailyReturns(prices)
-      const dailyTailCutoff = getPercentileValue(dailyReturns, 0.05)
-      const tailReturns = dailyReturns.filter(value => value <= dailyTailCutoff)
-      const cvar = tailReturns.length > 0
-          ? tailReturns.reduce((sum, value) => sum + value, 0) / tailReturns.length
-          : 0
-      const monthlyValues: Array<{ label: string; value: number }> = []
-      let monthStart = 0
-      for (let index = 1; index < dates.length; index++) {
-          if (dates[index].slice(0, 7) !== dates[monthStart].slice(0, 7)) {
-              monthlyValues.push({
-                  label: dates[monthStart].slice(0, 7),
-                  value: prices[index - 1] / prices[monthStart] - 1
-              })
-              monthStart = index
-          }
-      }
-      if (prices.length > 1) {
-          monthlyValues.push({
-              label: dates[monthStart]?.slice(0, 7) || '--',
-              value: prices[prices.length - 1] / prices[monthStart] - 1
-          })
-      }
-      const worstMonth = monthlyValues.reduce(
-          (worst, value) => (value.value < worst.value ? value : worst),
-          { label: '--', value: 0 }
-      )
-      let worstRollingPeriod = { label: '--', value: 0 }
-      const rollingDays = 20
-      for (let index = rollingDays; index < prices.length; index++) {
-          const value = prices[index] / prices[index - rollingDays] - 1
-          if (value < worstRollingPeriod.value) {
-              worstRollingPeriod = {
-                  label: `${dates[index - rollingDays]} 至 ${dates[index]}`,
-                  value
-              }
-          }
-      }
-
-      return {
-          var95: (Math.max(0, -dailyTailCutoff) * 100).toFixed(2),
-          cvar95: (Math.max(0, -cvar) * 100).toFixed(2),
-          worstMonth: (worstMonth.value * 100).toFixed(2),
-          worstMonthLabel: worstMonth.label,
-          worstRollingPeriod: (worstRollingPeriod.value * 100).toFixed(2),
-          worstRollingPeriodLabel: worstRollingPeriod.label
-      }
-  }
-
-  const calculateRollingRiskData = (
-      dates: string[],
-      portfolioReturns: number[],
-      strategyReturns: number[][]
-  ) => {
-      const windowSize = 60
-      const rollingData = { dates: [] as string[], volatility: [] as number[], correlation: [] as number[] }
-      for (let index = windowSize - 1; index < portfolioReturns.length; index++) {
-          const portfolioWindow = portfolioReturns.slice(index - windowSize + 1, index + 1)
-          const mean = portfolioWindow.reduce((sum, value) => sum + value, 0) / windowSize
-          const variance = portfolioWindow.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / (windowSize - 1)
-          const correlations: number[] = []
-          for (let left = 0; left < strategyReturns.length; left++) {
-              for (let right = left + 1; right < strategyReturns.length; right++) {
-                  correlations.push(
-                      calculateStrategyCorrelation(
-                          strategyReturns[left].slice(index - windowSize + 1, index + 1),
-                          strategyReturns[right].slice(index - windowSize + 1, index + 1)
-                      )
-                  )
-              }
-          }
-          rollingData.dates.push(dates[index + 1])
-          rollingData.volatility.push(Math.sqrt(variance) * Math.sqrt(DEFAULT_TRADING_DAYS) * 100)
-          rollingData.correlation.push(
-              correlations.length > 0
-                  ? correlations.reduce((sum, value) => sum + value, 0) / correlations.length
-                  : 0
-          )
-      }
-      return rollingData
   }
 
   const getCorrelationLabel = (name: string) => {
       return name.replace(/\s*\(.+\)$/, '').replace('策略', '')
-  }
-
-  const getMostDragStrategy = (
-      drawdown: any,
-      dates: string[],
-      selectedStrats: any[],
-      dailyPnlContributions: Record<string, number[]>,
-      portfolioCurve: number[]
-  ) => {
-      const startIndex = dates.indexOf(drawdown.startDate)
-      const troughIndex = dates.indexOf(drawdown.troughDate)
-      if (startIndex < 0 || troughIndex <= startIndex) return { name: '--', value: '--' }
-
-      const mostDrag = selectedStrats.reduce(
-          (result, strat) => {
-              const pnl = (dailyPnlContributions[strat.id] || [])
-                  .slice(startIndex + 1, troughIndex + 1)
-                  .reduce((sum, value) => sum + value, 0)
-              return pnl < result.pnl ? { id: strat.id, name: getStrategyDisplayName(strat), pnl } : result
-          },
-          { id: '', name: '--', pnl: 0 }
-      )
-      const peakPortfolioValue = portfolioCurve[startIndex]
-      if (!Number.isFinite(peakPortfolioValue) || peakPortfolioValue <= 0) {
-          return { name: mostDrag.name, value: '--' }
-      }
-      return {
-          name: mostDrag.name,
-          value: ((mostDrag.pnl / peakPortfolioValue) * 100).toFixed(2)
-      }
   }
 
   const getPercentileValue = (values: number[], percentile: number) => {
@@ -2967,7 +2843,7 @@
 </script>
 
 <style scoped>
-  @keyframes fadeInUp {
+  @keyframes fade-in-up {
       from {
           opacity: 0;
           transform: translateY(20px);
@@ -3002,44 +2878,17 @@
 
   /* 头部 */
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
-      animation: fadeInUp 0.5s ease-out forwards;
+      animation: fade-in-up 0.5s ease-out forwards;
   }
 
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      text-decoration: none;
-      color: #b0c4de;
-      transition: color 0.3s;
-  }
-
-  .back-button:hover {
-      color: var(--theme-color);
-  }
-
-  .main-title {
+  .lab-mode-tabs-wrap {
       display: flex;
       justify-content: center;
-      align-items: center;
-      margin-bottom: 0.5rem;
-      font-size: 2.5rem;
-      font-weight: 700;
-      gap: 1rem;
+      margin-bottom: 1.4rem;
   }
 
   .title-icon {
       text-shadow: 0 0 15px var(--theme-color);
-  }
-
-  .subtitle {
-      margin-right: auto;
-      margin-left: auto;
-      max-width: 800px;
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   /* 卡片通用 */
@@ -3051,7 +2900,7 @@
       border-radius: 12px;
       transition: border-color 0.3s;
       backdrop-filter: blur(10px);
-      animation: fadeInUp 0.5s ease-out forwards;
+      animation: fade-in-up 0.5s ease-out forwards;
   }
 
   .content-card:hover {
@@ -3163,6 +3012,7 @@
 
   .strategy-name-action {
       padding: 0 0.05rem 0.08rem;
+      text-decoration: underline dotted 2px rgb(99 102 241);
       white-space: nowrap;
       color: #dfe5ff;
       background: transparent;
@@ -3172,10 +3022,6 @@
       font: inherit;
       font-weight: 600;
       cursor: pointer;
-      text-decoration-line: underline;
-      text-decoration-style: dotted;
-      text-decoration-thickness: 2px;
-      text-decoration-color: rgb(99 102 241);
       text-underline-offset: 8px;
   }
 
@@ -3998,14 +3844,14 @@
 
   .correlation-grid > div {
       display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 0.35rem 0.15rem;
       min-width: 0;
       min-height: 39px;
-      padding: 0.35rem 0.15rem;
+      text-align: center;
       border-right: 1px solid rgb(255 255 255 / 10%);
       border-bottom: 1px solid rgb(255 255 255 / 10%);
-      align-items: center;
-      justify-content: center;
-      text-align: center;
   }
 
   .correlation-corner,
@@ -4035,8 +3881,8 @@
 
   .tail-risk-item {
       display: flex;
-      min-height: 78px;
       padding: 0.85rem;
+      min-height: 78px;
       background: rgb(255 255 255 / 3.5%);
       border: 1px solid rgb(255 255 255 / 10%);
       border-radius: 8px;
@@ -4046,13 +3892,13 @@
 
   .tail-risk-item span,
   .tail-risk-item small {
-      color: #b0c4de;
       font-size: 0.75rem;
+      color: #b0c4de;
   }
 
   .tail-risk-item strong {
-      color: #00c497;
       font-size: 1.1rem;
+      color: #00c497;
   }
 
   .tail-risk-label {
@@ -4113,9 +3959,9 @@
       background-position: right 0.5rem center;
       background-repeat: no-repeat;
       background-size: 1rem;
-      appearance: none; /* 移除浏览器默认样式 */
       -webkit-appearance: none;
       -moz-appearance: none;
+      appearance: none; /* 移除浏览器默认样式 */
       cursor: pointer;
 
       /* 自定义下拉箭头 (使用 SVG 编码) */
@@ -4142,10 +3988,6 @@
   @media (max-width: 768px) {
       .page-wrapper {
           overflow-x: hidden;
-      }
-
-      .main-title {
-          font-size: 1.6rem;
       }
 
       .config-card .card-header-row {
@@ -4182,8 +4024,8 @@
 
       .strategy-name-label,
       .strategy-name-action {
-          min-width: 0;
           overflow: hidden;
+          min-width: 0;
           text-overflow: ellipsis;
           white-space: nowrap;
       }
@@ -4221,14 +4063,14 @@
 
       .slider-container .number-input-wrapper input,
       .conservative-field input {
-          box-sizing: border-box;
+          padding: 4px;
           width: 70px;
           height: 32px;
-          padding: 4px;
           font-size: 0.9rem;
-          line-height: 1;
           background: rgb(0 0 0 / 30%);
           border: 1px solid rgb(255 255 255 / 20%);
+          box-sizing: border-box;
+          line-height: 1;
       }
 
       .slider-container .number-input-wrapper input {
@@ -4439,23 +4281,23 @@
 
   .mc-drawdown-distribution > .label {
       margin-bottom: 0.15rem;
-      color: #b0c4de;
       font-size: 0.78rem;
+      color: #b0c4de;
   }
 
   .mc-dd-row {
       display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) 42px;
       align-items: center;
-      gap: 0.5rem;
-      color: #b0c4de;
       font-size: 0.72rem;
+      color: #b0c4de;
+      grid-template-columns: 72px minmax(0, 1fr) 42px;
+      gap: 0.5rem;
   }
 
   .mc-dd-row strong {
-      color: #ffb454;
       font-size: 0.72rem;
       text-align: right;
+      color: #ffb454;
   }
 
   .mc-dd-bar-bg {
@@ -4466,8 +4308,8 @@
   }
 
   .mc-dd-bar {
-      height: 100%;
       min-width: 2px;
+      height: 100%;
       background: linear-gradient(90deg, #818cf8, #ffb454);
       border-radius: 4px;
   }

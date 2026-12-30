@@ -226,42 +226,14 @@
 
   /* 页面头部 - 图标颜色稍作调整 */
   .page-header {
-      text-align: center;
-      margin-bottom: 3rem;
       animation: fadeInUp 0.5s ease-out forwards;
       opacity: 0;
   }
 
-  .back-button {
-      color: #b0c4de;
-      text-decoration: none;
-      font-size: 0.9rem;
-      transition: color 0.3s ease;
-      display: inline-block;
-      margin-bottom: 1rem;
-  }
-  .back-button:hover {
-      color: #00aaff;
-  }
-
-  .main-title {
-      font-size: 2.5rem;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      margin-bottom: 0.5rem;
-  }
   .title-icon {
       font-size: 2.8rem;
       color: #ffc107; /* 调整为理念的颜色 */
       text-shadow: 0 0 15px #ffc107;
-  }
-  .subtitle {
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   /* 内容网格和卡片 - 完全复用 */
@@ -617,9 +589,6 @@
   }
 
   @media (max-width: 768px) {
-      .main-title {
-          font-size: 2rem;
-      }
       .content-card {
           padding: 1.5rem;
       }

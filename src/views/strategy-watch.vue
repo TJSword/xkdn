@@ -757,32 +757,46 @@
                 v-if="detailCard.rebalanceInfo.phase === 'after-rebalance' && (detailCard.rebalanceInfo.sold.length || detailCard.rebalanceInfo.bought.length)"
                 class="rebalance-trades-grid"
               >
-                <div class="rebalance-trade-row">
-                  <span class="trade-dir-badge is-sell">调出 {{ detailCard.rebalanceInfo.sold.length }}</span>
-                  <div v-if="detailCard.rebalanceInfo.sold.length" class="rebalance-trade-chips">
-                    <span
+                <div class="rebalance-trade-column is-sell">
+                  <div class="rebalance-col-head">
+                    <h4 class="rebalance-col-title is-sell">↓ 当日调出</h4>
+                    <span class="rebalance-col-count mono-cell">{{ detailCard.rebalanceInfo.sold.length }} 只</span>
+                  </div>
+                  <ul class="rebalance-trade-list">
+                    <li
                       v-for="item in detailCard.rebalanceInfo.sold"
                       :key="`sell-${item.code}`"
-                      class="rebalance-trade-chip is-sell"
+                      class="rebalance-trade-item is-sell"
                     >
-                      {{ item.name }} <em class="mono-cell">{{ item.code }}</em>
-                    </span>
-                  </div>
-                  <span v-else class="rebalance-empty-text">--</span>
+                      <div class="rebalance-item-main">
+                        <strong class="rebalance-stock-name">{{ item.name }}</strong>
+                        <span class="rebalance-stock-code mono-cell">{{ item.code }}</span>
+                      </div>
+                      <span class="trade-dir-badge is-sell">调出</span>
+                    </li>
+                    <li v-if="!detailCard.rebalanceInfo.sold.length" class="rebalance-item-empty">今日无调出</li>
+                  </ul>
                 </div>
 
-                <div class="rebalance-trade-row">
-                  <span class="trade-dir-badge is-buy">调入 {{ detailCard.rebalanceInfo.bought.length }}</span>
-                  <div v-if="detailCard.rebalanceInfo.bought.length" class="rebalance-trade-chips">
-                    <span
+                <div class="rebalance-trade-column is-buy">
+                  <div class="rebalance-col-head">
+                    <h4 class="rebalance-col-title is-buy">↑ 当日调入</h4>
+                    <span class="rebalance-col-count mono-cell">{{ detailCard.rebalanceInfo.bought.length }} 只</span>
+                  </div>
+                  <ul class="rebalance-trade-list">
+                    <li
                       v-for="item in detailCard.rebalanceInfo.bought"
                       :key="`buy-${item.code}`"
-                      class="rebalance-trade-chip is-buy"
+                      class="rebalance-trade-item is-buy"
                     >
-                      {{ item.name }} <em class="mono-cell">{{ item.code }}</em>
-                    </span>
-                  </div>
-                  <span v-else class="rebalance-empty-text">--</span>
+                      <div class="rebalance-item-main">
+                        <strong class="rebalance-stock-name">{{ item.name }}</strong>
+                        <span class="rebalance-stock-code mono-cell">{{ item.code }}</span>
+                      </div>
+                      <span class="trade-dir-badge is-buy">调入</span>
+                    </li>
+                    <li v-if="!detailCard.rebalanceInfo.bought.length" class="rebalance-item-empty">今日无调入</li>
+                  </ul>
                 </div>
               </div>
 
@@ -2129,51 +2143,6 @@ function getSparkBeaconStyle(geometry: SparklineGeometry | null | undefined) {
   box-sizing: border-box;
 }
 
-.page-header {
-  margin-bottom: 1.5rem;
-  text-align: center;
-}
-
-.back-button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.32rem 0.85rem;
-  margin-bottom: 0.9rem;
-  font-size: 0.85rem;
-  text-decoration: none;
-  color: #a9bdd3;
-  background: rgb(15 24 38 / 74%);
-  border: 1px solid rgb(148 180 210 / 20%);
-  border-radius: 999px;
-  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-}
-
-.back-button:hover {
-  color: #fef3c7;
-  background: rgb(229 190 115 / 12%);
-  border-color: rgb(229 190 115 / 48%);
-}
-
-.main-title {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0 0 0.45rem;
-  font-size: 2.2rem;
-  color: #f1f6fb;
-  gap: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.subtitle {
-  margin: 0 auto;
-  max-width: 680px;
-  font-size: 0.95rem;
-  color: #95a9bf;
-  line-height: 1.65;
-}
-
 .view-tabs-bar {
   padding: 6px;
   margin: 0 auto 1.65rem;
@@ -3269,28 +3238,121 @@ function getSparkBeaconStyle(geometry: SparklineGeometry | null | undefined) {
 }
 
 .rebalance-trades-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.52rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
-.rebalance-trade-row {
+.rebalance-trade-column {
   display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  padding: 0.72rem 0.82rem;
+  min-width: 0;
+  background: rgb(255 255 255 / 2.5%);
+  border: 1px solid rgb(148 180 210 / 12%);
+  border-radius: 10px;
+  flex-direction: column;
   gap: 0.55rem;
+}
+
+.rebalance-trade-column.is-sell {
+  background: linear-gradient(180deg, rgb(52 211 153 / 5%), rgb(255 255 255 / 2%));
+  border-color: rgb(52 211 153 / 20%);
+}
+
+.rebalance-trade-column.is-buy {
+  background: linear-gradient(180deg, rgb(248 113 113 / 5%), rgb(255 255 255 / 2%));
+  border-color: rgb(248 113 113 / 20%);
+}
+
+.rebalance-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rebalance-col-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.rebalance-col-title.is-sell {
+  color: #6ee7b7;
+}
+
+.rebalance-col-title.is-buy {
+  color: #fca5a5;
+}
+
+.rebalance-col-count {
+  padding: 0.08rem 0.44rem;
+  font-size: 0.7rem;
+  color: #9fb2c7;
+  background: rgb(148 180 210 / 10%);
+  border-radius: 999px;
+}
+
+.rebalance-trade-list {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.rebalance-trade-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.46rem 0.65rem;
+  background: rgb(255 255 255 / 3.5%);
+  border: 1px solid rgb(148 180 210 / 12%);
+  border-radius: 7px;
+  gap: 0.6rem;
+}
+
+.rebalance-trade-item.is-sell {
+  border-color: rgb(52 211 153 / 20%);
+}
+
+.rebalance-trade-item.is-buy {
+  border-color: rgb(248 113 113 / 20%);
+}
+
+.rebalance-item-main {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.rebalance-stock-name {
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.rebalance-stock-code {
+  font-size: 0.74rem;
+  white-space: nowrap;
+  color: #8ea3ba;
+  flex-shrink: 0;
 }
 
 .trade-dir-badge {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: 0.16rem 0.5rem;
-  min-width: 58px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  padding: 0.14rem 0.48rem;
+  font-size: 0.7rem;
   white-space: nowrap;
   border-radius: 6px;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
@@ -3306,37 +3368,10 @@ function getSparkBeaconStyle(geometry: SparklineGeometry | null | undefined) {
   border: 1px solid rgb(248 113 113 / 28%);
 }
 
-.rebalance-trade-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  flex: 1 1 auto;
-}
-
-.rebalance-trade-chip {
-  display: inline-flex;
-  align-items: baseline;
-  padding: 0.18rem 0.56rem;
+.rebalance-item-empty {
+  padding: 0.42rem 0.15rem;
   font-size: 0.76rem;
-  color: #e2e8f0;
-  background: rgb(255 255 255 / 3.5%);
-  border: 1px solid rgb(148 180 210 / 16%);
-  border-radius: 7px;
-  gap: 0.32rem;
-}
-
-.rebalance-trade-chip.is-sell {
-  border-color: rgb(52 211 153 / 24%);
-}
-
-.rebalance-trade-chip.is-buy {
-  border-color: rgb(248 113 113 / 24%);
-}
-
-.rebalance-trade-chip em {
-  font-size: 0.7rem;
-  font-style: normal;
-  color: #8ea3ba;
+  color: #7d93ab;
 }
 
 .rebalance-empty-text {
@@ -3872,10 +3907,6 @@ function getSparkBeaconStyle(geometry: SparklineGeometry | null | undefined) {
 }
 
 @media (max-width: 680px) {
-  .main-title {
-    font-size: 1.78rem;
-  }
-
   .strategy-card-grid,
   .core-detail-stats {
     grid-template-columns: 1fr;
@@ -3890,7 +3921,8 @@ function getSparkBeaconStyle(geometry: SparklineGeometry | null | undefined) {
     gap: 0.18rem;
   }
 
-  .intro-factor-groups {
+  .intro-factor-groups,
+  .rebalance-trades-grid {
     grid-template-columns: 1fr;
   }
 

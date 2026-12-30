@@ -101,6 +101,11 @@ export interface UserInfo {
   user_tier?: string
   holdings?: any[]
   capabilities?: string[]
+  managedInvestor?: {
+    investorId: string
+    displayName: string
+    permittedStrategyIds?: string[]
+  } | null
   notificationSettings?: Record<string, any>
   [key: string]: any
 }

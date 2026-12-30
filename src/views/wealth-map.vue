@@ -425,44 +425,15 @@
   }
 
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
       opacity: 0;
       animation: fadeInUp 0.5s ease-out forwards;
   }
 
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      text-decoration: none;
-      color: #b0c4de;
-      transition: color 0.3s ease;
-  }
-
-  .back-button:hover {
-      color: #0af;
-  }
-
-  .main-title {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin-bottom: 0.5rem;
-      font-size: 2.5rem;
-      font-weight: 700;
-      gap: 1rem;
-  }
 
   .title-icon {
       font-size: 2.8rem;
       color: #2dd4bf;
       text-shadow: 0 0 15px rgb(45 212 191 / 70%);
-  }
-
-  .subtitle {
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   .map-tool-card {
@@ -713,9 +684,6 @@
       }
   }
   @media (max-width: 768px) {
-      .main-title {
-          font-size: 2rem;
-      }
 
       .map-tool-card {
           padding: 1rem;

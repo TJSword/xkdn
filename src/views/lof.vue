@@ -618,33 +618,8 @@
   }
 
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
       opacity: 0;
       animation: fadeInUp 0.5s ease-out forwards;
-  }
-
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      text-decoration: none;
-      color: #b0c4de;
-      transition: color 0.3s ease;
-  }
-
-  .back-button:hover {
-      color: #0af;
-  }
-
-  .main-title {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin-bottom: 0.5rem;
-      font-size: 2.5rem;
-      font-weight: 700;
-      gap: 1rem;
   }
 
   .title-icon {
@@ -672,11 +647,6 @@
   .info-section strong {
       font-size: 0.95rem;
       color: #fff;
-  }
-
-  .subtitle {
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   .content-grid {
@@ -1207,26 +1177,6 @@
   }
 
   @media (max-width: 768px) {
-      .page-header {
-          padding-top: 1rem;
-          margin-bottom: 2rem;
-      }
-
-      .main-title {
-          font-size: 1.7rem;
-          gap: 0.6rem;
-          flex-wrap: wrap;
-      }
-
-      .title-icon {
-          font-size: 2rem;
-      }
-
-      .subtitle {
-          font-size: 0.9rem;
-          line-height: 1.6;
-      }
-
       .content-card {
           padding: 1rem;
           border-radius: 10px;

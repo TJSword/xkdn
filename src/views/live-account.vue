@@ -3,7 +3,7 @@
     <main class="main-container">
       <header class="page-header">
         <router-link v-if="userStore.isLoggedIn" to="/home" class="back-button">← 返回主页</router-link>
-        <h1><FeaturePageIcon type="live-account" />老何实盘</h1>
+        <h1 class="main-title"><FeaturePageIcon type="live-account" />老何实盘</h1>
         <p class="subtitle">记录每一段实盘表现，观察收益与风险变化。</p>
       </header>
 
@@ -573,10 +573,6 @@ const recapPosterPayload = computed<RecapPosterPayload | null>(() => {
 .holding-asof { display: block; margin-top: 4px; color: #8da9b8; font-size: 0.7rem; font-weight: 400; }
 .page-wrapper { min-height: 100vh; padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); box-sizing: border-box; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 14% 18%, rgb(94 181 216 / 22%), transparent 34%), radial-gradient(circle at 84% 14%, rgb(62 112 145 / 16%), transparent 30%), #0f1820; }
 .main-container { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; box-sizing: border-box; }
-.page-header { text-align: center; margin-bottom: 3rem; }
-.back-button { display: inline-block; color: #b4cbd6; font-size: 0.9rem; text-decoration: none; margin-bottom: 1rem; }
-h1 { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font-size: 2.5rem; margin: 0 0 0.5rem; }
-.subtitle { color: #b4cbd6; font-size: 1.1rem; line-height: 1.7; margin: 0; }
 .content-card { min-width: 0; padding: 1.5rem; border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; background: rgb(94 181 216 / 7%); backdrop-filter: blur(10px); }
 .section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 h2 { font-size: 1.15rem; margin: 0; }
@@ -668,7 +664,7 @@ h2 { font-size: 1.15rem; margin: 0; }
 .metric-card span { display: block; color: #b4cbd6; font-size: 0.85rem; }.metric-card strong { display: block; font-size: 2rem; font-weight: 500; margin: 0.75rem 0; color: #e2e8f0; }.metric-card small { color: #8da9b8; font-size: 0.75rem; }
 .section-header h2 { padding-left: 12px; border-left: 3px solid #5eb5d8; }.section-hint { color: #8da9b8; font-size: 0.8rem; }
 .page-note { margin-top: 1.5rem; text-align: center; font-size: 0.8rem; color: #8da9b8; line-height: 1.8; }
-@media (max-width: 640px) { h1 { font-size: 2rem; }.subtitle { font-size: 0.95rem; }.page-header { margin-bottom: 2rem; }.content-card { padding: 1.25rem; }.metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }.chart-card .section-header { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 640px) { .content-card { padding: 1.25rem; }.metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }.chart-card .section-header { align-items: flex-start; flex-direction: column; } }
 .nav-chart { height: 330px; margin-top: 1rem; }
 .chart-description, .account-note { color: #8da9b8; font-size: 0.8rem; line-height: 1.8; }
 i { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }

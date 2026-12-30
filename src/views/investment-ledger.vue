@@ -1112,7 +1112,13 @@
                                 <td>
                                     <span class="strategy-cell"
                                         ><i :style="{ backgroundColor: row.color }"></i
-                                        >{{ getRecordStrategyName(row) }}</span
+                                        >{{ getRecordStrategyName(row) }}
+                                        <em
+                                            v-if="isAutoManagedStrategy(row.strategyId)"
+                                            class="managed-sync-badge"
+                                            title="由「策略账本」自动同步"
+                                            >自动同步</em
+                                        ></span
                                     >
                                 </td>
                                 <td>{{ displayMoney(row.amount) }}</td>
@@ -1221,9 +1227,14 @@
                             </button>
                         </div>
                     </div>
+                    <div v-if="autoManagedStrategies.length" class="managed-sync-banner">
+                        以下策略已开启「策略账本」自动同步，通常无需手录（也可在记录列表中随时手动修改）：
+                        <strong>{{ autoManagedStrategies.map(item => item.name).join('、') }}</strong>
+                        <router-link to="/strategy-ledger">查看策略账本 →</router-link>
+                    </div>
                     <div class="entry-grid modal-entry-grid">
                         <div
-                            v-for="strategy in strategies"
+                            v-for="strategy in manualStrategies"
                             :key="strategy.id"
                             class="entry-item"
                             :class="{ 'has-advanced-fields': showDailyAdvancedFields }">
@@ -2198,6 +2209,7 @@ interface StrategyDraft {
     color: string
     archived: boolean
     nameHistory?: StrategyNameChange[]
+    managedSource?: RemoteLedgerStrategy['managedSource']
 }
 
 interface ImportPreviewRow {
@@ -2427,6 +2439,19 @@ const strategies = reactive<StrategyDraft[]>([])
 const archivedStrategies = reactive<StrategyDraft[]>([])
 const dailyEntryAmounts = reactive<Record<string, number | ''>>({})
 const dailyPreviousDates = reactive<Record<string, string>>({})
+const isAutoManagedStrategy = (strategyId: string) => {
+    const target = managedStrategies.value.find(item => item.id === strategyId)
+    return Boolean(
+        target?.managedSource?.managedStrategyId &&
+        target?.managedSource?.syncMode !== 'paused'
+    )
+}
+const manualStrategies = computed(() =>
+    strategies.filter(strategy => !isAutoManagedStrategy(strategy.id))
+)
+const autoManagedStrategies = computed(() =>
+    strategies.filter(strategy => isAutoManagedStrategy(strategy.id))
+)
 const hasStrategies = computed(() => strategies.length > 0)
 const managedStrategies = computed(() => [...strategies, ...archivedStrategies])
 const showMessage = inject<
@@ -4261,7 +4286,8 @@ const applyLedgerBundle = (
         note: '',
         color: strategy.color || colorPalette[index % colorPalette.length],
         archived: Boolean(strategy.archived),
-        nameHistory: strategy.nameHistory || []
+        nameHistory: strategy.nameHistory || [],
+        managedSource: strategy.managedSource || null
     })
     const orderedStrategies = [...remoteStrategies].sort(
         (a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
@@ -4966,12 +4992,16 @@ const saveToday = async () => {
 
     dailySaving.value = true
     try {
-        const rows = strategies.map(strategy => ({
+        const rows = manualStrategies.value.map(strategy => ({
             id: strategy.id,
             amount: dailyEntryAmounts[strategy.id],
             cashFlow: Number(strategy.cashFlow || 0),
             note: strategy.note?.trim() || ''
         }))
+
+        if (!rows.length && !showDailyNewStrategy.value) {
+            throw new Error('当前所有活跃策略均由「策略账本」自动同步，无需手动保存')
+        }
 
         if (rows.some(row => row.amount === '' || row.amount === undefined)) {
             throw new Error('请填写全部策略的期末金额')
@@ -5760,23 +5790,8 @@ button {
 
 .page-header {
     position: relative;
-    margin-bottom: 3rem;
-    text-align: center;
     opacity: 0;
     animation: fade-in-up 0.5s ease-out forwards;
-}
-
-.back-button {
-    display: inline-block;
-    margin-bottom: 1rem;
-    font-size: 0.9rem;
-    text-decoration: none;
-    color: #b0c4de;
-    transition: color 0.3s ease;
-}
-
-.back-button:hover {
-    color: var(--ledger-accent);
 }
 
 .panel-heading,
@@ -5787,16 +5802,6 @@ button {
     justify-content: space-between;
     align-items: center;
     gap: 20px;
-}
-
-.main-title {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin: 0 0 0.5rem;
-    font-size: 2.5rem;
-    font-weight: 700;
-    gap: 1rem;
 }
 
 h2,
@@ -5810,11 +5815,6 @@ p {
     text-shadow: 0 0 15px rgb(var(--ledger-accent-rgb) / 70%);
 
     --menu-accent: var(--ledger-accent);
-}
-
-.subtitle {
-    font-size: 1.1rem;
-    color: #b0c4de;
 }
 
 .content-card {
@@ -9670,18 +9670,6 @@ label small {
 }
 
 @media (max-width: 760px) {
-    .page-header {
-        margin-bottom: 2rem;
-    }
-
-    .main-title {
-        font-size: 2rem;
-    }
-
-    .subtitle {
-        font-size: 0.95rem;
-    }
-
     .content-card {
         padding: 1.2rem;
         border-radius: 10px;
@@ -10460,6 +10448,43 @@ label small {
 .ledger-section-tab.is-active .ledger-tab-count {
     color: #99f6e4;
     background: rgb(78 205 196 / 22%);
+}
+
+.managed-sync-badge {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-style: normal;
+    font-weight: 600;
+    color: #c4b5fd;
+    background: rgb(167 139 250 / 18%);
+    border: 1px solid rgb(167 139 250 / 32%);
+    white-space: nowrap;
+}
+
+.managed-sync-lock-hint {
+    font-size: 0.78rem;
+    color: #8fa3b8;
+    white-space: nowrap;
+}
+
+.managed-sync-banner {
+    margin-bottom: 0.9rem;
+    padding: 0.65rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    color: #ddd6fe;
+    background: rgb(167 139 250 / 12%);
+    border: 1px solid rgb(167 139 250 / 28%);
+    line-height: 1.5;
+}
+
+.managed-sync-banner a {
+    margin-left: 8px;
+    color: #c4b5fd;
+    text-decoration: underline;
+    white-space: nowrap;
 }
 
 @media (max-width: 768px) {

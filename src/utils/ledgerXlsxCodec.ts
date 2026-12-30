@@ -162,33 +162,16 @@ const columnRefToIndex = (cellRef: string) =>
         .replace(/\d/g, '')
         .split('')
         .reduce((total, char) => total * 26 + char.toUpperCase().charCodeAt(0) - 64, 0) - 1
-const parseXlsxRows = async (bytes: Uint8Array) => {
-    const decoder = new TextDecoder()
-    const entries = await listZipEntries(bytes)
-    const textEntry = (path: string) => {
-        const entry = entries.get(path)
-        return entry ? decoder.decode(entry) : ''
-    }
-    const workbook = parseXmlDocument(textEntry('xl/workbook.xml'))
-    const rels = parseXmlDocument(textEntry('xl/_rels/workbook.xml.rels'))
-    const firstSheet = xmlElements(workbook, 'sheet')[0]
-    const relationId = firstSheet?.getAttribute('r:id')
-    const relation = xmlElements(rels, 'Relationship').find(item => item.getAttribute('Id') === relationId)
-    const sheetPath = relation?.getAttribute('Target')
-        ? normalizeXlsxPath(relation.getAttribute('Target') || '')
-        : 'xl/worksheets/sheet1.xml'
-    const sheetXml = textEntry(sheetPath)
-    if (!sheetXml) throw new Error('XLSX 中未找到首个工作表')
+export interface ParsedWorksheet {
+    name: string
+    rows: WorksheetCell[][]
+}
 
-    const sharedStringsXml = textEntry('xl/sharedStrings.xml')
-    const sharedStrings = sharedStringsXml
-        ? xmlElements(parseXmlDocument(sharedStringsXml), 'si').map(item =>
-              xmlElements(item, 't')
-                  .map(text => text.textContent || '')
-                  .join('')
-          )
-        : []
-    const dateStyleIndexes = getXlsxDateStyleIndexes(textEntry('xl/styles.xml'))
+const parseSheetRowsFromXml = (
+    sheetXml: string,
+    sharedStrings: string[],
+    dateStyleIndexes: Set<number>
+): WorksheetCell[][] => {
     const sheet = parseXmlDocument(sheetXml)
 
     return xmlElements(sheet, 'row').map(row => {
@@ -209,7 +192,9 @@ const parseXlsxRows = async (bytes: Uint8Array) => {
                     value = xmlElements(cell, 't')
                         .map(text => text.textContent || '')
                         .join('')
-                } else if (type === 'b') value = valueText === '1'
+                } else if (type === 'str') value = valueText
+                else if (type === 'e') value = ''
+                else if (type === 'b') value = valueText === '1'
                 else if (valueText && dateStyleIndexes.has(style)) value = excelSerialToDate(Number(valueText))
                 else if (valueText && !Number.isNaN(Number(valueText))) value = Number(valueText)
 
@@ -218,6 +203,60 @@ const parseXlsxRows = async (bytes: Uint8Array) => {
         return cells
     })
 }
+
+export const parseXlsxSheets = async (file: File): Promise<ParsedWorksheet[]> => {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        throw new Error('请选择有效的 .xlsx 文件（腾讯文档导出的 Excel 工作簿）')
+    }
+
+    const decoder = new TextDecoder()
+    const entries = await listZipEntries(bytes)
+    const textEntry = (path: string) => {
+        const entry = entries.get(path)
+        return entry ? decoder.decode(entry) : ''
+    }
+    const workbook = parseXmlDocument(textEntry('xl/workbook.xml'))
+    const rels = parseXmlDocument(textEntry('xl/_rels/workbook.xml.rels'))
+    const sharedStringsXml = textEntry('xl/sharedStrings.xml')
+    const sharedStrings = sharedStringsXml
+        ? xmlElements(parseXmlDocument(sharedStringsXml), 'si').map(item =>
+              xmlElements(item, 't')
+                  .map(text => text.textContent || '')
+                  .join('')
+          )
+        : []
+    const dateStyleIndexes = getXlsxDateStyleIndexes(textEntry('xl/styles.xml'))
+    const relById = new Map(
+        xmlElements(rels, 'Relationship').map(item => [
+            item.getAttribute('Id') || '',
+            item.getAttribute('Target') || ''
+        ])
+    )
+    const sheetElements = xmlElements(workbook, 'sheet')
+    if (!sheetElements.length) throw new Error('XLSX 中未找到工作表')
+
+    return sheetElements.map((sheetEl, index) => {
+        const name = sheetEl.getAttribute('name') || `Sheet${index + 1}`
+        const relationId = sheetEl.getAttribute('r:id') || ''
+        const target = relById.get(relationId) || ''
+        const sheetPath = target
+            ? normalizeXlsxPath(target)
+            : `xl/worksheets/sheet${index + 1}.xml`
+        const sheetXml = textEntry(sheetPath)
+        const rows = sheetXml
+            ? parseSheetRowsFromXml(sheetXml, sharedStrings, dateStyleIndexes)
+            : []
+        return { name, rows }
+    })
+}
+
+const parseXlsxRows = async (file: File) => {
+    const sheets = await parseXlsxSheets(file)
+    if (!sheets[0]) throw new Error('XLSX 中未找到首个工作表')
+    return sheets[0].rows
+}
+
 export const parseWorkbookRows = async (file: File) => {
     const lowerName = file.name.toLowerCase()
     if (lowerName.endsWith('.csv')) return parseDelimitedRows(await file.text(), ',')
@@ -227,7 +266,7 @@ export const parseWorkbookRows = async (file: File) => {
     const headText = new TextDecoder('utf-8').decode(bytes.slice(0, 512)).replace(/^\uFEFF/, '')
 
     if (headText.trimStart().startsWith('<')) return parseHtmlTableRows(await file.text())
-    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return parseXlsxRows(bytes)
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return parseXlsxRows(file)
 
     throw new Error('暂不支持二进制 .xls，请使用下载的标准模板、.xlsx、CSV 或 TSV')
 }

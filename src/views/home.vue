@@ -16,7 +16,7 @@
     <div class="main-container">
       <header class="home-masthead">
         <div class="home-brand">
-          <h1 class="main-title">何以<span class="brand-signature">有数</span></h1>
+          <h1 class="main-title" @click="handleBrandSecretTap">何以<span class="brand-signature">有数</span></h1>
         </div>
         <p class="subtitle">用数据理解市场，用纪律面对波动</p>
       </header>
@@ -1042,6 +1042,7 @@
       link: string
       vipOnly?: boolean
       adminOnly?: boolean
+      capability?: string
   }
   interface StarDataItem {
       day: string
@@ -2927,8 +2928,13 @@
   ])
 
   const visibleFeatureCards = computed(() => {
+      const capabilities = Array.isArray(userStore.userInfo?.capabilities)
+          ? userStore.userInfo.capabilities
+          : []
       return allFeatureCards.value.filter(card => {
-          return !card.adminOnly || (userStore.userInfo && userStore.userInfo.admin)
+          if (card.adminOnly && !(userStore.userInfo && userStore.userInfo.admin)) return false
+          if (card.capability && !capabilities.includes(card.capability)) return false
+          return true
       })
   })
 
@@ -3425,11 +3431,44 @@
   let keyBuffer = '' // 用于存储最近按下的键
   const isAdminScanVisible = ref(false)
   let adminScanTimer: number | null = null
+  let brandTapCount = 0
+  let brandTapTimer: number | null = null
 
   // 定义秘籍映射表：代码 -> 路由路径
   const secretCodes: Record<string, string> = {
       zz: '/admin',
-      aa: '/nav'
+      aa: '/strategy-ledger'
+  }
+
+  const hasManagedLedgerAccess = () => Boolean(
+      userStore.userInfo?.admin ||
+      (Array.isArray(userStore.userInfo?.capabilities) &&
+          userStore.userInfo.capabilities.includes('managed_ledger:read'))
+  )
+
+  const triggerSecretNavigation = (path: string) => {
+      isAdminScanVisible.value = true
+      if (adminScanTimer !== null) window.clearTimeout(adminScanTimer)
+      adminScanTimer = window.setTimeout(() => {
+          adminScanTimer = null
+          router.push(path)
+      }, 420)
+  }
+
+  const handleBrandSecretTap = () => {
+      if (!hasManagedLedgerAccess()) return
+      brandTapCount += 1
+      if (brandTapTimer !== null) window.clearTimeout(brandTapTimer)
+      if (brandTapCount >= 3) {
+          brandTapCount = 0
+          brandTapTimer = null
+          triggerSecretNavigation('/strategy-ledger')
+          return
+      }
+      brandTapTimer = window.setTimeout(() => {
+          brandTapCount = 0
+          brandTapTimer = null
+      }, 1200)
   }
 
   const handleSecretKeydown = (e: KeyboardEvent) => {
@@ -3440,8 +3479,7 @@
       // 2. 记录按键：只记录单个字母按键，并转为小写
       if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
           keyBuffer += e.key.toLowerCase()
-          // 保持缓存区短小精悍，只保留最后 5 个字符即可
-          // (因为你的指令只有2位，保留5位足够容错)
+          // 保持缓存区短小精悍，只保留最后 3 个字符即可
           if (keyBuffer.length > 3) {
               keyBuffer = keyBuffer.slice(-3)
           }
@@ -3449,18 +3487,15 @@
           // 3. 匹配检测
           for (const [code, path] of Object.entries(secretCodes)) {
               if (keyBuffer.endsWith(code)) {
-                  // 管理员入口单独校验身份，净值入口无需管理员权限
                   if (code === 'zz' && !userStore.userInfo?.admin) {
                       keyBuffer = ''
                       return
                   }
-                  // 匹配成功！
-                  isAdminScanVisible.value = true
-                  if (adminScanTimer !== null) window.clearTimeout(adminScanTimer)
-                  adminScanTimer = window.setTimeout(() => {
-                      adminScanTimer = null
-                      router.push(path)
-                  }, 420)
+                  if (code === 'aa' && !hasManagedLedgerAccess()) {
+                      keyBuffer = ''
+                      return
+                  }
+                  triggerSecretNavigation(path)
 
                   // 清空缓存，防止连续误触发 (比如 cbcb)
                   keyBuffer = ''
@@ -3546,6 +3581,10 @@
       if (adminScanTimer !== null) {
           window.clearTimeout(adminScanTimer)
           adminScanTimer = null
+      }
+      if (brandTapTimer !== null) {
+          window.clearTimeout(brandTapTimer)
+          brandTapTimer = null
       }
       if (homeRealtimeRefreshTimer) {
           window.clearTimeout(homeRealtimeRefreshTimer)
@@ -5948,6 +5987,10 @@
 
   .quick-menu-card.investment-ledger {
       --menu-accent: #2dd4bf;
+  }
+
+  .quick-menu-card.strategy-ledger {
+      --menu-accent: #a78bfa;
   }
 
   .features-grid {

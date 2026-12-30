@@ -1,7 +1,7 @@
 <template>
   <div class="strategy-center">
     <header class="center-header">
-      <router-link class="home-link" to="/home">← 返回首页</router-link>
+      <router-link class="home-link" to="/home">← 返回主页</router-link>
       <div class="center-heading"><h1><FeaturePageIcon type="strategy-observation" />策略中心</h1><p>理解规则，观察表现，找到适合自己的策略。</p></div>
       <nav
         ref="navRef"
@@ -55,47 +55,11 @@ const { indicatorState, indicatorStyle } = useSlidingTabIndicator(
   background-attachment: fixed;
   font-family: var(--xk-font-sans);
 }
-.center-header { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; text-align: center; box-sizing: border-box; }
-.home-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-bottom: 1.1rem;
-  padding: 0.34rem 0.85rem;
-  color: #a9bdd3;
-  text-decoration: none;
-  font-size: 0.85rem;
-  border-radius: 999px;
-  border: 1px solid rgb(148 180 210 / 20%);
-  background: rgb(15 24 38 / 74%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
-  backdrop-filter: blur(10px);
-  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
-}
-.home-link:hover {
-  color: #e0f2fe;
-  border-color: rgb(56 189 248 / 48%);
-  background: rgb(56 189 248 / 12%);
-  box-shadow: 0 0 14px rgb(56 189 248 / 18%);
-  text-decoration: none;
-}
-.home-link:active {
-  transform: scale(0.97);
-}
-.center-heading { margin-bottom: 1.65rem; }
+.center-header { width: 100%; max-width: var(--xk-page-max-width, 1200px); margin: 0 auto; box-sizing: border-box; }
+
 h1 {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.7rem;
-  font-size: 2.35rem;
-  margin: 0 0 0.5rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #f1f6fb;
   text-shadow: 0 0 22px rgb(56 189 248 / 14%);
 }
-.center-heading p { margin: 0; color: #95a9bf; font-size: 1rem; line-height: 1.65; }
 
 .strategy-navigation .compare-link {
   --xk-tab-accent: #38bdf8;
@@ -104,8 +68,4 @@ h1 {
 .strategy-center :deep(.main-container) { width: 100%; max-width: var(--xk-page-max-width, 1200px); }
 .strategy-center :deep(.comparison-page) { width: 100%; max-width: var(--xk-page-max-width, 1200px); padding: 1.5rem 0 0; }
 .strategy-center :deep(.page-header .back-button) { display: none; }
-@media (max-width: 640px) {
-  h1 { font-size: 1.85rem; }
-  .center-heading p { font-size: 0.9rem; }
-}
 </style>

@@ -741,7 +741,7 @@ onUnmounted(() => {
 }
 
 .filter-select {
-  padding: 0.45rem 0.7rem;
+  padding: 0.45rem 2.15rem 0.45rem 0.75rem;
   width: auto;
   min-width: 132px;
   min-height: 36px;

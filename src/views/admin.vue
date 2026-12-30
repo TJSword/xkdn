@@ -2,9 +2,9 @@
   <div class="page-wrapper">
     <div class="main-container">
       <div class="page-header">
-        <router-link to="/home" class="back-button">← 返回首页</router-link>
+        <router-link to="/home" class="back-button">← 返回主页</router-link>
         <h1 class="main-title">
-          <FeaturePageIcon class="title-icon" type="admin-center" :size="52" />
+          <FeaturePageIcon class="title-icon" type="admin-center" />
           管理中心
         </h1>
         <p class="subtitle">管理会员、数据源授权与策略数据刷新。</p>
@@ -36,12 +36,14 @@ import AdminDataSourceTab from '@/components/admin/AdminDataSourceTab.vue'
 import AdminDataViewTab from '@/components/admin/AdminDataViewTab.vue'
 import AdminLiveDescriptionsTab from '@/components/admin/AdminLiveDescriptionsTab.vue'
 import AdminRefreshTab from '@/components/admin/AdminRefreshTab.vue'
+import AdminStrategyLedgerTab from '@/components/admin/AdminStrategyLedgerTab.vue'
 import AdminUsersTab from '@/components/admin/AdminUsersTab.vue'
 
-type TabKey = 'users' | 'data-source' | 'data-view' | 'refresh' | 'live-descriptions'
+type TabKey = 'users' | 'data-source' | 'data-view' | 'refresh' | 'live-descriptions' | 'strategy-ledger'
 
 const tabs: Array<{ key: TabKey; label: string; description: string }> = [
   { key: 'users', label: '人员管理', description: '会员、通知、备注' },
+  { key: 'strategy-ledger', label: '策略账本', description: '份额记账、绑定与导入' },
   { key: 'data-source', label: '数据源配置', description: '统一维护访问凭据' },
   { key: 'data-view', label: '数据查看', description: '微盘策略信号总览' },
   { key: 'refresh', label: '数据更新', description: '健康看板与补跑' },
@@ -59,7 +61,8 @@ const tabComponents: Record<TabKey, Component> = {
   'data-source': AdminDataSourceTab,
   'data-view': AdminDataViewTab,
   refresh: AdminRefreshTab,
-  'live-descriptions': AdminLiveDescriptionsTab
+  'live-descriptions': AdminLiveDescriptionsTab,
+  'strategy-ledger': AdminStrategyLedgerTab
 }
 
 const route = useRoute()
@@ -116,54 +119,17 @@ watch(
 }
 
 .page-header {
-  margin-bottom: 2.2rem;
-  text-align: center;
   animation: fade-in-up 0.45s ease-out forwards;
 }
 
-.back-button {
-  display: inline-block;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
-  text-decoration: none;
-  color: #b0c4de;
-  transition: color 0.2s ease;
-}
-
-.back-button:hover {
-  color: #0af;
-}
-
-.main-title {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0 0 0.6rem;
-  font-size: 2.5rem;
-  color: #fff;
-  font-weight: 700;
-  gap: 1rem;
-}
-
 .title-icon {
-  display: inline-grid;
   margin: 0;
-  width: 52px;
-  height: 52px;
-  font-size: initial;
   color: #0af;
   background: transparent;
   border: 0;
   border-radius: 0;
   filter: drop-shadow(0 0 12px rgb(0 170 255 / 42%));
   box-shadow: none;
-  place-items: center;
-}
-
-.subtitle {
-  margin: 0;
-  font-size: 1rem;
-  color: #b0c4de;
 }
 
 .admin-tabs-bar {
@@ -183,14 +149,4 @@ watch(
   }
 }
 
-@media (max-width: 640px) {
-  .main-title {
-    font-size: 2rem;
-  }
-
-  .title-icon {
-    width: 40px;
-    height: 40px;
-  }
-}
 </style>

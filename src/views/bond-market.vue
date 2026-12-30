@@ -1719,48 +1719,13 @@
   }
 
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
       opacity: 0;
       animation: fadeInUp 0.5s ease-out forwards;
   }
 
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      color: #b0c4de;
-      font-size: 0.9rem;
-      text-decoration: none;
-      transition: color 0.3s ease;
-  }
-
-  .back-button:hover {
-      color: #f59e0b;
-  }
-
-  .main-title {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 0.5rem;
-      color: #fff;
-      font-size: 2.5rem;
-      font-weight: 700;
-      letter-spacing: 0;
-  }
-
   .title-icon {
-      width: 2.8rem;
-      height: 2.8rem;
       color: #f59e0b;
       filter: drop-shadow(0 0 12px rgb(245 158 11 / 70%));
-  }
-
-  .subtitle {
-      color: #b0c4de;
-      font-size: 1.1rem;
-      line-height: 1.7;
   }
 
   .market-update-strip {
@@ -1768,7 +1733,7 @@
       align-items: center;
       justify-content: center;
       gap: 0.55rem;
-      margin: -1.5rem 0 1rem;
+      margin: -0.5rem 0 1.15rem;
       color: #8fa3bb;
       font-size: 0.86rem;
       opacity: 0;
@@ -2502,34 +2467,9 @@
   }
 
   @media (max-width: 860px) {
-      .page-header {
-          margin-bottom: 2.5rem;
-      }
-
-      .back-button {
-          display: block;
-          margin-bottom: 1.5rem;
-          font-size: 1rem;
-          font-weight: 500;
-      }
-
-      .main-title {
-          font-size: 2rem;
-          gap: 0.8rem;
-      }
-
-      .title-icon {
-          width: 2.8rem;
-          height: 2.8rem;
-      }
-
-      .subtitle {
-          font-size: 1rem;
-      }
-
       .market-update-strip {
           gap: 0.35rem;
-          margin: -0.75rem 0 1.25rem;
+          margin: -0.35rem 0 1rem;
           font-size: 0.78rem;
           white-space: nowrap;
       }

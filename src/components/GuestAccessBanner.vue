@@ -48,11 +48,10 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const publicLinks = [
-  { to: '/strategy-watch', label: '策略全景' },
+  { to: '/live-account', label: '老何实盘' },
   { to: '/bond-market', label: '转债全景' },
   { to: '/etf-premium', label: 'QDII监控' },
   { to: '/lof', label: 'LOF溢价' },
-  { to: '/live-account', label: '老何实盘' },
   { to: '/tools', label: '投资小工具' },
   { to: '/about', label: '关于本站' }
 ]

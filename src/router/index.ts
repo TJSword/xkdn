@@ -114,7 +114,8 @@ export const constantRoutes = [
     path: '/strategy-watch',
     component: () => import('@/views/strategy-watch.vue'),
     meta: {
-      requiresAuth: false,
+      requiresAuth: true,
+      capability: 'app:read',
       title: '策略全景',
       description: '汇总站内主力与观察池策略的当日分时走势、持仓换仓明细、同屏分时对比与多频率相关性分析。'
     }
@@ -179,6 +180,16 @@ export const constantRoutes = [
     }
   },
   {
+    path: '/strategy-ledger',
+    component: () => import('@/views/strategy-ledger.vue'),
+    meta: {
+      requiresAuth: true,
+      capability: 'managed_ledger:read',
+      title: '策略账本',
+      description: '查看多策略净值走势、成员看板与个人份额明细。'
+    }
+  },
+  {
     path: '/about',
     component: () => import('@/views/about.vue'),
     meta: {
@@ -198,22 +209,19 @@ export const constantRoutes = [
     }
   },
   {
+    path: '/p/:shareCode([A-Za-z0-9_-]{4,16})',
+    redirect: (to: { params: Record<string, string | string[]> }) => ({
+      path: '/portfolio-analysis',
+      query: { s: String(Array.isArray(to.params.shareCode) ? to.params.shareCode[0] : to.params.shareCode || '') }
+    })
+  },
+  {
     path: '/live-account',
     component: () => import('@/views/live-account.vue'),
     meta: {
       requiresAuth: false,
       title: '老何实盘',
       description: '查看老何实盘的账户概览、收益走势和持仓配置。'
-    }
-  },
-  {
-    path: '/nav',
-    component: () => import('@/views/account-observation.vue'),
-    meta: {
-      requiresAuth: true,
-      capability: 'app:read',
-      title: '策略净值',
-      description: '查看惊鸿策略与小狮子策略的当日收益走势和当前持仓。'
     }
   },
   {
@@ -291,7 +299,10 @@ router.beforeEach(async (to, from, next) => {
     userStore.isUserInfoFresh &&
     hasCurrentCapabilities;
 
-  const requiresStrictSync = to.meta.capability === 'admin:manage';
+  const requiresStrictSync =
+    to.meta.capability === 'admin:manage' ||
+    (to.meta.capability === 'managed_ledger:read' &&
+      !hasCapability(userStore.userInfo?.capabilities, 'managed_ledger:read'));
 
   if (hasCurrentUserInfo && !requiresStrictSync) {
     if (!userStore.hasSyncedInCurrentApp) {

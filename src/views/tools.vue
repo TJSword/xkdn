@@ -1338,44 +1338,14 @@
 
   /* 页面头部 */
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
       opacity: 0;
       animation: fadeInUp 0.5s ease-out forwards;
-  }
-
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      text-decoration: none;
-      color: #b0c4de;
-      transition: color 0.3s ease;
-  }
-
-  .back-button:hover {
-      color: #c084fc;
-  }
-
-  .main-title {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin-bottom: 0.5rem;
-      font-size: 2.5rem;
-      font-weight: 700;
-      gap: 1rem;
   }
 
   .title-icon {
       font-size: 2.8rem;
       color: #c084fc;
       text-shadow: 0 0 15px #8a2be2;
-  }
-
-  .subtitle {
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   /* 工具网格和卡片 */
@@ -2008,10 +1978,6 @@
   @media (max-width: 768px) {
       .content-card {
           padding: 1.5rem 1rem;
-      }
-
-      .main-title {
-          font-size: 2rem;
       }
 
       .card-title {

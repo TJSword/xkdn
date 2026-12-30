@@ -1072,6 +1072,22 @@
       "timeout": 15,
       "memorySize": 256,
       "description": "策略观察池（含星河策略）历史与实时快照只读查询（无定时刷新）"
+    },
+    {
+      "name": "portfolioLabPresets",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 15,
+      "memorySize": 256,
+      "description": "组合实验室用户方案保存与云端多端同步（无定时刷新）"
+    },
+    {
+      "name": "strategyLedger",
+      "runtime": "Nodejs20.19",
+      "handler": "index.main",
+      "timeout": 60,
+      "memorySize": 256,
+      "description": "白名单多策略份额记账、全员综合看板、个人份额明细与投资账本自动同步"
     }
   ]
 }

@@ -572,12 +572,7 @@ const tone = (value: number | null | undefined) => value == null || value === 0 
 .holding-row { background: rgb(96 165 250 / 12%); }
 .page-wrapper { padding: var(--xk-page-pad-top) var(--xk-page-pad-x) var(--xk-page-pad-bottom); min-height: 100vh; font-family: 'Noto Sans SC', sans-serif; color: #fff; background: radial-gradient(circle at 15% 20%, rgb(96 165 250 / 12%), transparent 32%), radial-gradient(circle at 82% 18%, rgb(96 165 250 / 10%), transparent 30%), #121212; box-sizing: border-box; }
 .main-container { margin: 0 auto; width: 100%; max-width: var(--xk-page-max-width, 1200px); box-sizing: border-box; }
-.page-header { margin-bottom: 1.75rem; text-align: center; }
 .view-tabs-bar { margin-bottom: 1.25rem; }
-.back-button { display: inline-block; margin-bottom: 1rem; font-size: .9rem; text-decoration: none; color: #b0c4de; }
-.back-button:hover { color: #60a5fa; }
-.main-title { display: flex; justify-content: center; align-items: center; margin-bottom: .5rem; font-size: 2.5rem; font-weight: 700; gap: 1rem; }
-.subtitle { color: #8392a5; line-height: 1.6; }
 .content-card { padding: 1.25rem; background: rgb(255 255 255 / 5%); border: 1px solid rgb(255 255 255 / 10%); border-radius: 12px; backdrop-filter: blur(10px); }
 .toolbar, .card-header-row, .table-meta { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .toolbar { margin-bottom: 1.25rem; flex-wrap: wrap; }
@@ -650,5 +645,5 @@ small { display: block; margin-top: .35rem; font-size: .72rem; color: #8392a5; }
 button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 @media (max-width: 900px) { .quota-header { flex-wrap: wrap; align-items: flex-start; } .quota-header-actions { width: 100%; margin-left: 0; justify-content: space-between; } }
 @media (max-width: 820px) { .decision-strip { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .main-title { font-size: 1.65rem; gap: .5rem; } .main-title :deep(.feature-page-icon) { --feature-page-icon-size: 36px !important; } .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group, .quota-search { width: 100%; max-width: none; } .quota-toolbar-meta { width: 100%; justify-content: space-between; min-height: auto; } }
+@media (max-width: 600px) { .content-card { padding: 1rem .75rem; } .toolbar, .card-header-row { align-items: flex-start; flex-direction: column; } .field-group, .quota-search { width: 100%; max-width: none; } .quota-toolbar-meta { width: 100%; justify-content: space-between; min-height: auto; } }
 </style>

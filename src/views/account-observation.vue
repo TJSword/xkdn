@@ -399,32 +399,7 @@
   }
 
   .page-header {
-      margin-bottom: 3rem;
-      text-align: center;
       animation: fade-in-up 0.5s ease-out both;
-  }
-
-  .back-button {
-      display: inline-block;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      text-decoration: none;
-      color: #b0c4de;
-  }
-
-  .back-button:hover {
-      color: var(--theme-two);
-  }
-
-  .main-title {
-      margin: 0 0 0.5rem;
-      font-size: 2.5rem;
-  }
-
-  .subtitle {
-      margin: 0;
-      font-size: 1.1rem;
-      color: #b0c4de;
   }
 
   .account-loading :deep(.strategy-loader-core) {
@@ -822,14 +797,6 @@
   }
 
   @media (max-width: 760px) {
-      .page-header {
-          margin-bottom: 2rem;
-      }
-
-      .main-title {
-          font-size: 2rem;
-      }
-
       .content-card {
           padding: 1.25rem 1rem;
       }
